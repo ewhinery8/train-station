@@ -1,59 +1,86 @@
 # Contributing to Train Station
 
-Clear, fast, and simple. This guide keeps contributions consistent and easy for both developers and AI agents.
+Clear, fast and simple. This guide keeps contributions consistent and easy to review.
 
 ## Basics
 - Be respectful. We follow the Rust Code of Conduct.
-- Target performance and safety. Keep the core crate zero-dependency.
+- Target performance and safety. Every workspace crate stays free of third-party crate dependencies
+  (normal, dev, build and target-specific); `tests/zero_dependencies.rs` in the validation crate enforces it.
 - Prefer simple solutions over complex abstractions.
 
 ## Workflow
 1. Fork and clone the repo.
-2. Create a branch: `feat/...`, `fix/...`, `perf/...`, `docs/...`, `refactor/...`, `test/...`, or `chore/...`.
-3. Commit using Conventional Commits, for example: `feat: add broadcasting for add`.
-4. Push and open a pull request to `master`.
+2. Create a branch with `scripts/create-branch.sh <type> <description>`: `feat/...`, `fix/...`,
+   `perf/...`, `docs/...`, `refactor/...`, `test/...` or `chore/...` (see `.github/BRANCH_NAMING.md`).
+3. Commit using Conventional Commits, for example `feat: add broadcasting for add` (template: `.gitmessage`).
+4. Push and open a pull request to `master`. CI runs on every push to a typed branch and on the pull request.
+
+## Workspace
+
+The root is a virtual Cargo workspace; run every command from the repository root. Bare root Cargo
+commands select only the core package.
+
+| Path | Package | Published |
+|---|---|---|
+| `crates/train-station/` | `train-station`, the library (`train_station`) | Yes |
+| `crates/train-station-examples/` | Tutorial programs, building blocks and their PyTorch twins | No |
+| `crates/train-station-validation/` | Correctness validation and benchmarks against LibTorch and PyTorch | No |
+| `docs/` | Tutorials, the generated support ledger and numerics notes | |
+
+The toolchain is pinned in `rust-toolchain.toml` (Rust 1.98.1, edition 2024); rustup installs it on first
+use. Formatting is `rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]` in `Cargo.toml`.
 
 ## Before opening a PR
-- Tests pass: `cargo test -p train-station`.
-- Format and lint: `cargo fmt --all` and `cargo clippy --all-targets`.
-- Add tests for new features and fixes.
-- Document public APIs with examples where appropriate.
-- For performance work, include a short benchmark or timing note.
 
-## Development setup (quick)
+Run the checks that cover your change. CI runs all of them (`.github/workflows/`).
+
 ```bash
-rustup update
-rustup component add rustfmt clippy
-cargo test -p train-station --lib
+cargo fmt --all --check
+cargo clippy --locked -p train-station --lib --all-features -- -D warnings
+cargo test --locked --profile examples-test -p train-station --lib -- <module::path>   # unit tests
+cargo test --locked --profile examples-test -p train-station --test <target>           # integration tests
+cargo test --locked --profile examples-test -p train-station-validation --test zero_dependencies
 ```
 
-## Performance
-- Optimize hot paths. Minimize allocations.
-- Use SIMD where it clearly helps; always provide a scalar path.
-- Detect features at runtime for x86 (for example, avx2).
+Tests run optimized in the `examples-test` profile (root `Cargo.toml`): release optimization without
+the per-executable thin-LTO link that makes `--release` test binaries take minutes each to link.
+Debug assertions are off in that profile; run a debug `cargo test` as well when a change relies on them.
+Run the core and validation tests with `-- --test-threads=1` (CI does): tests that force a team size
+need the process-wide worker budget to themselves.
 
-## Testing
-- Co-locate tests with code in `mod tests { ... }`.
-- Cover normal cases, edge cases, and error paths.
-- Validate broadcasting and gradients where relevant.
+- Feature combinations: `cargo check -p train-station` with `--no-default-features`, `--features io`,
+  `--features cuda` and `--all-features`.
+- Examples always run optimized: programs with `cargo run --release -p train-station-examples --bin <name>`,
+  tests with `cargo test --profile examples-test -p train-station-examples --test <name>`. Unoptimized
+  Train Station code is about 25 times slower. `scripts/test-examples.sh` runs every program.
+- Tensor operations: validate against LibTorch with `train-station-validation`
+  (see `crates/train-station-validation/README.md`), one operation at a time.
+- If you change the operation catalog, regenerate the support ledger:
+  `cargo run --release -p train-station-validation --bin train-station-validate -- ledger`.
+- Add tests for critical behavior and fixes. Document public APIs with short, runnable examples.
+- For performance work, include timings from release builds (`--release`) on an otherwise idle
+  host, against the previous build and the matching LibTorch work.
+
+## Performance
+- Optimize hot paths. Minimize allocations, copies and synchronization.
+- Use SIMD where it clearly helps; always keep the scalar body. x86 features are detected at run time.
 
 ## Documentation
-- Keep rustdoc concise and example-driven.
-- Document safety for any unsafe code.
-- Prefer small, runnable examples.
+- Keep rustdoc concise and example-driven. The package README is the crate's front page on docs.rs.
+- Document safety for any unsafe code (`undocumented_unsafe_blocks` is denied).
 
 ## Commit messages
 Use Conventional Commits. Examples:
 ```text
 feat: add matmul with batched broadcasting
-fix: correct gradient for slice_view
-perf: speed up add by avoiding extra allocs
+fix: correct gradient for slice views
+perf: speed up add by avoiding extra allocations
 docs: document iterator API with examples
 ```
 
 ### Expected format (for CHANGELOG rendering)
 
-Our release scripts automatically generate changelog entries from commit messages. The format is:
+`scripts/prepare-release.sh` generates changelog entries from commit messages:
 
 **Subject line:** Conventional prefixes are stripped since section headers indicate the type
 - `feat: add new feature` → `- add new feature` (in Added section)
@@ -67,49 +94,41 @@ Our release scripts automatically generate changelog entries from commit message
 
 **Body (optional):** Bullet list of details, each line prefixed with four spaces and a dash
 ```text
-feat: improved Tensor Iterator system semantics and collection performance
+feat: add capacity-aware views
 
-    - removed iter_values() in favor of tensor.data().iter()
-    - updated semantics for iterators to better reflect std Rust
-    - updated code docs to better reflect functionality
-    - added training examples and basic network example
+    - check view bounds against the real allocation
+    - document the padding rules
 ```
-
-**Breaking changes:** Include `!` after type and `BREAKING CHANGE:` in body for automatic categorization
-```text
-feat!: iterator API updates
-
-    - renamed iter_values() to data().iter()
-    - updated public API signatures
-
-BREAKING CHANGE: Iterator signatures changed; see examples and docs
-```
-
-The Breaking Changes section will show:
-- `- Iterator signatures changed; see examples and docs` (text after `BREAKING CHANGE:`)
-- If no `BREAKING CHANGE:` block exists, falls back to: `- iterator API updates` (subject without prefix)
 
 **Changelog sections generated:**
 - `feat` commits → **Added** section
-- `fix` commits → **Fixed** section  
+- `fix` commits → **Fixed** section
 - `perf` commits → **Performance** section
 - `docs` commits → **Documentation** section
 - `chore` commits → **Maintenance** section
 - Any commit with `!` → **Breaking Changes** section (in addition to type section)
 - Other types → **Other Changes** section
 
+Notes written by hand under `## [Unreleased]` in `CHANGELOG.md` (for example migration notes; add
+entries with `scripts/add-changelog-entry.sh`) move into the release section ahead of the generated entries.
+
 ## Issue reports and feature requests
 - Describe the problem, steps to reproduce, and expected behavior.
 - Include OS, Rust version, and feature flags if relevant.
 - For features, explain the use case and proposed API.
 
-## Maintainers: releases (summary)
-1. Prepare version with scripts or manual edits.
-2. Ensure CI is green on all platforms.
-3. Tag and push. GitHub Actions publishes.
+## Maintainers: releases
+1. On the release branch, bump `version` in `[workspace.package]` of the root `Cargo.toml`.
+2. Run `scripts/prepare-release.sh` and commit the result (`chore: release version X.Y.Z`).
+3. Push the branch, open a pull request and wait for every CI workflow to pass.
+4. Squash-merge into `master`; use a Conventional Commit title (`feat!:` with a `BREAKING CHANGE:`
+   footer for a breaking release).
+5. Tag the merge commit `vX.Y.Z` and push the tag. `release.yml` creates the GitHub release from the
+   tag's CHANGELOG section.
+6. Publish to crates.io by running the manual **Publish** workflow (`publish.yml`) with the tag. It runs
+   in the `crates-io` environment and needs the `CARGO_REGISTRY_TOKEN` secret.
 
 ## License
 By contributing, you agree your code is licensed under MIT or Apache-2.0, at your option.
 
 Thank you for contributing to Train Station.
-

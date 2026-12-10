@@ -16,9 +16,11 @@ Brief description of the changes in this PR.
 - [ ] Change 3
 
 ## Testing
-- [ ] All existing tests pass
+- [ ] CI passes (release gate, Linux, macOS, Windows, cross-compile)
 - [ ] Added tests for new functionality (if applicable)
-- [ ] LibTorch validation tests pass (if applicable)
+- [ ] `train-station-validation` checks against LibTorch pass for changed operations (if applicable)
+- [ ] Examples tests pass with `--profile examples-test` (if the examples changed)
+- [ ] Support ledger regenerated (if the operation catalog changed)
 
 ## Performance Impact
 - [ ] No performance impact

@@ -41,9 +41,16 @@ echo "Current branch: $CURRENT_BRANCH"
 echo "Fetching latest master for comparison..."
 git fetch origin master
 
-# Get version from current branch and master
-CURRENT_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
-MASTER_VERSION=$(git show origin/master:Cargo.toml | grep '^version = ' | head -1 | sed 's/version = "\(.*\)"/\1/')
+# Get the workspace version ([workspace.package] in the root Cargo.toml) from both branches
+workspace_version() {
+    sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p'
+}
+CURRENT_VERSION=$(workspace_version < Cargo.toml)
+MASTER_VERSION=$(git show origin/master:Cargo.toml | workspace_version)
+if [ -z "$CURRENT_VERSION" ]; then
+    echo "Error: no version in [workspace.package] of Cargo.toml"
+    exit 1
+fi
 
 echo "Master version: $MASTER_VERSION"
 echo "Current version: $CURRENT_VERSION"
@@ -52,7 +59,7 @@ echo "Current version: $CURRENT_VERSION"
 if [ "$CURRENT_VERSION" = "$MASTER_VERSION" ]; then
     echo ""
     echo "Error: Version has not been updated compared to master"
-    echo "Please update the version in Cargo.toml before running this script."
+    echo "Please update the version in [workspace.package] of Cargo.toml before running this script."
     echo ""
     echo "Current version in both branches: $CURRENT_VERSION"
     echo "Expected: A newer version than $MASTER_VERSION"
@@ -242,9 +249,23 @@ if [ -f "CHANGELOG.md" ]; then
     # Create temporary file for updated changelog
     UPDATED_CHANGELOG=$(mktemp)
     
-    # Find where the Unreleased section ends
+    # Find where the Unreleased section starts and the first release begins
     UNRELEASED_END=$(grep -n "^## \[Unreleased\]" CHANGELOG.md | cut -d: -f1)
     FIRST_RELEASE=$(grep -n "^## \[[0-9]" CHANGELOG.md | head -1 | cut -d: -f1)
+    if [ -z "$FIRST_RELEASE" ]; then
+        FIRST_RELEASE=$(( $(wc -l < CHANGELOG.md) + 1 ))
+    fi
+
+    # Curated notes written under [Unreleased] move into the new version section. Template
+    # sections whose only entries are empty "- " placeholders are dropped.
+    CURATED_NOTES=$(mktemp)
+    sed -n "$((UNRELEASED_END + 1)),$((FIRST_RELEASE - 1))p" CHANGELOG.md | awk '
+        function flush() { if (has_entry) printf "%s", buffer; buffer = ""; has_entry = 0 }
+        /^### / { flush(); buffer = $0 "\n"; in_section = 1; next }
+        !in_section { print; next }
+        { buffer = buffer $0 "\n"; if ($0 !~ /^[[:space:]]*-?[[:space:]]*$/) has_entry = 1 }
+        END { flush() }
+    ' | awk 'NF { started = 1 } started' > "$CURATED_NOTES"
     
     # Copy header and Unreleased section title
     sed -n "1,${UNRELEASED_END}p" CHANGELOG.md > "$UPDATED_CHANGELOG"
@@ -276,13 +297,18 @@ if [ -f "CHANGELOG.md" ]; then
     echo "- " >> "$UPDATED_CHANGELOG"
     echo "" >> "$UPDATED_CHANGELOG"
     
-    # Add the new version section
-    cat "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
+    # Add the new version section: heading, curated notes, then the generated commit sections
+    head -1 "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
+    echo "" >> "$UPDATED_CHANGELOG"
+    if [ -s "$CURATED_NOTES" ]; then
+        cat "$CURATED_NOTES" >> "$UPDATED_CHANGELOG"
+        echo "" >> "$UPDATED_CHANGELOG"
+    fi
+    tail -n +3 "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
+    rm "$CURATED_NOTES"
     
     # Add all existing releases (preserve everything from first release onward)
-    if [ -n "$FIRST_RELEASE" ]; then
-        sed -n "${FIRST_RELEASE},\$p" CHANGELOG.md >> "$UPDATED_CHANGELOG"
-    fi
+    sed -n "${FIRST_RELEASE},\$p" CHANGELOG.md >> "$UPDATED_CHANGELOG"
     
     # Replace the original changelog
     mv "$UPDATED_CHANGELOG" "CHANGELOG.md"
@@ -351,7 +377,7 @@ echo ""
 echo "=== Release Preparation Complete! ==="
 echo ""
 echo "Changes made:"
-echo "- Updated CHANGELOG.md with version $CURRENT_VERSION section"
+echo "- Updated CHANGELOG.md with version $CURRENT_VERSION section (curated [Unreleased] notes plus commit entries)"
 echo ""
 echo "=== COMMIT TEMPLATE ==="
 echo "Use this commit message for the final commit before merging to master:"

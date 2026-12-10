@@ -47,7 +47,7 @@ This project follows a structured branch naming convention to improve code organ
 ### Testing Branches
 - **`test/`** - Adding or improving tests
 - Examples:
-  - `test/libtorch-validation`
+  - `test/validation-harness`
   - `test/cuda-operations`
   - `test/edge-cases`
 

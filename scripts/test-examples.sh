@@ -1,90 +1,93 @@
 #!/bin/bash
 set -euo pipefail
 
-# Run all examples in the train-station crate and report a summary
+# Run every tutorial program of train-station-examples in release mode and report a summary.
 # Usage:
-#   scripts/test-examples.sh [--release] [--nocapture]
+#   scripts/test-examples.sh [--cuda] [--output DIRECTORY]
 #
-# Examples are discovered from train-station/Cargo.toml [[example]] entries.
+# Programs are discovered from the [[bin]] entries of crates/train-station-examples/Cargo.toml.
+# Programs with required features (gpu_fusion needs `cuda`) run only with --cuda. Each program
+# ends with its own check that it learned or matched its expectations; a non-zero exit fails it.
+# Programs always run with --release: debug builds are about 25 times slower.
 
 ROOT_DIR=$(cd "$(dirname "$0")/.." && pwd)
-CRATE_DIR="$ROOT_DIR/train-station"
-LOG_DIR=""
-PROFILE_FLAG="--release"
-NOCAPTURE_FLAG=""
+MANIFEST="$ROOT_DIR/crates/train-station-examples/Cargo.toml"
+OUTPUT_DIR="${TMPDIR:-/tmp}/train-station-examples"
+CUDA=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --release)
-      PROFILE_FLAG="--release"; shift ;;
-    --nocapture)
-      NOCAPTURE_FLAG="--"; shift ;;
+    --cuda)
+      CUDA=1; shift ;;
+    --output)
+      OUTPUT_DIR=${2:?--output needs a directory}; shift 2 ;;
     *)
       echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
 
-:
+cd "$ROOT_DIR"
 
-echo "===> Discovering examples from Cargo.toml"
-mapfile -t EXAMPLE_NAMES < <(awk '
-  /^\[\[example\]\]$/ { inex=1; next }
-  inex && /^[[:space:]]*name[[:space:]]*=/ {
-    gsub(/"/, "", $0);
-    sub(/^.*=[[:space:]]*/, "", $0);
-    print;
-    inex=0
-  }
-' "$CRATE_DIR/Cargo.toml")
+echo "===> Discovering programs from $MANIFEST"
+# One line per [[bin]]: "<name> <required-features or ->".
+mapfile -t PROGRAMS < <(awk '
+  function flush() { if (name != "") print name, (features == "" ? "-" : features); name = ""; features = "" }
+  /^\[\[bin\]\]$/ { flush(); inbin = 1; next }
+  /^\[/ { flush(); inbin = 0; next }
+  inbin && /^name[[:space:]]*=/ { gsub(/"/, ""); sub(/^.*=[[:space:]]*/, ""); name = $0 }
+  inbin && /^required-features[[:space:]]*=/ { gsub(/[]["[:space:]]/, ""); sub(/^.*=/, ""); features = $0 }
+  END { flush() }
+' "$MANIFEST")
 
-if [[ ${#EXAMPLE_NAMES[@]} -eq 0 ]]; then
-  echo "No examples found in $CRATE_DIR/Cargo.toml" >&2
+if [[ ${#PROGRAMS[@]} -eq 0 ]]; then
+  echo "No programs found in $MANIFEST" >&2
   exit 1
 fi
 
-echo "Found ${#EXAMPLE_NAMES[@]} examples: ${EXAMPLE_NAMES[*]}"
+FEATURES=()
+if [[ $CUDA -eq 1 ]]; then
+  FEATURES=(--features cuda)
+fi
 
-echo "===> Building all examples (${PROFILE_FLAG:-debug})"
-pushd "$CRATE_DIR" >/dev/null
-cargo build $PROFILE_FLAG --examples | cat
-popd >/dev/null
+echo "===> Building ${#PROGRAMS[@]} programs (release)"
+cargo build --release -p train-station-examples --bins ${FEATURES[@]+"${FEATURES[@]}"}
 
 PASSED=()
 FAILED=()
+SKIPPED=()
 
-echo "===> Running examples"
-for ex in "${EXAMPLE_NAMES[@]}"; do
-  echo "---> Running example: $ex"
+echo "===> Running programs (outputs under $OUTPUT_DIR)"
+for entry in "${PROGRAMS[@]}"; do
+  name=${entry%% *}
+  features=${entry#* }
+  if [[ $features != "-" && $CUDA -eq 0 ]]; then
+    SKIPPED+=("$name (needs --cuda)")
+    continue
+  fi
+  echo "---> $name"
+  start=$(date +%s)
   set +e
-  # Allow short runs for long RL examples via env overrides
-  case "$ex" in
-    dqn)
-      DQN_STEPS=${DQN_STEPS:-1200} cargo run $PROFILE_FLAG -p train-station --example "$ex" $NOCAPTURE_FLAG | cat ;;
-    ppo_continuous)
-      PPO_STEPS=${PPO_STEPS:-1500} cargo run $PROFILE_FLAG -p train-station --example "$ex" $NOCAPTURE_FLAG | cat ;;
-    ppo_discrete)
-      PPOD_STEPS=${PPOD_STEPS:-1500} cargo run $PROFILE_FLAG -p train-station --example "$ex" $NOCAPTURE_FLAG | cat ;;
-    *)
-      cargo run $PROFILE_FLAG -p train-station --example "$ex" $NOCAPTURE_FLAG | cat ;;
-  esac
-  status=${PIPESTATUS[0]}
+  "$ROOT_DIR/target/release/$name" --output "$OUTPUT_DIR/$name"
+  status=$?
   set -e
+  elapsed=$(( $(date +%s) - start ))
 
   if [[ $status -eq 0 ]]; then
-    PASSED+=("$ex")
+    PASSED+=("$name (${elapsed}s)")
   else
-    FAILED+=("$ex (exit=$status)")
+    FAILED+=("$name (exit=$status, ${elapsed}s)")
   fi
 done
 
-echo "\n===> Summary"
-echo "Passed (${#PASSED[@]}): ${PASSED[*]:-}" | sed 's/: $/: none/'
+echo
+echo "===> Summary"
+echo "Passed (${#PASSED[@]}): ${PASSED[*]:-none}"
+if [[ ${#SKIPPED[@]} -gt 0 ]]; then
+  echo "Skipped (${#SKIPPED[@]}): ${SKIPPED[*]}"
+fi
 if [[ ${#FAILED[@]} -gt 0 ]]; then
   echo "Failed (${#FAILED[@]}):"
-  for f in "${FAILED[@]}"; do echo "  - $f"; done
+  for failure in "${FAILED[@]}"; do echo "  - $failure"; done
   exit 1
-else
-  echo "All examples passed"
 fi
-
-
+echo "All programs passed"
