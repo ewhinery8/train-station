@@ -3,6 +3,10 @@
 The codecs and tests now live in the core under the optional `io` feature.
 The frozen `support-ledger.019af6ee.json` retains its original paths and digest.
 
+The corpus is frozen evidence and is not regenerated. The current tree has no writer for it:
+`golden::golden_json_and_digests_match` (integration target `json`, `io` feature) only compares
+against these bytes, and a mismatch is a regression to fix, never a reason to update them.
+
 The Z1–Z4 sections below are historical evidence. Z5's current consumer and verification
 handoff is at the end; do not run the archived serde writer commands on the current tree.
 
@@ -196,8 +200,8 @@ runtime results and positive test counts remain for the coordinator's verificati
 The remaining serde consumers were io integration tests, not validation's report model.
 They now use `JsonValue::read` and `JsonValue::write` through `tests/json_support/mod.rs`.
 The literal tokens, 24 permanent inputs, golden outputs, 752 error expectations and seven
-digest records are unchanged. The ignored maintenance writer is now `golden::write_golden`;
-it uses the owned codec and must not regenerate acceptance evidence to hide a mismatch.
+digest records are unchanged. The later owned-codec maintenance writer `golden::write_golden`
+has since been removed with its write mode, since the corpus is frozen and is not regenerated.
 The original serde writer remains in Z1 history (`444c12c5`).
 
 The broad float spelling control retains its boundary, midpoint and deterministic bit-pattern
@@ -234,8 +238,8 @@ Current-source credit:
 New test: package `train-station-validation`, integration target `v5`,
 `file_digest_streams_known_vectors_and_observes_replaced_contents`. It hashes the empty,
 `abc` and million-`a` independent vectors through the same path, including spaces in its
-name, then requires a missing-file `Codec` failure. The renamed float test and ignored
-maintenance writer are in package `train-station` with `io` enabled, target `json`.
+name, then requires a missing-file `Codec` failure. The renamed float test is in package
+`train-station` with `io` enabled, target `json`.
 
 Verification session commands:
 

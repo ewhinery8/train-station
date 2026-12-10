@@ -29,20 +29,15 @@ fn assert_bytes(expected: &[u8], actual: &[u8], label: &str) {
     assert_eq!(expected, actual, "golden bytes changed: {label}");
 }
 
-fn observe_bytes(path: &Path, actual: &[u8], writing: bool) {
-    if writing {
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, actual).unwrap();
-    } else {
-        assert_bytes(
-            &fs::read(path).unwrap(),
-            actual,
-            &path.display().to_string(),
-        );
-    }
+fn assert_file_bytes(path: &Path, actual: &[u8]) {
+    assert_bytes(
+        &fs::read(path).unwrap(),
+        actual,
+        &path.display().to_string(),
+    );
 }
 
-fn document_bytes(writing: bool) {
+fn document_bytes() {
     let root = directory();
     let fixture_directory = root.parent().unwrap().join("v1");
     let paths = files(&fixture_directory);
@@ -69,35 +64,25 @@ fn document_bytes(writing: bool) {
             ("pretty", JsonFormat::Pretty),
         ] {
             let bytes = encode(&value, format);
-            observe_bytes(
-                &root.join(format!("values/{name}.{suffix}.json")),
-                &bytes,
-                writing,
-            );
+            assert_file_bytes(&root.join(format!("values/{name}.{suffix}.json")), &bytes);
 
             let options = JsonOptions::new(registry)
                 .with_format(format)
                 .with_metadata(metadata.clone(), MetadataFields::ALL);
             let bytes = tensor.to_json_with(&options).unwrap().into_bytes();
-            observe_bytes(
-                &root.join(format!("tensors/{name}.{suffix}.json")),
-                &bytes,
-                writing,
-            );
+            assert_file_bytes(&root.join(format!("tensors/{name}.{suffix}.json")), &bytes);
         }
     }
 
     let input = fs::read(root.join("generated.input.json")).unwrap();
     let value = parse(&input);
-    observe_bytes(
+    assert_file_bytes(
         &root.join("generated.compact.json"),
         &encode(&value, JsonFormat::Compact),
-        writing,
     );
-    observe_bytes(
+    assert_file_bytes(
         &root.join("generated.pretty.json"),
         &encode(&value, JsonFormat::Pretty),
-        writing,
     );
 
     // Exercise the bounded application reader and public writer as well as the document writer.
@@ -116,10 +101,9 @@ fn document_bytes(writing: bool) {
         let options = JsonOptions::new(registry)
             .with_format(format)
             .with_metadata(metadata.clone(), MetadataFields::ALL);
-        observe_bytes(
+        assert_file_bytes(
             &root.join(format!("generated.tensor.{suffix}.json")),
             tensor.to_json_with(&options).unwrap().as_bytes(),
-            writing,
         );
     }
 }
@@ -148,15 +132,15 @@ fn reported_offset(input: &[u8], message: &str) -> Option<usize> {
     Some(start + column)
 }
 
-fn failures(writing: bool) {
+fn failures() {
     let root = directory();
-    let mut cases = parse(fs::read(root.join("errors.json")).unwrap());
+    let cases = parse(fs::read(root.join("errors.json")).unwrap());
     assert_eq!(cases.as_array().unwrap().len(), 752);
     let runtime = padded_runtime();
     let custom_registry = padded_registry();
     let mut mismatches = Vec::new();
 
-    for case in cases.as_array_mut().unwrap() {
+    for case in cases.as_array().unwrap() {
         let input = if let Some(text) = case["input"].as_str() {
             text.as_bytes().to_vec()
         } else {
@@ -209,10 +193,7 @@ fn failures(writing: bool) {
         }
         .map_or(JsonValue::Null, JsonValue::from);
 
-        if writing {
-            case["kind"] = kind;
-            case["offset"] = offset;
-        } else if case["kind"] != kind || case["offset"] != offset {
+        if case["kind"] != kind || case["offset"] != offset {
             mismatches.push(format!(
                 "{:?}: expected {:?} at {:?}, got {kind:?} at {offset:?}: {error}",
                 case["label"], case["kind"], case["offset"]
@@ -221,12 +202,9 @@ fn failures(writing: bool) {
     }
 
     assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
-    if writing {
-        fs::write(root.join("errors.json"), encode(&cases, JsonFormat::Pretty)).unwrap();
-    }
 }
 
-fn digests(writing: bool) {
+fn digests() {
     let root = directory();
     let fixture_directory = root.parent().unwrap().join("binary/v1");
     let mut records = String::new();
@@ -246,14 +224,14 @@ fn digests(writing: bool) {
         to_hex(&Sha256::digest(&bytes))
     ));
 
-    observe_bytes(&root.join("sha256.txt"), records.as_bytes(), writing);
+    assert_file_bytes(&root.join("sha256.txt"), records.as_bytes());
 }
 
 #[test]
 fn golden_json_and_digests_match() {
-    document_bytes(false);
-    failures(false);
-    digests(false);
+    document_bytes();
+    failures();
+    digests();
 }
 
 #[test]
@@ -381,14 +359,6 @@ fn owned_document_reader_rejects_duplicates_invalid_unicode_and_non_json_grammar
 
     let paired = JsonValue::read(&b"\"\\ud83d\\ude82\""[..], Limits::default()).unwrap();
     assert_eq!(paired.as_str(), Some("🚂"));
-}
-
-#[test]
-#[ignore = "explicit corpus maintenance only; the original serde writer is in Z1 git history"]
-fn write_golden() {
-    document_bytes(true);
-    failures(true);
-    digests(true);
 }
 
 struct Trickle<T>(T, bool);

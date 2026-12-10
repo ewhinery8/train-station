@@ -510,10 +510,4 @@ Targets that vary with the `parallel` feature: `construction`, `integer_division
 cargo test -p train-station --no-default-features --test provider_configuration
 ```
 
-One ignored recipe is not a check: `native_lifetime` holds `dump_emitted_code_for_disassembly`, which writes each tier's emitted image for `objdump`. It is a no-op without `TS59_DUMP_DIR`:
-
-```text
-TS59_DUMP_DIR=<empty directory outside the repository> cargo test -p train-station --test native_lifetime -- --ignored dump_emitted_code_for_disassembly
-```
-
 The LibTorch oracle comparisons live in the companion package `train-station-validation`, not in these targets.

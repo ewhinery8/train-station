@@ -74,14 +74,6 @@ pub(crate) fn logaddexp_lanes<L: Lanes>(left: L, right: L) -> L {
     L::select(nan, L::splat(QUIET_NAN), value)
 }
 
-/// The packed f64 formula for one pair, before the near-root test and the f32 rounding.
-#[cfg(test)]
-pub(crate) fn body_f64(left: f32, right: f32) -> f64 {
-    LogAddExpWide
-        .apply(F64x1(f64::from(left)), F64x1(f64::from(right)))
-        .0
-}
-
 /// Stage the registers in arrays and recompute the near-root lanes outlined, so the hot loop
 /// keeps no operand live across the rare branch.
 #[inline(always)]
@@ -132,7 +124,7 @@ pub(crate) fn near_root_f32(left: f32, right: f32) -> f32 {
 }
 
 /// [`near_root_f32`] before the final rounding: the double-double result rounded to one f64.
-pub(crate) fn near_root_f64(left: f32, right: f32) -> f64 {
+fn near_root_f64(left: f32, right: f32) -> f64 {
     let (larger, smaller) = if right > left {
         (f64::from(right), f64::from(left))
     } else {

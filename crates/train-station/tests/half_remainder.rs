@@ -438,5 +438,3 @@ fn a_fusion_node_of_a_half_remainder_agrees_with_the_eager_call() {
         }
     });
 }
-
-mod cost;

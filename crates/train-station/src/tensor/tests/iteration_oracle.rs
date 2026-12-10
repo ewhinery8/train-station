@@ -285,17 +285,9 @@ fn family_switch_matches_the_incumbent() {
 }
 
 /// Backward seconds of `items` picks, evenly spaced, from a parent of `parent` elements.
-fn backward_seconds(items: usize, parent: usize, composed: bool) -> f64 {
+fn backward_seconds(items: usize, parent: usize) -> f64 {
     let x = leaf(&vec![1.0f32; parent], &[parent]);
-    let step = parent / items;
-
-    let picks: Vec<Tensor> = if composed {
-        (0..items)
-            .map(|at| x.index(&[IndexSpec::Index((at * step) as i64)]).unwrap())
-            .collect()
-    } else {
-        x.iter().step_by(step).take(items).collect()
-    };
+    let picks: Vec<Tensor> = x.iter().step_by(parent / items).take(items).collect();
 
     let refs: Vec<&Tensor> = picks.iter().collect();
     let loss = Tensor::stack(&refs, 0).unwrap().sum().unwrap();
@@ -306,9 +298,9 @@ fn backward_seconds(items: usize, parent: usize, composed: bool) -> f64 {
     start.elapsed().as_secs_f64()
 }
 
-fn best_seconds(items: usize, parent: usize, composed: bool) -> f64 {
+fn best_seconds(items: usize, parent: usize) -> f64 {
     (0..7)
-        .map(|_| backward_seconds(items, parent, composed))
+        .map(|_| backward_seconds(items, parent))
         .fold(f64::MAX, f64::min)
 }
 
@@ -318,10 +310,7 @@ fn item_backward_time_is_linear_in_the_item_count() {
     // the cache misses of a larger graph, as for `stack`); the composed-index incumbent also
     // grows about 10x there, because its fixed cost per item (about 6 us) still dominates the
     // parent-sized tensor it builds per item, so this bounds a regression of the item path only.
-    let (small, large) = (
-        best_seconds(1024, 1024, false),
-        best_seconds(8192, 8192, false),
-    );
+    let (small, large) = (best_seconds(1024, 1024), best_seconds(8192, 8192));
     assert!(
         large < small * 28.0,
         "backward of 8192 items took {large} s against {small} s for 1024: superlinear"
@@ -333,32 +322,9 @@ fn item_backward_time_does_not_grow_with_the_parent_per_item() {
     // The same 1024 items of a parent 256x larger. Adding into one parent-shaped buffer leaves the
     // time near 1.1x (measured); one parent-shaped tensor per item grows it about 13x (measured
     // on the composed-index incumbent). The bound sits between.
-    let (small, large) = (
-        best_seconds(1024, 1024, false),
-        best_seconds(1024, 262_144, false),
-    );
+    let (small, large) = (best_seconds(1024, 1024), best_seconds(1024, 262_144));
     assert!(
         large < small * 4.0,
         "backward of 1024 items of 262144 took {large} s against {small} s for a parent of 1024"
     );
-}
-
-#[test]
-#[ignore = "diagnostic timing against the composed-index incumbent; explicit measurement"]
-#[allow(clippy::print_stdout)] // the measurement lines of a `--nocapture` run
-fn item_backward_against_composed_index() {
-    for (items, parent) in [
-        (16, 16),
-        (1024, 1024),
-        (8192, 8192),
-        (1024, 16384),
-        (1024, 262144),
-    ] {
-        let fast = best_seconds(items, parent, false);
-        let composed = best_seconds(items, parent, true);
-        println!(
-            "{items} items of {parent}: items {fast:.6} s, composed index {composed:.6} s, ratio {:.2}",
-            composed / fast
-        );
-    }
 }

@@ -4,8 +4,7 @@
     target_pointer_width = "64",
     target_abi = ""
 ))]
-//! Ownership of the executable mapping, byte accounting, the host permission policy and the
-//! emitted-code inspection recipe.
+//! Ownership of the executable mapping, byte accounting and the host permission policy.
 mod native_support;
 use std::sync::Arc;
 
@@ -139,31 +138,6 @@ fn a_variant_over_the_byte_budget_is_dropped_and_its_mapping_released_at_once() 
         );
         assert_eq!(probe.runs(), 0);
     });
-}
-
-/// Writes each tier's emitted image as `<directory>/<tier>.bin` for disassembly with
-/// `objdump -D -b binary -m i386:x86-64`. Run with `TS59_DUMP_DIR` set; otherwise a no-op.
-#[test]
-#[ignore = "inspection recipe: needs TS59_DUMP_DIR and objdump"]
-fn dump_emitted_code_for_disassembly() {
-    let Ok(directory) = std::env::var("TS59_DUMP_DIR") else {
-        return;
-    };
-
-    for (features, tier) in tiers() {
-        let probe = NativeProbe::new();
-        let provider = rank_two().with_probe(Arc::clone(&probe));
-        let runtime = runtime(&provider, features);
-        runtime.enter(|| {
-            let _ = provider.compile(&runtime).unwrap();
-        });
-
-        std::fs::write(
-            format!("{directory}/{tier}.bin"),
-            probe.code(tier).expect("the tier was emitted"),
-        )
-        .unwrap();
-    }
 }
 
 /// The host's own executable-memory policy. A host that forbids turning a writable anonymous

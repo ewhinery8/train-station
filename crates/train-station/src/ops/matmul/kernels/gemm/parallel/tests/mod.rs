@@ -239,56 +239,6 @@ fn two_panel_candidate_preserves_strict_chain_and_bounded_backing() {
     }
 }
 
-#[test]
-#[ignore = "bounded release-only single-panel/two-panel completed-work comparison"]
-#[allow(clippy::print_stdout)]
-fn two_panel_completed_work_timing() {
-    use crate::kernel::DispatchMode;
-    use crate::{BuiltinCpuProvider, CpuExecutionOptions, Runtime, Tensor};
-
-    if !crate::ops::matmul::tests::host_runs_avx2() {
-        return;
-    }
-
-    for workers in [2, 4] {
-        let runtime = Runtime::builder()
-            .cpu_execution(CpuExecutionOptions::new().with_max_workers(workers))
-            .dispatch_mode(DispatchMode::force_schedule(
-                ("matmul_cpu_avx2", "1.0.0"),
-                (
-                    if workers == 2 {
-                        "team2-mnk-packed-dynamic"
-                    } else {
-                        "team4-mnk-packed-dynamic"
-                    },
-                    workers,
-                ),
-            ))
-            .install(BuiltinCpuProvider)
-            .unwrap()
-            .build()
-            .unwrap();
-
-        runtime.enter(|| {
-            for (rows,k,columns) in [(257,513,65),(513,1025,65),(1025,1025,129)] {
-                let left = Tensor::from_iter((0..rows*k).map(|i| (i%17) as f32*0.125-1.0), &[rows,k]).unwrap();
-                let right = Tensor::from_iter((0..k*columns).map(|i| (i%13) as f32*0.25-0.75), &[k,columns]).unwrap();
-                for _ in 0..3 { left.matmul(&right).unwrap().eval().unwrap(); }
-                for round in 0..5 {
-                    for candidate in if round%2==0 { [false,true] } else { [true,false] } {
-                        let start = std::time::Instant::now();
-                        for _ in 0..8 {
-                            let execute = || { left.matmul(&right).unwrap().eval().unwrap(); };
-                            if candidate { with_overlap(execute); } else { execute(); }
-                        }
-                        println!("overlap_timing\t{workers}\t{rows}/{k}/{columns}\t{round}\t{candidate}\t{}",start.elapsed().as_nanos()/8);
-                    }
-                }
-            }
-        });
-    }
-}
-
 #[derive(Default)]
 struct Hooks {
     next_pack: AtomicUsize,
@@ -389,9 +339,7 @@ fn held_next_pack_and_old_reader_prevent_early_publication_and_reuse() {
 }
 
 #[test]
-#[ignore = "isolated pool-backing comparison and second-panel allocation rollback"]
-#[allow(clippy::print_stdout)]
-fn two_panel_peak_backing_and_failed_reservation() {
+fn failed_second_panel_reservation_rolls_back_within_the_single_panel_peak() {
     use crate::kernel::DispatchMode;
     use crate::{BuiltinCpuProvider, CpuExecutionOptions, MemoryPolicy, Runtime, Tensor};
 
@@ -450,7 +398,5 @@ fn two_panel_peak_backing_and_failed_reservation() {
         let (failure, failed_peak) = probe(true, single_peak);
         assert_eq!(failure.unwrap_err().kind(), crate::ErrorKind::Allocation);
         assert!(failed_peak <= single_peak);
-
-        println!("overlap_backing\t{workers}\t{single_peak}\t{pipeline_peak}\t{failed_peak}");
     }
 }

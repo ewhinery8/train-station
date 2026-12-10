@@ -176,9 +176,11 @@ unsafe fn check_avx512() {
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[test]
-#[ignore = "requires AVX512F CPU/OS; hardware-validation-backlog step 86 correction"]
 fn avx512_rounding_tails_and_offsets() {
-    assert!(std::is_x86_feature_detected!("avx512f"));
+    // Requires AVX-512F on the CPU and OS.
+    if !std::is_x86_feature_detected!("avx512f") {
+        return;
+    }
     // SAFETY: runtime detection above establishes support.
     unsafe { check_avx512() };
 }

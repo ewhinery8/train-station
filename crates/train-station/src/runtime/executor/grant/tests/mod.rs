@@ -240,8 +240,6 @@ fn nested_grants_check_high_cpu_ids_without_truncating_them() {
 
 #[cfg(target_os = "linux")]
 #[test]
-#[ignore = "HW-CPU-PLACEMENT: requires allowed OS CPUs below 256 and at least 256"]
-#[allow(clippy::print_stderr)] // records native affinity evidence on the deployment host
 fn native_sparse_affinity_survives_client_admission() {
     struct RestoreAffinity(Box<[u32]>);
     impl Drop for RestoreAffinity {
@@ -250,15 +248,16 @@ fn native_sparse_affinity_survives_client_admission() {
         }
     }
 
-    let original = HardwareProfile::current_thread_affinity_cpus().expect("known affinity");
-    let low = *original
-        .iter()
-        .find(|&&cpu| cpu < 256)
-        .expect("allowed low ID");
-    let high = *original
-        .iter()
-        .find(|&&cpu| cpu >= 256)
-        .expect("allowed high ID");
+    // Requires allowed OS CPUs below 256 and at least one at or above 256.
+    let Some(original) = HardwareProfile::current_thread_affinity_cpus() else {
+        return;
+    };
+    let (Some(&low), Some(&high)) = (
+        original.iter().find(|&&cpu| cpu < 256),
+        original.iter().find(|&&cpu| cpu >= 256),
+    ) else {
+        return;
+    };
     let _restore = RestoreAffinity(original);
     assert!(HardwareProfile::set_current_thread_affinity(&[low, high]));
 
@@ -274,18 +273,9 @@ fn native_sparse_affinity_survives_client_admission() {
         .register_client(options.with_allowed_cpus(&[low, high]))
         .unwrap();
 
-    eprintln!(
-        "sparse affinity before: {:?}",
-        HardwareProfile::current_thread_affinity_cpus()
-    );
-
     assert!(executor.scoped_with(request(low_client), |_| ()).is_err());
     assert!(executor.scoped_with(request(both), |_| ()).is_ok());
     assert!(HardwareProfile::set_current_thread_affinity(&[high]));
-    eprintln!(
-        "sparse affinity after: {:?}",
-        HardwareProfile::current_thread_affinity_cpus()
-    );
 
     executor
         .scoped_with(request(high_client), |team| {

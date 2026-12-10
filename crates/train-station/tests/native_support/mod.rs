@@ -40,6 +40,7 @@ pub fn runtime(provider: &NativeAddMulProvider, features: CpuFeatures) -> Runtim
 }
 
 /// Every tier the host can run, with the tier its mask must select.
+#[allow(dead_code)]
 pub fn tiers() -> Vec<(CpuFeatures, NativeTier)> {
     let mut tiers = Vec::new();
     if host().sse2() {

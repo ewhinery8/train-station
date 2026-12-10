@@ -106,10 +106,14 @@ fn fused_install_requires_the_backend_context_owner() {
 }
 
 #[test]
-#[ignore = "requires two CUDA devices"]
 fn fused_install_requires_the_backend_context_owner_on_second_ordinal() {
-    let first = CudaProvider::try_new(0, "fused-cross-ordinal-owner").unwrap();
-    let second = CudaProvider::try_new(1, "fused-cross-ordinal-owner").unwrap();
+    // Requires two CUDA devices.
+    let (Ok(first), Ok(second)) = (
+        CudaProvider::try_new(0, "fused-cross-ordinal-owner"),
+        CudaProvider::try_new(1, "fused-cross-ordinal-owner"),
+    ) else {
+        return;
+    };
     assert_ne!(first.identity(), second.identity());
 
     let first_runtime = install_and_compute(&first, &first.clone(), &second);
