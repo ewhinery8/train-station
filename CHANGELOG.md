@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - 
 
+## [0.4.0] - 2026-12-10
+
 0.4 is a rewrite from scratch. No API is carried forward from 0.3; applications
 must port to the new Tensor API. The migration notes below also cover changes
 made during development of the rewrite.
@@ -260,6 +262,90 @@ absent when their features are off. See the
 These notes describe implemented behavior. Hardware-deferred checks are listed in
 the package's [verified target scope](crates/train-station/README.md#verified-target-scope).
 No new timing result or performance-driven default is selected here.
+
+### Added
+- replace train-station with the 0.4 rewrite
+    - replace the 0.3 crate, examples and libtorch-validation with the 0.4 workspace
+    - crates/train-station: the zero-dependency core (library train_station) with optional io and cuda features
+    - crates/train-station-examples: 19 tutorial programs in four tracks with PyTorch twins (unpublished)
+    - crates/train-station-validation: correctness and benchmark harness against LibTorch and PyTorch, replacing libtorch-validation (unpublished)
+    - docs/: tutorials, the generated support ledger and numerics notes
+    - pin the toolchain to Rust 1.98.1 (edition 2024) and share package metadata through [workspace.package]
+    - name the core package train-station with the repository, homepage and docs.rs metadata
+    - remove references to maintainer-local tooling and design records from committed docs and code
+    - keep .github, scripts, CONTRIBUTING.md and .gitmessage for the follow-up CI and release updates
+
+### Fixed
+- keep NaN results canonical in optimized builds
+    - Rust leaves the sign and payload of a NaN result unspecified, and at opt-level 3 LLVM commutes fadd/fmul operands, folds `a + (-b)` into `a - b`, and constant-folds invalid operations to the positive quiet NaN. Each is exact for numbers but can change which NaN a result carries, so optimized builds broke the first-NaN-in-logical-order contract on these paths while debug builds kept it.
+    - sparse gradient accumulation adds through canonical_add (new, with canonical_mul, in lane_ops)
+    - the negating canonical sum body sums the seed unchanged and negates once per destination
+    - DivRight/Negate sum maps (f32, f64, half) repair NaN products with the operand-ordered NaN
+    - softmax VJP (packed and scalar) and var/std VJP repair NaN results with canonical_nan
+    - norm and product backward scalar recomputation uses canonical_mul
+    - tests whose reference assumed bits the contract leaves open (multi-source NaN sums, folded references) now compare NaN class on those lanes only; every finite and NaN-vs-number assertion stays exact
+    - Finite results are unchanged; the finite path pays at most one compare and branch per element.
+
+### Performance
+- No performance improvements
+
+### Breaking Changes
+- 0.4 is a rewrite from scratch; no 0.3 API is carried forward. See CHANGELOG.md for migration notes.
+
+### Documentation
+- update contributing, changelog and release scripts for 0.4
+    - CONTRIBUTING.md: the three-crate workspace, the pinned toolchain, and the checks CI runs, with tests in the examples-test profile and core and validation tests run one at a time
+    - CHANGELOG.md: restore the 0.1.0 to 0.3.0 history under the 0.4 migration notes, in the Keep a Changelog layout prepare-release.sh maintains
+    - scripts/test-examples.sh: run every tutorial program of train-station-examples in release mode
+    - scripts/prepare-release.sh: read the version from [workspace.package] and keep the curated 0.4 notes when it writes the release section
+    - PR template and branch naming: the 0.4 CI gates and LibTorch validation
+
+### Maintenance
+- remove the perf build profile
+    - Benchmarks and documented timings run under release, and tests under examples-test, so the perf profile (thin-local LTO, incremental) had no remaining use. The examples-test comment now says it is the profile every test suite runs in, and ease_vs_speed's timing notes no longer mention perf.
+
+- rebuild CI and release workflows for the 0.4 workspace
+    - ci.yml (release gate): fmt, clippy -D warnings, feature combinations, catalog, operator-form and layering tests, zero third-party dependencies, the support ledger check, rustdoc -D warnings, the packaged-crate consumer and a publish dry run
+    - ci-linux.yml: core library, integration and doc tests (CUDA tests built, not run: hosted runners have no driver), the examples and the validation harness without LibTorch
+    - ci-macos.yml and ci-windows.yml: core library tests and an io and cuda build
+    - cross-compile.yml: core and example checks for the supported targets
+    - release.yml: a version tag on master creates the GitHub release from CHANGELOG.md
+    - publish.yml (new): manual crates.io publish of an existing release tag, in the crates-io environment with CARGO_REGISTRY_TOKEN
+    - tests run in the examples-test profile (release optimization without per-binary LTO), core and validation tests one at a time because the admission budget is process-wide
+    - workflows run on pushes to master and the conventional branch prefixes, and on pull requests
+    - scripts/ci-install-rust.sh installs the pinned toolchain; scripts/verify-package.sh builds a consumer of the packaged crate outside the workspace
+    - README: CI, crates.io, docs.rs, license and toolchain badges
+
+- fix changelog generation in prepare-release.sh
+    - one bullet per commit-body paragraph or list item: wrapped lines are joined
+    - leave Co-Authored-By and Signed-off-by trailers out of the changelog
+    - take only the BREAKING CHANGE paragraph for the breaking-changes entry
+    - skip only the `chore: release version` commit, not every chore that mentions a release
+    - drop an empty template section even when curated prose follows it
+
+### Other Changes
+- check native matmul packing per ISA with a per-thread counter
+    - The forced AVX2 6x16 matmul schedule is served by the whole-product AVX2 driver, which packs its own panels and never calls the native packer, so the test's expectation of counted native blocks could not hold on AVX2-only hosts.
+    - AVX-512F hosts force the 14x32 per-tile schedule and require native blocks
+    - AVX2-only hosts keep the 6x16 schedule and require zero native blocks
+    - both still require bitwise agreement with the incumbent after every input change
+    - the test-only block counter is thread-local, so concurrent conv or copy tests cannot satisfy it
+
+- remove always-ignored core tests and gate hardware tests at runtime
+    - An ignored test never runs, so each one now either runs everywhere, runs where its hardware exists, or is gone.
+    - remove the timing and cost probes (layout retention, item backward, logaddexp near-root density, two-panel GEMM timing, half div_floor and remainder costs)
+    - remove the dump recipes: logaddexp error-audit dumps, native emitted-code dump and the serde golden write mode (the corpus is frozen evidence; a mismatch is a regression)
+    - keep the failed second-panel reservation check as a normal test: it is the only coverage of that rollback
+    - NUMA locality, sparse affinity above CPU 255, AVX-512 reciprocal tails and the two-GPU peer and fused-context tests detect their hardware and return early without it
+    - tests/half_remainder is a single-file target now that its cost module is gone
+
+- run or remove every ignored validation test
+    - run in CI: the twelve candidate-worker routing tests (cast gradients, construction) and the eight dtype_int candidate tests
+    - gate under libtorch-reference: tests that need only the documented reference setup (projection, cast-gradient, empty-extent, tracked-view iteration and half normalization probes, benchmark preflight three-role tests, the PPO conditioning proof, the worker RSS retention bound); worker paths default to this build's executables, and FR_CANDIDATE / TS98_CANDIDATE_WORKER name a candidate built without LibTorch
+    - input-gate the workload export on B3_WORKLOAD_EXPORT and the packaged-workload preflight tests on FR_WORKLOAD_FIXTURES
+    - remove historical one-offs that needed worker snapshots, prechange candidates, capture switches or evidence directories, and the exhaustive oracle sweeps the validator's --exhaustive mode covers; drop the training_certificates target
+    - reference provenance resolves every LibTorch file through one prefix, so tests substitute a fixture install and no longer need a host LibTorch
+    - README: document the shim's CMake and CUDA 13.2 toolkit prerequisites (CUDA_NVRTC_LIB, CMAKE_CUDA_ARCHITECTURES) and the separate candidate the reference tests need
 
 ## [0.3.0] - 2025-09-29
 
