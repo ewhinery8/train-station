@@ -10,12 +10,6 @@ use train_station_validation::worker::{
     BackendKind, IsolatedWorker, WorkerConfiguration, WorkerRole, WorkerSettings,
 };
 
-/// Rejects a debug build for an ignored acceptance or timing test, with that test's message.
-#[allow(clippy::assertions_on_constants)]
-pub fn require_release(message: &str) {
-    assert!(!cfg!(debug_assertions), "{message}");
-}
-
 /// Little-endian bytes of `values`, the storage form of an `f32` fixture.
 pub fn f32_bytes(values: &[f32]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(values.len() * 4);

@@ -431,7 +431,6 @@ fn candidate_binary() -> std::path::PathBuf {
 
 /// Every row through a real candidate worker process.
 #[test]
-#[ignore = "requires a built train-station-candidate beside the test executable"]
 fn every_bfloat16_row_equals_the_candidate_worker() {
     let configuration = WorkerConfiguration::new(
         WorkerRole::Candidate,

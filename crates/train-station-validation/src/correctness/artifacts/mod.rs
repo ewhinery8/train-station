@@ -99,7 +99,8 @@ impl ArtifactBinder {
         let (candidate, reference) = binaries;
         let source = source_identity();
         let shim = shim_identity(reference.is_some())?;
-        let libtorch = libtorch_cmake();
+        let libtorch = crate::worker::reference_provenance::prefix()
+            .join("share/cmake/Torch/TorchConfig.cmake");
         let libtorch_version = libtorch_version()?;
         let libtorch_build = crate::worker::reference_provenance::build_record()?;
         let audited_linkage =
@@ -327,21 +328,9 @@ fn isa_line(features: &CpuFeatures) -> String {
     }
 }
 
-fn libtorch_cmake() -> PathBuf {
-    let crate_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let workspace = crate_root
-        .join("../..")
-        .join("libtorch/libtorch/share/cmake/Torch/TorchConfig.cmake");
-    let cwd = PathBuf::from("libtorch/libtorch/share/cmake/Torch/TorchConfig.cmake");
-    [workspace, cwd]
-        .into_iter()
-        .find(|path| path.is_file())
-        .unwrap_or_else(|| PathBuf::from("libtorch/libtorch/share/cmake/Torch/TorchConfig.cmake"))
-}
-
 fn libtorch_version() -> Result<String, ValidationError> {
-    let prefix = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libtorch/libtorch");
-    let header = prefix.join("include/torch/headeronly/version.h");
+    let header =
+        crate::worker::reference_provenance::prefix().join("include/torch/headeronly/version.h");
     let text = fs::read_to_string(&header).map_err(|error| {
         ValidationError::new(
             ValidationErrorKind::Setup,

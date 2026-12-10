@@ -509,7 +509,6 @@ fn an_f16_gradient_with_a_wrong_width_step_or_projection_is_rejected() {
 /// The routed executor and the seeded wire through a real candidate worker process, on every
 /// F16-source scenario.
 #[test]
-#[ignore = "requires a built train-station-candidate beside the test executable"]
 fn f16_cast_gradient_routing_runs_through_the_candidate_worker() {
     run_through_candidate(scenarios_f16());
 }

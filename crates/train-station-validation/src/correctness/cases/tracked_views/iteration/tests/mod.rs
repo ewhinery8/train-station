@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use train_station::{BackwardOptions, Tensor};
 
 use crate::contract::{SelectWords, ValidationOperation};
@@ -10,10 +8,7 @@ use crate::correctness::execute::copy_public::{judge_grads, judge_outputs};
 use crate::correctness::oracle::tracked_views::{gradients, output};
 use crate::fixture::width_of_name;
 use crate::worker::process::encode_tensor_bytes;
-use crate::worker::{
-    BackendKind, CaseRequest, EncodedTensor, GradSlot, IsolatedWorker, MathMode, ProtocolLimits,
-    RunKind, WorkerConfiguration, WorkerOutcome, WorkerRole, WorkerSettings,
-};
+use crate::worker::{EncodedTensor, GradSlot, ProtocolLimits};
 use crate::{Fixture, FixtureTensor, StorageBase, TensorIdentity, TensorLayout, ViewRecipe};
 
 fn encode(tensor: &Tensor) -> EncodedTensor {
@@ -125,11 +120,16 @@ fn iter_axis_adapter_reports_rank_axis_and_item_index_errors() {
 }
 
 #[test]
-#[ignore = "requires TS90_CANDIDATE_WORKER and source-matched TS90_REFERENCE_WORKER"]
+#[cfg(feature = "libtorch-reference")]
 fn iter_axis_seeded_native_vjps_match_selected_unbind_outputs() {
-    let path = PathBuf::from(std::env::var_os("TS90_REFERENCE_WORKER").expect("reference worker"));
+    use crate::worker::{
+        BackendKind, CaseRequest, IsolatedWorker, MathMode, RunKind, WorkerConfiguration,
+        WorkerOutcome, WorkerRole, WorkerSettings,
+    };
+
+    let path = crate::worker::test_worker("TS90_REFERENCE_WORKER", "train-station-reference");
     let candidate_path =
-        PathBuf::from(std::env::var_os("TS90_CANDIDATE_WORKER").expect("candidate worker"));
+        crate::worker::test_worker("TS90_CANDIDATE_WORKER", "train-station-candidate");
     let mut checked = 0;
 
     for threads in [1, 4] {

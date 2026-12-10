@@ -1,7 +1,5 @@
 //! Real subprocess controls for the shared lifecycle protocol, never a timing panel.
 
-use std::path::PathBuf;
-
 use train_station::CpuThreading;
 
 use super::super::census::digest;
@@ -167,7 +165,6 @@ fn publications(
 }
 
 #[test]
-#[ignore = "requires preserved independent candidate, source-matched native shim and pinned Python environment"]
 fn real_three_role_stages_reimport_values_seeded_gradients_and_natural_exits() {
     let requests = [
         TimingScope::ForwardWarm,
@@ -188,7 +185,6 @@ fn real_three_role_stages_reimport_values_seeded_gradients_and_natural_exits() {
 }
 
 #[test]
-#[ignore = "requires preserved independent candidate, source-matched native shim and pinned Python environment"]
 fn real_three_role_cold_adamw_uses_the_controller_producer_and_complete_state_packet() {
     let request = super::super::resolve::cold_adamw(2, 3).unwrap();
 
@@ -206,7 +202,6 @@ fn real_three_role_cold_adamw_uses_the_controller_producer_and_complete_state_pa
 }
 
 #[test]
-#[ignore = "requires preserved independent candidate, source-matched native shim and pinned Python environment"]
 fn real_three_role_fanout_completes_each_owners_seeded_backward() {
     let request = request(TimingScope::ForwardBackward, false, true);
     let ticket = request.timing().unwrap().with_owners(2);
@@ -214,15 +209,10 @@ fn real_three_role_fanout_completes_each_owners_seeded_backward() {
 }
 
 fn run_real_roles(requests: Vec<CaseRequest>, label: &str) {
-    let required =
-        |name| PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("missing {name}")));
-
-    let root = required("TMPDIR").join(format!("b3-{label}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("b3-{label}-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
 
-    let candidate = required("FR_CANDIDATE");
-    let native = required("FR_NATIVE_WORKER");
-    let executable = required("FR_PYTHON");
+    let (candidate, native, executable) = super::lifecycle_tests::roles();
 
     let adapter = crate::support_ledger::workspace_root()
         .join("crates/train-station-validation/python/reference.py");

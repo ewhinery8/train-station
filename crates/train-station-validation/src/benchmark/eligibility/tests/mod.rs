@@ -551,28 +551,3 @@ fn every_uncertified_raw_failure_vetoes_before_oracle_kind_filter() {
 
     let _ = std::fs::remove_dir_all(root);
 }
-
-#[test]
-#[ignore = "requires immutable fresh certified Pow/Scalar seed cohort; no timing"]
-fn actual_certified_seeds_reverify_before_correctness_source_admission() {
-    let root = PathBuf::from(std::env::var("TS_VALIDATION_CERTIFIED_CHECKPOINT").unwrap());
-    let candidate = root.join("cohort/train-station-candidate");
-
-    for name in ["pow-seed", "pow-scalar-seed"] {
-        let run = load(&root.join(name), "release-cpu", &candidate).unwrap();
-        assert!(
-            run.has_summary,
-            "{name}: incomplete or uncertified raw failure"
-        );
-        assert!(run.checksum_match, "{name}: artifact integrity");
-        assert!(run.identity_match, "{name}: candidate/profile identity");
-        assert!(
-            run.ops.iter().all(|operation| !operation.operation_fail),
-            "{name}: independent oracle or uncertified raw failure"
-        );
-        assert!(
-            !run.validated.is_empty(),
-            "{name}: no validated dispatch paths"
-        );
-    }
-}

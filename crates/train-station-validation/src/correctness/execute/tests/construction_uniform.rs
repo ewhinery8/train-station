@@ -179,7 +179,6 @@ fn candidate_binary() -> PathBuf {
 
 /// The routed executor through a real candidate worker process, including the legacy path.
 #[test]
-#[ignore = "requires a built train-station-candidate beside the test executable"]
 fn construction_uniform_routing_runs_through_the_candidate_worker() {
     let configuration = WorkerConfiguration::new(
         WorkerRole::Candidate,

@@ -422,13 +422,12 @@ fn projection_report_reverification_rejects_case_seed_raw_proof_and_sidecar_muta
 }
 
 #[test]
-#[ignore = "requires source-matched candidate/reference binaries and pinned native shim"]
 fn projection_worker_rows_keep_raw_failures_certificates_oracles_and_neighbor_parity() {
     use crate::worker::{
         BackendKind, IsolatedWorker, MathMode, WorkerConfiguration, WorkerRole, WorkerSettings,
     };
 
-    let directory = crate::support_ledger::workspace_root().join("target/debug");
+    let directory = crate::worker::built_directory();
 
     let spawn = |role, binary: &str| {
         let settings = WorkerSettings::new(4, MathMode::Strict, ProtocolLimits::DEFAULT);

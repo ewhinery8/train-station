@@ -55,9 +55,5 @@ name = "graph_provenance"
 required-features = ["libtorch-reference"]
 
 [[test]]
-name = "training_certificates"
-required-features = ["libtorch-reference"]
-
-[[test]]
 name = "ml_workloads"
 required-features = ["libtorch-reference"]

@@ -1,13 +1,18 @@
-//! B3e controls. Subprocess tests use verifier-provided independent role artifacts.
+//! B3e controls. Subprocess tests run the three role workers under `libtorch-reference`.
 
+#[cfg(feature = "libtorch-reference")]
 use std::path::{Path, PathBuf};
 
 use train_station::CpuThreading;
 
 use super::super::census::Census;
-use super::super::execute::{Execution, completed, prepare, reimport};
+use super::super::execute::prepare;
+#[cfg(feature = "libtorch-reference")]
+use super::super::execute::{Execution, completed, reimport};
 use super::super::frozen::{LIMITS, staged, values_fixture};
-use super::super::{PreflightRequest, lifecycle, lifecycle_oracle, replay, two_processes};
+#[cfg(feature = "libtorch-reference")]
+use super::super::{PreflightRequest, replay, two_processes};
+use super::super::{lifecycle, lifecycle_oracle};
 use crate::contract::GraphWords;
 use crate::worker::stages::{Stage, StageSet};
 use crate::worker::{CaseRequest, EncodedTensor, TimingScope, TimingTicket};
@@ -101,7 +106,7 @@ fn process_cold_binds_an_inner_cold_request_and_preserves_the_original_descripto
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn lifecycle_process_cold_three_roles_complete_replay_and_reject_outer_inner_substitution() {
     let original = process_cold();
     let (options, directories) = run(std::slice::from_ref(&original), "process-cold");
@@ -120,7 +125,7 @@ fn lifecycle_process_cold_three_roles_complete_replay_and_reject_outer_inner_sub
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn lifecycle_all_memory_cases_three_roles_complete_and_strict_replay() {
     let requests: Vec<_> = (0..16)
         .map(|case| lifecycle::memory((case, 3), (true, true), "memory").unwrap())
@@ -129,7 +134,7 @@ fn lifecycle_all_memory_cases_three_roles_complete_and_strict_replay() {
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn lifecycle_handoff_first_and_persistent_three_roles_complete_and_strict_replay() {
     let mut requests = Vec::new();
     for origin in ["workload-ingest-38500000", "workload-ingest-154000000"] {
@@ -141,7 +146,7 @@ fn lifecycle_handoff_first_and_persistent_three_roles_complete_and_strict_replay
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn lifecycle_phase_change_trim_and_no_live_trim_three_roles_complete_and_strict_replay() {
     let requests: Vec<_> = [0, 3, 4, 8]
         .into_iter()
@@ -155,7 +160,7 @@ fn lifecycle_phase_change_trim_and_no_live_trim_three_roles_complete_and_strict_
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn lifecycle_two_processes_three_roles_join_and_reject_a_skipped_child() {
     let mut requests = Vec::new();
     for processes in [1, 2] {
@@ -195,10 +200,37 @@ fn process_cold() -> CaseRequest {
     .unwrap()
 }
 
+/// The three role executables. Admission refuses a candidate that loads LibTorch, and this build
+/// links it into its own candidate, so `FR_CANDIDATE` names one built without
+/// `libtorch-reference`; `FR_NATIVE_WORKER` and `FR_PYTHON` default to this build's reference
+/// worker and the repository `.venv` interpreter.
+#[cfg(feature = "libtorch-reference")]
+pub(in super::super) fn roles() -> (PathBuf, PathBuf, PathBuf) {
+    let candidate = std::env::var_os("FR_CANDIDATE")
+        .expect("FR_CANDIDATE names a train-station-candidate built without libtorch-reference");
+    let python = std::env::var_os("FR_PYTHON").map_or_else(
+        || crate::support_ledger::workspace_root().join(".venv/bin/python"),
+        PathBuf::from,
+    );
+
+    (
+        PathBuf::from(candidate),
+        crate::worker::test_worker("FR_NATIVE_WORKER", "train-station-reference"),
+        python,
+    )
+}
+
+/// The `ml_workloads` export (`B3_WORKLOAD_EXPORT`, `validate.py`'s workload fixtures) that
+/// `FR_WORKLOAD_FIXTURES` names; the tests that replay it run only when it is set.
+#[cfg(feature = "libtorch-reference")]
+pub(in super::super) fn workload_fixtures() -> Option<PathBuf> {
+    std::env::var_os("FR_WORKLOAD_FIXTURES").map(PathBuf::from)
+}
+
+#[cfg(feature = "libtorch-reference")]
 pub(in super::super) fn options(label: &str) -> PreflightRequest {
-    let required =
-        |name| PathBuf::from(std::env::var_os(name).unwrap_or_else(|| panic!("missing {name}")));
-    let output = required("TMPDIR").join(format!("b3e-{label}-{}", std::process::id()));
+    let output = std::env::temp_dir().join(format!("b3e-{label}-{}", std::process::id()));
+    let (candidate, reference, python) = roles();
 
     PreflightRequest {
         execute: true,
@@ -212,14 +244,15 @@ pub(in super::super) fn options(label: &str) -> PreflightRequest {
         ],
         cases: vec![String::new()],
         output: output.clone(),
-        candidate: required("FR_CANDIDATE"),
-        reference: required("FR_NATIVE_WORKER"),
-        python: required("FR_PYTHON"),
+        candidate,
+        reference,
+        python,
         wheel: PathBuf::new(),
         workload_fixtures: None,
     }
 }
 
+#[cfg(feature = "libtorch-reference")]
 pub(in super::super) fn run(
     requests: &[CaseRequest],
     label: &str,
@@ -259,6 +292,7 @@ pub(in super::super) fn run(
     (options, directories)
 }
 
+#[cfg(feature = "libtorch-reference")]
 fn reject_modified_file(
     (directory, file): (&Path, &str),
     options: &PreflightRequest,

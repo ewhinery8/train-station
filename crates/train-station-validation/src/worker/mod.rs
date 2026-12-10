@@ -31,7 +31,7 @@ mod registry;
 mod select_leaves;
 mod serve;
 mod timed;
-#[cfg(test)]
+#[cfg(all(test, feature = "libtorch-reference"))]
 pub(crate) use timed::construction_smoke_request;
 pub(crate) use timed::stage_snapshot;
 pub(crate) use timed::stages;
@@ -54,6 +54,22 @@ pub fn prepare_workload_timing(
     timed::prepared_literal(request)?.ok_or_else(|| {
         crate::ValidationError::setup("workload timing requires an unbound literal warm request")
     })
+}
+
+/// The directory of the executables this Cargo invocation built beside the test executable.
+#[cfg(all(test, feature = "libtorch-reference"))]
+pub(crate) fn built_directory() -> std::path::PathBuf {
+    let mut path = std::env::current_exe().expect("test executable");
+    path.pop();
+    path.pop();
+    path
+}
+
+/// A worker executable for a test: the path in `variable`, else `binary` from [`built_directory`].
+#[cfg(all(test, feature = "libtorch-reference"))]
+pub(crate) fn test_worker(variable: &str, binary: &str) -> std::path::PathBuf {
+    std::env::var_os(variable)
+        .map_or_else(|| built_directory().join(binary), std::path::PathBuf::from)
 }
 
 /// Runs one timed candidate request in process, for the schedule checks that sit outside `worker`.

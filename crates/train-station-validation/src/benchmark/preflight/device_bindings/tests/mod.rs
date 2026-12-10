@@ -136,7 +136,7 @@ fn transfer_intake_rejects_wrong_device_missing_fence_failed_retirement_and_chan
 }
 
 #[test]
-#[ignore = "requires independent CUDA-enabled roles, pinned native shim, driver and NVRTC"]
+#[cfg(all(feature = "libtorch-reference", feature = "cuda-provider"))]
 fn optional_device_three_roles_complete_and_strictly_replay_each_frozen_cell() {
     let requests = requests().unwrap();
     let options = crate::benchmark::preflight::tests::lifecycle_tests::options("arm-cuda");

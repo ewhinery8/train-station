@@ -10,7 +10,13 @@ use crate::{ValidationError, ValidationErrorKind};
 const AUDIT_NAME: &str = "engines/libtorch-linkage.json";
 const AUDIT_ENV: &str = "TS_VALIDATION_REFERENCE_LINKAGE_EVIDENCE";
 
+/// The installed LibTorch prefix; a test may substitute a fixture tree for its own thread.
 pub(crate) fn prefix() -> PathBuf {
+    #[cfg(test)]
+    if let Some(prefix) = tests::fixture_prefix() {
+        return prefix;
+    }
+
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../libtorch/libtorch")
 }
 
@@ -253,7 +259,7 @@ fn setup_error(failure: impl std::fmt::Display) -> ValidationError {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Checks the actual child mapping against captured, checksummed library paths.
 pub(crate) fn verify_loaded(

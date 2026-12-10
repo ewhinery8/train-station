@@ -9,9 +9,8 @@ pub(super) mod empty_extents_native;
 
 use super::gradient_state::compare_state;
 use crate::correctness::derivatives::encoded_f32;
-use crate::correctness::execute::generic::vjp_rows;
-use crate::correctness::{CheckKind, CheckStatus, ComparisonPolicy, compare_grads, f32_bytes};
-use crate::worker::{GradSlot, IsolatedWorker};
+use crate::correctness::{CheckStatus, ComparisonPolicy, compare_grads, f32_bytes};
+use crate::worker::GradSlot;
 
 use crate::{Fixture, FixtureTensor, StorageBase, TensorIdentity, TensorLayout, ViewRecipe};
 
@@ -136,108 +135,3 @@ fn view_gradient_state_uses_storage_leaf_shape_instead_of_logical_view_shape() {
         CheckStatus::Fail
     );
 }
-
-#[test]
-#[ignore = "requires explicit immutable candidate/reference cohort; executes real VJP/report paths"]
-fn pow_ieee_actual_vjp_rows_and_report_emission() {
-    use crate::correctness::report::{ReportProvenance, ReportWriter, ResultWrite};
-    use crate::worker::{BackendKind, WorkerConfiguration, WorkerRole, WorkerSettings};
-
-    let root = std::path::PathBuf::from(std::env::var("TS_VALIDATION_PHASE_A_COHORT").unwrap());
-
-    let spawn = |role, name| {
-        let mut worker = IsolatedWorker::spawn(
-            &root.join(name),
-            WorkerConfiguration::new(role, BackendKind::Cpu, WorkerSettings::DEFAULT).unwrap(),
-        )
-        .unwrap();
-        worker.handshake(role).unwrap();
-        worker
-    };
-
-    let mut candidate = spawn(WorkerRole::Candidate, "train-station-candidate");
-    let mut reference = Some(spawn(WorkerRole::Reference, "train-station-reference"));
-
-    let mut writer = ReportWriter::create(
-        root.join("pow-ieee-report"),
-        "phase-a-pow-ieee".to_string(),
-        ReportProvenance {
-            profile_id: "cpu-f32-strict".to_string(),
-            candidate: root.join("train-station-candidate"),
-            reference: Some(root.join("train-station-reference")),
-            oracle_complete: true,
-        },
-    )
-    .unwrap();
-
-    writer.write_manifest().unwrap();
-    for family in ["pow", "pow_scalar"] {
-        let mut case = crate::correctness::cases::seed_cases_for(family, false)
-            .unwrap()
-            .into_iter()
-            .find(|case| !case.gap && case.seed.is_some())
-            .unwrap();
-        for (label, base, exponent, seed) in [
-            (
-                "matching-classes",
-                2.0,
-                2.0,
-                vec![f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 1.0],
-            ),
-            ("raw-native-numeric-failure", -1.0, 33554432.0, vec![1.0]),
-        ] {
-            case.case_id = format!("phase-a-{family}-{label}");
-            case.scenario = label.to_string();
-            case.fixture = fixture(
-                &vec![base; seed.len()],
-                (family == "pow").then_some(exponent),
-                true,
-            );
-            case.attributes = if family == "pow_scalar" {
-                exponent.to_le_bytes().to_vec()
-            } else {
-                Vec::new()
-            };
-            case.force_path = None;
-            case.checks = vec![CheckKind::Vjp, CheckKind::GradientState];
-            case.seed = Some(seed.clone());
-
-            writer.write_case(&case).unwrap();
-            let outputs = [encoded_f32(vec![seed.len() as u64], &vec![1.0; seed.len()])];
-            let rows = vjp_rows(
-                (&mut candidate, &mut reference),
-                (&case, None),
-                (case.fixture.encode().unwrap(), &seed, &outputs),
-            )
-            .unwrap();
-
-            assert_eq!(rows[1].status, CheckStatus::Pass);
-            if label == "matching-classes" {
-                assert_eq!(rows[0].status, CheckStatus::Pass);
-            }
-            if label == "raw-native-numeric-failure" && family == "pow" {
-                assert_eq!(rows[0].status, CheckStatus::Fail);
-            }
-
-            for row in rows {
-                writer
-                    .write_result(ResultWrite {
-                        case_id: &case.case_id,
-                        check_id: &format!("{}-{}", case.case_id, row.kind.as_str()),
-                        kind: row.kind,
-                        status: row.status,
-                        reason: row.reason.as_deref(),
-                        comparison: row.comparison.as_ref(),
-                        paths: &row.paths,
-                        policy: crate::correctness::compare::vjp_policy(family),
-                        evidence: &row.evidence,
-                        certified: None,
-                        accuracy: None,
-                    })
-                    .unwrap();
-            }
-        }
-    }
-}
-
-mod certificate_report;

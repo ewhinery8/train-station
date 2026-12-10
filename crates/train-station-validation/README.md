@@ -19,13 +19,24 @@ Correctness compares with LibTorch 2.14.0 (C++); benchmarks also compare with Py
 | `LD_LIBRARY_PATH` | Must reach the shim and `$TS_LIBTORCH/lib` |
 | `PYTHONPATH` | `crates/train-station-validation/python`, for the PyTorch worker |
 
+The shim needs CMake 3.18 or newer and a C++20 compiler. LibTorch 2.14.0+cu132 is a CUDA build,
+and its `TorchConfig.cmake` refuses to configure without a CUDA 13.2 toolkit: put the toolkit's
+`bin/` (`nvcc`) on `PATH` and name it in `CUDA_HOME`. Name LibTorch's bundled NVRTC with
+`CUDA_NVRTC_LIB` (CMake otherwise links the literal `CUDA_nvrtc_LIBRARY-NOTFOUND`), and set
+`CMAKE_CUDA_ARCHITECTURES`: the shim compiles no device code, so any architecture the toolkit
+supports, such as `75`, will do.
+
 Build the native shim and the provenance archive once per LibTorch install, then export the
 environment:
 
 ```sh
 export TS_LIBTORCH=libtorch/libtorch
+export CUDA_HOME=/path/to/cuda-13.2 PATH=/path/to/cuda-13.2/bin:$PATH
 cmake -S crates/train-station-validation/native -B target/validation/native \
-  -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$TS_LIBTORCH"
+  -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$PWD/$TS_LIBTORCH" \
+  -DCUDA_TOOLKIT_ROOT_DIR="$CUDA_HOME" \
+  -DCUDA_NVRTC_LIB="$PWD/$TS_LIBTORCH/lib/libnvrtc.so.13" \
+  -DCMAKE_CUDA_ARCHITECTURES=75
 cmake --build target/validation/native -j
 tar --sort=name --mtime=@0 --owner=0 --group=0 -cf target/validation/libtorch-installed.tar \
   -C "$(dirname "$TS_LIBTORCH")" "$(basename "$TS_LIBTORCH")"
@@ -112,6 +123,14 @@ cargo test -p train-station-validation                                # without 
 cargo test -p train-station-validation --features libtorch-reference  # with the reference setup
 ```
 
+Tests that start workers use the `train-station-candidate` and `train-station-reference` built by
+the same command and `.venv/bin/python`. That command links LibTorch into its candidate, so the
+benchmark preflight and `ml_workloads` tests, whose admission refuses such a candidate, also need one
+built without the feature: build it with `cargo build -p train-station-validation --bin
+train-station-candidate`, copy it out of `target/`, and name the copy in `FR_CANDIDATE` and
+`TS98_CANDIDATE_WORKER`. The preflight tests that replay packaged workloads run only when
+`FR_WORKLOAD_FIXTURES` names the workload export described under Release panel.
+
 Each test binary builds its own copy of the shipping ledger on one thread, so a serial run leaves most
 CPUs idle; running the binaries from `cargo test --no-run` in parallel is much faster. A test that
 fails under heavy load should be re-run alone before it is reported as failed.
@@ -120,10 +139,11 @@ fails under heavy load should be re-run alone before it is reported as failed.
 
 The timed release panel compares the headline families with both engines on an otherwise idle host,
 after one correctness bundle per operation and untimed admission of every panel group. The packaged
-workload requests are exported once by the ignored
+workload requests are exported once by the
 `export::export_frozen_workload_requests_after_native_only_conditioning` test of the `ml_workloads`
-target (`B3_WORKLOAD_EXPORT` names the output directory; `TS98_CANDIDATE_WORKER` and
-`TS98_REFERENCE_WORKER` name the workers) and passed with `--workload-fixtures`.
+target, which runs only when `B3_WORKLOAD_EXPORT` names the output directory
+(`TS98_CANDIDATE_WORKER` and `TS98_REFERENCE_WORKER` name the workers), and passed with
+`--workload-fixtures`.
 
 | Group | Case id prefixes | Scopes |
 |---|---|---|

@@ -2,7 +2,6 @@
 
 mod positions;
 
-use std::path::PathBuf;
 use std::process::Command;
 
 use crate::correctness::CheckStatus;
@@ -16,13 +15,11 @@ use crate::worker::{
 use crate::{Fixture, FixtureTensor, StorageBase, TensorIdentity, TensorLayout, ViewRecipe};
 
 fn worker(role: WorkerRole, settings: WorkerSettings, capability: &str) -> IsolatedWorker {
-    let variable = if role == WorkerRole::Candidate {
-        "TRAIN_STATION_CANDIDATE"
+    let path = if role == WorkerRole::Candidate {
+        crate::worker::test_worker("TRAIN_STATION_CANDIDATE", "train-station-candidate")
     } else {
-        "TRAIN_STATION_REFERENCE"
+        crate::worker::test_worker("TRAIN_STATION_REFERENCE", "train-station-reference")
     };
-
-    let path = PathBuf::from(std::env::var_os(variable).expect("assigned worker"));
     let config = WorkerConfiguration::new(role, BackendKind::Cpu, settings).unwrap();
 
     let mut command = Command::new(path);
@@ -143,7 +140,6 @@ fn statuses(family: &str, scenario: &Scenario, slots: &[GradSlot]) -> Vec<&'stat
 }
 
 #[test]
-#[ignore = "requires assigned isolated candidate/reference workers and source-matched native shim"]
 #[allow(clippy::print_stdout)]
 fn n10_raw_normalization_words_bind_saved_statistics_views_and_half_thread_buffers() {
     let mut checked = 0;

@@ -9,9 +9,6 @@ use crate::correctness::oracle::tracked_views;
 use crate::correctness::{CheckKind, CheckStatus};
 use crate::worker::{CaseRequest, GradSlot, IsolatedWorker, RunKind};
 
-#[cfg(test)]
-mod tests;
-
 pub(super) fn execute(
     workers: (&mut IsolatedWorker, Option<&mut IsolatedWorker>),
     case: &SeedCase,

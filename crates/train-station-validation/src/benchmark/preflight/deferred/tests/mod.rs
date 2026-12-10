@@ -140,7 +140,7 @@ fn deferred_census_binds_sixty_order_controls_and_only_canonical_family_scopes()
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn deferred_three_roles_complete_canonical_projection_baselines_and_strictly_replay() {
     let mut requests = Vec::new();
 

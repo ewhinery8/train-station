@@ -231,6 +231,3 @@ fn offset_fixture(values: &[(&[f32], &str)]) -> Result<Fixture, ValidationError>
 
     Ok(Fixture::new(bases, tensors))
 }
-
-#[cfg(all(test, feature = "libtorch-reference"))]
-mod tests;

@@ -1,6 +1,6 @@
 //! Exact shape and complex projection regressions through independent candidate and native workers.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use train_station::{BackwardOptions, Bool, Layout, Tensor};
 
@@ -15,7 +15,8 @@ use crate::{Fixture, FixtureTensor, StorageBase, TensorIdentity, TensorLayout, V
 type Operand<'a> = (&'a [usize], &'a [(f64, f64)]);
 
 fn worker(role: WorkerRole, threads: u32) -> IsolatedWorker {
-    let directory = std::env::var_os("TS_PROJECTION_WORKERS").expect("worker directory required");
+    let directory = std::env::var_os("TS_PROJECTION_WORKERS")
+        .map_or_else(crate::worker::built_directory, PathBuf::from);
     let binary = match role {
         WorkerRole::Candidate => "train-station-candidate",
         WorkerRole::Reference => "train-station-reference",
@@ -23,8 +24,7 @@ fn worker(role: WorkerRole, threads: u32) -> IsolatedWorker {
     let settings = WorkerSettings::new(threads, MathMode::Strict, ProtocolLimits::DEFAULT)
         .with_timeout_milliseconds(120_000);
     let configuration = WorkerConfiguration::new(role, BackendKind::Cpu, settings).unwrap();
-    let mut worker =
-        IsolatedWorker::spawn(&Path::new(&directory).join(binary), configuration).unwrap();
+    let mut worker = IsolatedWorker::spawn(&directory.join(binary), configuration).unwrap();
     worker.handshake(role).unwrap();
 
     worker
@@ -96,7 +96,6 @@ fn check(
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn empty_complex_linear_native_values_zero_signs_and_seeded_vjps() {
     let mut observations = 0;
     for threads in [1, 4] {
@@ -182,7 +181,6 @@ fn empty_complex_linear_native_values_zero_signs_and_seeded_vjps() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn complex_linear_and_bmm_native_requested_vjps_match_exact_coordinate_polynomials() {
     let mut observations = 0;
     for threads in [1, 4] {
@@ -270,7 +268,6 @@ fn complex_linear_and_bmm_native_requested_vjps_match_exact_coordinate_polynomia
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn linear_broadcast_bias_native_values_and_seeded_vjps() {
     let mut observations = 0;
     for threads in [1, 4] {
@@ -342,7 +339,6 @@ fn real_encoded(shape: &[usize], values: &[f32]) -> EncodedTensor {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn real_linear_broadcast_bias_native_values_and_seeded_vjps() {
     for threads in [1, 4] {
         let mut candidate = worker(WorkerRole::Candidate, threads);
@@ -389,7 +385,6 @@ fn real_linear_broadcast_bias_native_values_and_seeded_vjps() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn functional_masked_fill_matches_native_expansion_and_seeded_reduction() {
     let input = Tensor::from_iter([1.0f32, 2.0, 3.0], &[1, 3])
         .unwrap()

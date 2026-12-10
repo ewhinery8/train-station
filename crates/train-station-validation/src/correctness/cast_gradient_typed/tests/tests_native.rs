@@ -3,8 +3,6 @@
 //! outcome is judged against the scenario's independent expectation. The printed lines are the
 //! evidence the shipped native classes record; nothing here counts as a pass.
 #![allow(clippy::print_stdout)]
-use std::path::PathBuf;
-
 use std::collections::BTreeSet;
 
 use super::super::scenarios::scenarios;
@@ -19,35 +17,22 @@ use crate::ValidationErrorKind;
 use crate::correctness::cast_gradient_typed::tests::library;
 use crate::correctness::execute::cast_gradient_rows;
 use crate::correctness::{CheckKind, CheckStatus, ObligationKind, ReferenceNote, shipping_ledger};
-use crate::worker::{
-    BackendKind, GradSlot, IsolatedWorker, WorkerConfiguration, WorkerOutcome, WorkerRole,
-    WorkerSettings,
-};
+use crate::worker::{GradSlot, WorkerOutcome};
 
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
+#[cfg(feature = "libtorch-reference")]
+fn spawn(role: crate::worker::WorkerRole, binary: &str) -> crate::worker::IsolatedWorker {
+    use crate::worker::{BackendKind, IsolatedWorker, WorkerConfiguration, WorkerSettings};
 
-fn spawn(role: WorkerRole, binary: &str) -> IsolatedWorker {
-    let root = root();
-    let shim = root.join("target/validation-native");
-    let mut command = std::process::Command::new(root.join("target/debug").join(binary));
-    command.env(
-        "LD_LIBRARY_PATH",
-        format!(
-            "{}:{}",
-            shim.display(),
-            root.join("libtorch/libtorch/lib").display()
-        ),
-    );
     let settings = WorkerSettings::DEFAULT.with_timeout_milliseconds(60_000);
     let configuration = WorkerConfiguration::new(role, BackendKind::Cpu, settings).unwrap();
-    let mut worker = IsolatedWorker::from_command(command, configuration).unwrap();
+    let path = crate::worker::built_directory().join(binary);
+    let mut worker = IsolatedWorker::spawn(&path, configuration).unwrap();
     worker.handshake(role).unwrap();
 
     worker
 }
 
+#[cfg(feature = "libtorch-reference")]
 fn summary(outcome: &WorkerOutcome) -> String {
     match outcome {
         WorkerOutcome::Checked { outputs, grads, .. } => format!(
@@ -70,8 +55,10 @@ fn summary(outcome: &WorkerOutcome) -> String {
 
 /// One line per scenario: the candidate's and the native outcome judged against the scenario.
 #[test]
-#[ignore = "requires built candidate and reference workers beside the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn native_cast_gradient_observations() {
+    use crate::worker::WorkerRole;
+
     let mut candidate = spawn(WorkerRole::Candidate, "train-station-candidate");
     let mut reference = spawn(WorkerRole::Reference, "train-station-reference");
 

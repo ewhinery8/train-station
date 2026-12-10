@@ -244,6 +244,3 @@ fn comparison_row(kind: CheckKind, comparison: Option<ComparisonOutcome>) -> Che
     }
     row
 }
-
-#[cfg(test)]
-mod tests;

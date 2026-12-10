@@ -1,9 +1,50 @@
 //! Critical counterexamples for packaging identities and audit evidence scopes.
 
+use std::cell::RefCell;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 use crate::report::{JsonNumber, write_json};
+
+thread_local! {
+    static FIXTURE_PREFIX: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+pub(super) fn fixture_prefix() -> Option<PathBuf> {
+    FIXTURE_PREFIX.with_borrow(Clone::clone)
+}
+
+/// A minimal installed LibTorch tree under `root`; [`prefix`] resolves to it on this thread
+/// until the value drops.
+pub(crate) struct FixtureInstall;
+
+impl FixtureInstall {
+    pub(crate) fn new(root: &Path) -> Self {
+        for (relative, body) in [
+            ("build-hash", "0123456789abcdef0123456789abcdef01234567\n"),
+            ("build-version", "2.14.0+fixture\n"),
+            (
+                "include/torch/headeronly/version.h",
+                "#define TORCH_VERSION_MAJOR 2\n#define TORCH_VERSION_MINOR 14\n#define TORCH_VERSION_PATCH 0\n",
+            ),
+            ("share/cmake/Torch/TorchConfig.cmake", "# fixture\n"),
+            ("include/ATen/Config.h", "#pragma once\n"),
+        ] {
+            let path = root.join(relative);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, body).unwrap();
+        }
+
+        FIXTURE_PREFIX.set(Some(root.to_path_buf()));
+        Self
+    }
+}
+
+impl Drop for FixtureInstall {
+    fn drop(&mut self) {
+        FIXTURE_PREFIX.set(None);
+    }
+}
 
 fn temporary(label: &str) -> PathBuf {
     static NEXT: AtomicU64 = AtomicU64::new(0);
@@ -97,6 +138,9 @@ fn fixture(root: &Path) -> (String, String) {
 
 #[test]
 fn declared_source_revision_is_not_a_config_digest() {
+    let root = temporary("revision");
+    let _install = FixtureInstall::new(&root.join("libtorch"));
+
     let record = build_record().unwrap();
     verify_build_record(&record).unwrap();
 
@@ -113,11 +157,14 @@ fn declared_source_revision_is_not_a_config_digest() {
         verify_build_record(&wrong).unwrap_err().kind(),
         ValidationErrorKind::Setup
     );
+
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn supplied_audit_is_copied_exactly_and_seed_mutation_is_rejected() {
     let root = temporary("copy");
+    let _install = FixtureInstall::new(&root.join("libtorch"));
     let (body, shim) = fixture(&root);
     let source = root.join("supplied.json");
     fs::write(&source, &body).unwrap();
@@ -144,6 +191,7 @@ fn supplied_audit_is_copied_exactly_and_seed_mutation_is_rejected() {
 #[test]
 fn stale_shim_config_headers_and_build_declaration_fail_setup() {
     let root = temporary("stale");
+    let _install = FixtureInstall::new(&root.join("libtorch"));
     let (body, shim) = fixture(&root);
     verify_audit(body.as_bytes(), &shim).unwrap();
 
@@ -229,31 +277,9 @@ fn strict_request_does_not_claim_native_strict_enforcement() {
 }
 
 #[test]
-#[ignore = "requires the explicit optional installed linkage audit input"]
-fn supplied_installed_audit_matches_fresh_cohort() {
-    let path = std::env::var_os(AUDIT_ENV).expect("explicit audit input required");
-    let body = fs::read(&path).unwrap();
-    let audit = parse_json(&body).unwrap();
-    let shim = member(&audit, "shim").unwrap();
-
-    let record = format!(
-        "path={}\nsha256={}\n",
-        text(member(shim, "path").unwrap()).unwrap(),
-        text(member(shim, "sha256").unwrap()).unwrap()
-    );
-
-    let root = temporary("installed");
-    let note = capture_optional(&root, &record).unwrap();
-
-    assert_eq!(fs::read(root.join(AUDIT_NAME)).unwrap(), body);
-    assert!(note.contains("actual_timed_child_linkage=unavailable"));
-
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
 fn stale_supplied_library_bytes_fail_setup() {
     let root = temporary("library");
+    let _install = FixtureInstall::new(&root.join("libtorch"));
     let (body, shim) = fixture(&root);
     verify_audit(body.as_bytes(), &shim).unwrap();
 

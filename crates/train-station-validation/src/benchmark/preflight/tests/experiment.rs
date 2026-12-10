@@ -154,7 +154,7 @@ fn changing_add_binds_both_shapes_and_preserves_distinct_exact_memo_controls() {
 }
 
 #[test]
-#[ignore = "requires source-matched FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON"]
+#[cfg(feature = "libtorch-reference")]
 fn practical_experiments_three_roles_complete_all_mutation_store_and_epilogue_controls() {
     let mut requests = Vec::new();
 
@@ -195,7 +195,7 @@ fn practical_experiments_three_roles_complete_all_mutation_store_and_epilogue_co
 }
 
 #[test]
-#[ignore = "requires source-matched FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON"]
+#[cfg(feature = "libtorch-reference")]
 fn runtime_experiments_three_roles_complete_seeded_team_memo_spin_and_changing_shapes() {
     let mut requests = Vec::new();
 
@@ -255,7 +255,7 @@ fn runtime_experiments_three_roles_complete_seeded_team_memo_spin_and_changing_s
 }
 
 #[test]
-#[ignore = "requires source-matched FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON"]
+#[cfg(feature = "libtorch-reference")]
 fn remaining_experiments_three_roles_complete_cache_placement_and_flat_linear_controls() {
     let mut requests = Vec::new();
     let handoff = super::super::lifecycle::handoff(("workload-ingest-38500000", 17), 2, 1).unwrap();
@@ -318,7 +318,7 @@ fn remaining_experiments_three_roles_complete_cache_placement_and_flat_linear_co
 }
 
 #[test]
-#[ignore = "requires source-matched FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON"]
+#[cfg(feature = "libtorch-reference")]
 fn packing_experiments_three_roles_complete_convolution_and_matmul_seeded_work() {
     let mut requests = Vec::new();
 
@@ -384,12 +384,17 @@ fn packing_experiments_three_roles_complete_convolution_and_matmul_seeded_work()
 }
 
 #[test]
-#[ignore = "requires FR_WORKLOAD_FIXTURES and source-matched FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON"]
+#[cfg(feature = "libtorch-reference")]
 fn tuning_experiments_three_roles_read_existing_analytical_fixtures_without_online_replay() {
+    use crate::benchmark::preflight::tests::lifecycle_tests::workload_fixtures;
+
+    let Some(directory) = workload_fixtures() else {
+        return;
+    };
     let mut requests = Vec::new();
 
     for name in ["mlp_relu", "cnn_include_pad"] {
-        let source = conditioned_workload(name);
+        let source = conditioned_workload(&directory, name);
         for (arm, force) in [
             ("control", "arm-tuning-control"),
             ("trial", "arm-tuning-existing"),
@@ -403,9 +408,14 @@ fn tuning_experiments_three_roles_read_existing_analytical_fixtures_without_onli
 }
 
 #[test]
-#[ignore = "requires FR_WORKLOAD_FIXTURES and source-matched independent role workers"]
+#[cfg(feature = "libtorch-reference")]
 fn step_and_backhaul_experiments_three_roles_complete_every_seeded_update_phase() {
-    let source = conditioned_workload("mlp_relu");
+    use crate::benchmark::preflight::tests::lifecycle_tests::workload_fixtures;
+
+    let Some(directory) = workload_fixtures() else {
+        return;
+    };
+    let source = conditioned_workload(&directory, "mlp_relu");
     let mut requests = Vec::new();
 
     for (definition, control, trial) in [
@@ -426,11 +436,8 @@ fn step_and_backhaul_experiments_three_roles_complete_every_seeded_update_phase(
     crate::benchmark::preflight::tests::lifecycle_tests::run(&requests, "arm-step-and-backhaul");
 }
 
-fn conditioned_workload(name: &str) -> CaseRequest {
-    let directory = std::path::PathBuf::from(
-        std::env::var_os("FR_WORKLOAD_FIXTURES").expect("native-conditioned workload export"),
-    );
-
+#[cfg(feature = "libtorch-reference")]
+fn conditioned_workload(directory: &std::path::Path, name: &str) -> CaseRequest {
     let manifest = std::fs::read_to_string(directory.join("requests.tsv")).unwrap();
     let fields = manifest
         .lines()
@@ -439,13 +446,14 @@ fn conditioned_workload(name: &str) -> CaseRequest {
         .find(|fields| fields[1] == name && fields[4] == "1")
         .unwrap_or_else(|| panic!("missing native-conditioned {name} worker1 fixture"));
 
-    let source = super::super::workloads::frame(&directory, &fields).unwrap();
+    let source = super::super::workloads::frame(directory, &fields).unwrap();
     super::super::execute::prepare(
         &source.with_timing(TimingTicket::new(TimingScope::ForwardWarm, 1, 1).with_tracking(0)),
     )
     .unwrap()
 }
 
+#[cfg(feature = "libtorch-reference")]
 fn convolution(scope: TimingScope) -> CaseRequest {
     let backward = scope == TimingScope::ForwardBackward;
     let tracking = if backward { 3 } else { 0 };

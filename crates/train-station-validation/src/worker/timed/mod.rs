@@ -10,7 +10,7 @@ use crate::contract::operation_error;
 
 pub(crate) mod clock;
 mod construction;
-#[cfg(test)]
+#[cfg(all(test, feature = "libtorch-reference"))]
 pub(crate) use construction::smoke_request as construction_smoke_request;
 mod owners;
 mod stage_admission;

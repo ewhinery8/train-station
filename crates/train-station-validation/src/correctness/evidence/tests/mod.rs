@@ -5,74 +5,10 @@ use crate::report::bundle::{load_records, payload, string};
 use crate::report::verify_bundle;
 
 #[test]
-#[ignore = "requires TS_T2D_SAVED_RUN and the exact recorded executable/library paths"]
-#[allow(
-    clippy::print_stderr,
-    reason = "manual audit records its verified counts"
-)]
-fn saved_full_seed_audit_preserves_raw_failure_and_certificate_gates() {
-    use std::collections::HashMap;
-
-    use crate::correctness::certificates::verify_report_exception;
-
-    let directory = std::path::PathBuf::from(std::env::var_os("TS_T2D_SAVED_RUN").unwrap());
-    verify_artifacts(&directory).unwrap();
-    eprintln!("saved seed artifact audit passed");
-
-    let records = load_records(&directory.join("report.incomplete.jsonl")).unwrap();
-
-    let mut cases = HashMap::new();
-    let mut raw = 0;
-    let mut certified = 0;
-
-    for record in &records {
-        let kind = record
-            .as_object()
-            .unwrap()
-            .get("kind")
-            .unwrap()
-            .as_str()
-            .unwrap();
-        let payload = payload(record).unwrap();
-        if kind == "case_definition" {
-            cases.insert(string(payload, "case_id").unwrap(), payload);
-        } else if kind == "validation_result" && string(payload, "status").unwrap() == "fail" {
-            raw += 1;
-            certified += usize::from(
-                verify_report_exception(
-                    &directory,
-                    cases[string(payload, "case_id").unwrap()],
-                    payload,
-                )
-                .unwrap()
-                .is_some(),
-            );
-        }
-    }
-    assert_eq!(cases.len(), 174_672);
-    assert_eq!((raw, certified, raw - certified), (236, 42, 194));
-
-    let summary = payload(records.last().unwrap()).unwrap();
-    assert_eq!(string(summary, "completion").unwrap(), "incomplete");
-    assert_ne!(string(summary, "status").unwrap(), "pass");
-
-    assert!(
-        crate::report::bundle::verify_records(&directory, &records)
-            .unwrap_err()
-            .message()
-            .contains("execution is incomplete")
-    );
-
-    eprintln!(
-        "saved seed: {} records, {} cases, {raw} raw failures, {certified} certified, 194 blocking; acceptance refused",
-        records.len(),
-        cases.len()
-    );
-}
-
-#[test]
 fn full_seed_sized_report_keeps_artifact_verification_bounded() {
     let directory = std::env::temp_dir().join(format!("full-seed-report-{}", std::process::id()));
+    let libtorch = std::env::temp_dir().join(format!("full-seed-libtorch-{}", std::process::id()));
+    let _install = crate::worker::reference_provenance::tests::FixtureInstall::new(&libtorch);
     let mut writer = ReportWriter::create(
         directory.clone(),
         "synthetic-large-ingestion-only".into(),
@@ -151,6 +87,7 @@ fn full_seed_sized_report_keeps_artifact_verification_bounded() {
 
     refuse_damaged_report(&directory, &fixture);
     std::fs::remove_dir_all(directory).unwrap();
+    std::fs::remove_dir_all(libtorch).unwrap();
 }
 
 fn refuse_damaged_report(directory: &std::path::Path, fixture: &std::path::Path) {

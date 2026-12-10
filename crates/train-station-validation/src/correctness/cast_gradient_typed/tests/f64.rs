@@ -482,7 +482,6 @@ pub(in super::super) fn run_through_candidate(scenarios: &[CastGradientScenario]
 }
 
 #[test]
-#[ignore = "requires a built train-station-candidate beside the test executable"]
 fn f64_cast_gradient_routing_runs_through_the_candidate_worker() {
     run_through_candidate(scenarios_f64());
 }

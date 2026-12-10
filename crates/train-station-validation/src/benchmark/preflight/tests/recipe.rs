@@ -1,14 +1,19 @@
-//! B3f mechanism proofs use real independent workers and persist strict replay receipts.
+//! B3f mechanism proofs; under `libtorch-reference` the three role workers run them and persist
+//! strict replay receipts.
 
 use std::collections::BTreeSet;
-use std::path::PathBuf;
 
+#[cfg(feature = "libtorch-reference")]
 use train_station::CpuThreading;
 
+#[cfg(feature = "libtorch-reference")]
 use super::super::frozen::{seed_fixture, staged, values_fixture, words};
 use super::super::practical;
+#[cfg(feature = "libtorch-reference")]
 use super::lifecycle_tests;
+#[cfg(feature = "libtorch-reference")]
 use crate::Fixture;
+#[cfg(feature = "libtorch-reference")]
 use crate::worker::stages::Stage;
 use crate::worker::{TimingScope, TimingTicket};
 
@@ -134,7 +139,7 @@ fn functional_item_independent_oracle_rejects_wrong_seed_axis_and_implicit_slot(
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn functional_item_three_roles_complete_six_retained_requests_and_strictly_replay() {
     let requests: Vec<_> = [false, true]
         .into_iter()
@@ -149,7 +154,7 @@ fn functional_item_three_roles_complete_six_retained_requests_and_strictly_repla
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn historical_graph_three_roles_complete_five_frozen_mechanisms_and_strictly_replay() {
     let mut requests = Vec::new();
 
@@ -215,13 +220,13 @@ fn practical_smokes_bind_each_frozen_mechanism_and_both_forward_lifecycles() {
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn practical_three_roles_complete_each_mechanism_and_strictly_replay() {
     lifecycle_tests::run(&practical::smoke_requests().unwrap(), "b3f-practical");
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn construction_three_roles_complete_owned_import_builder_and_fills_and_strictly_replay() {
     let mut requests = Vec::new();
 
@@ -235,7 +240,7 @@ fn construction_three_roles_complete_owned_import_builder_and_fills_and_strictly
 }
 
 #[test]
-#[ignore = "requires FR_CANDIDATE, FR_NATIVE_WORKER and FR_PYTHON with the rebuilt native shim"]
+#[cfg(feature = "libtorch-reference")]
 fn fusion_binding_three_roles_complete_seeded_and_forward_controls_and_strictly_replay() {
     let mut requests = Vec::new();
 
@@ -270,11 +275,11 @@ fn fusion_binding_three_roles_complete_seeded_and_forward_controls_and_strictly_
 }
 
 #[test]
-#[ignore = "requires three rebuilt role artifacts and FR_WORKLOAD_FIXTURES from the native-only exporter"]
+#[cfg(feature = "libtorch-reference")]
 fn warm_workload_three_roles_complete_twelve_prepared_families_and_strictly_replay() {
-    let directory = PathBuf::from(
-        std::env::var_os("FR_WORKLOAD_FIXTURES").expect("native-conditioned workload export"),
-    );
+    let Some(directory) = lifecycle_tests::workload_fixtures() else {
+        return;
+    };
 
     super::super::workloads::summary(&directory).unwrap();
     super::super::workloads::sources(&directory).unwrap();
@@ -316,11 +321,11 @@ fn warm_workload_three_roles_complete_twelve_prepared_families_and_strictly_repl
 }
 
 #[test]
-#[ignore = "requires FR_WORKLOAD_FIXTURES from the complete native-only conditioned exporter"]
+#[cfg(feature = "libtorch-reference")]
 fn package_d_conditioned_export_resolves_all_frozen_work_and_memory_cells() {
-    let directory = PathBuf::from(
-        std::env::var_os("FR_WORKLOAD_FIXTURES").expect("native-conditioned workload export"),
-    );
+    let Some(directory) = lifecycle_tests::workload_fixtures() else {
+        return;
+    };
 
     super::super::workloads::summary(&directory).unwrap();
     super::super::workloads::sources(&directory).unwrap();

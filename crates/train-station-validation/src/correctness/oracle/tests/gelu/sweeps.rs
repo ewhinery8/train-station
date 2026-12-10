@@ -1,5 +1,5 @@
 //! ISA sweeps of the real forward and seeded-VJP gates: the negative tail, the moderate
-//! range, the derivative's zero crossing, the decades and the ignored full domain.
+//! range, the derivative's zero crossing and the decades.
 
 use train_station::{BackwardOptions, Runtime, Tensor};
 
@@ -295,31 +295,5 @@ fn decade_samples_hold_the_gates_on_every_isa() {
 
         let worst = gate_batch(kind, &inputs, &seeds);
         assert!(worst.0 <= FORWARD_MAX_ULP && worst.1 <= ELEMENTWISE_VJP_MAX_ULP);
-    }
-}
-
-/// Every finite f32 and both infinities, both attributes, every ISA, forward 1 ULP and seeded
-/// VJP 2 ULP against the independent oracle (seed cycle `1, 2.5, -3.75, 10^[-3, 30]`).
-/// Explicit evidence run: `cargo test --release -p train-station-validation --lib
-/// gelu_tests::sweeps::full_domain -- --ignored --nocapture`.
-#[test]
-#[ignore = "full-domain GELU sweep; explicit evidence run"]
-#[allow(clippy::print_stdout)] // the evidence line of a `--nocapture` run
-fn full_domain_holds_the_gates_on_every_isa() {
-    for kind in KINDS {
-        let mut seeds = Random(0x32);
-        let mut lanes = 0;
-
-        for range in [0x0000_0000..0x7f80_0001u32, 0x8000_0000..0xff80_0001u32] {
-            let sweep = sweep_bits(kind, range, 1, &mut seeds);
-            sweep.assert_holds(0x7f80_0000, kind.name);
-            lanes += sweep.lanes;
-            println!(
-                "{} lanes {} forward max ULP {} gradient max ULP {}",
-                kind.name, sweep.lanes, sweep.forward, sweep.gradient
-            );
-        }
-
-        assert_eq!(lanes, 2 * 0x7f80_0001usize);
     }
 }

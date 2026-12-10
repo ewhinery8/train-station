@@ -446,7 +446,6 @@ fn candidate_binary() -> std::path::PathBuf {
 /// The routed executor and the seeded wire through a real candidate worker process, on every
 /// scenario of the table.
 #[test]
-#[ignore = "requires a built train-station-candidate beside the test executable"]
 fn cast_gradient_routing_runs_through_the_candidate_worker() {
     let configuration = WorkerConfiguration::new(
         WorkerRole::Candidate,

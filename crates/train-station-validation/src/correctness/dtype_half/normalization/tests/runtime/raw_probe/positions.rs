@@ -30,7 +30,6 @@ fn reordered(mut scenario: Scenario, order: [usize; 4]) -> Scenario {
 }
 
 #[test]
-#[ignore = "requires assigned isolated candidate/reference workers and source-matched native shim"]
 #[allow(clippy::print_stdout)]
 fn n10_native_layer_norm_row_positions_expose_half_affine_accumulation_conflict() {
     let orders = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 2, 3, 0], [0, 2, 1, 3]];

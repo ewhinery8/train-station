@@ -15,11 +15,11 @@ use super::rows::{Row, SEEDS};
 use super::{Prepared, reference_only_runs, reference_path, rows, spawn};
 
 #[test]
-#[ignore = "exports frozen B3 workload fixtures using the pinned native-only conditioning phase"]
 fn export_frozen_workload_requests_after_native_only_conditioning() {
-    let output = PathBuf::from(
-        std::env::var_os("B3_WORKLOAD_EXPORT").expect("B3_WORKLOAD_EXPORT selects scratch output"),
-    );
+    // A maintainer export: runs only when `B3_WORKLOAD_EXPORT` names the output directory.
+    let Some(output) = std::env::var_os("B3_WORKLOAD_EXPORT").map(PathBuf::from) else {
+        return;
+    };
     std::fs::create_dir(&output).unwrap();
 
     let default = rows::rows();

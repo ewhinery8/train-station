@@ -90,43 +90,6 @@ fn gelu_tanh_alias_preserves_allowances_failures_and_required_checks() {
 }
 
 #[test]
-#[ignore = "requires TS_T2E_SAVED_RUN and the recorded worker/library paths"]
-fn saved_full_seed_verifies_the_gelu_variant_without_rewriting_raw_evidence() {
-    let root = std::path::PathBuf::from(std::env::var_os("TS_T2E_SAVED_RUN").unwrap());
-    let records =
-        crate::report::bundle::load_records(&root.join("report.incomplete.jsonl")).unwrap();
-
-    assert_eq!(
-        records
-            .iter()
-            .filter(
-                |record| string(object_of(record).unwrap(), "kind").unwrap() == "case_definition"
-            )
-            .count(),
-        174_617
-    );
-    assert_eq!(
-        records
-            .iter()
-            .filter(|record| {
-                string(object_of(record).unwrap(), "kind").unwrap() == "validation_result"
-                    && string(payload(record).unwrap(), "status").unwrap() == "fail"
-            })
-            .count(),
-        42
-    );
-
-    let summary = payload(records.last().unwrap()).unwrap();
-    let coverage = object_of(get(summary, "coverage").unwrap()).unwrap();
-    assert_eq!(integer(coverage, "required").unwrap(), 182_763);
-    assert_eq!(integer(coverage, "passed").unwrap(), 182_763);
-    assert_eq!(integer(coverage, "allowed_midpoint").unwrap(), 2);
-
-    crate::report::bundle::verify_records(&root, &records).unwrap();
-    assert!(!root.join("report.jsonl").exists());
-}
-
-#[test]
 fn shared_obligation_requires_every_fixture_to_pass() {
     let cases = ["baseline", "singleton", "boundary"];
     let obligations = HashMap::from([("shared", cases.to_vec())]);

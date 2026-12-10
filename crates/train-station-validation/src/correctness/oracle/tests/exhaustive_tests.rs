@@ -1,17 +1,12 @@
-//! Exhaustive oracle tests: chunk samples by default, full \(2^{32}\) runs on request.
-//!
-//! Full-domain evidence: `cargo test -p train-station-validation --release --lib
-//! exhaustive_<op>_tensor_path_full_domain -- --ignored --nocapture`. Set `TS_EXHAUSTIVE_DIR`
-//! to write `exhaustive_<op>.json`; `TS_EXHAUSTIVE_OUT` names the square file directly.
+//! Exhaustive oracle tests on chunk samples; full \(2^{32}\) runs use the validator's `--exhaustive`.
 
 use train_station::{BuiltinCpuProvider, Runtime};
 
-use super::super::exhaustive::{ChunkScore, exhaustive_square, score_square_chunk};
-use super::super::exhaustive_isa::{ForcedIsa, exhaustive_forced, kernel_name, run_inplace};
+use super::super::exhaustive::{ChunkScore, score_square_chunk};
+use super::super::exhaustive_isa::{ForcedIsa, kernel_name, run_inplace};
 use super::super::exhaustive_unary::{
     run_candidate, score_outputs, score_unary_chunk, unary_limit,
 };
-use super::super::types::ExhaustiveReport;
 
 fn runtime() -> Runtime {
     Runtime::builder()
@@ -19,80 +14,6 @@ fn runtime() -> Runtime {
         .unwrap()
         .build()
         .unwrap()
-}
-
-fn workers() -> usize {
-    std::thread::available_parallelism().map_or(1, |n| n.get())
-}
-
-fn write_summary(report: &ExhaustiveReport) {
-    let path = summary_path(report);
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        std::fs::create_dir_all(parent).expect("summary dir");
-    }
-    let payload = super::super::exhaustive_json(report).expect("json");
-    let mut body = Vec::new();
-    crate::report::write_json(&payload, &mut body).expect("encode");
-    let preimage = path.with_extension("body.json");
-    std::fs::write(&preimage, &body).expect("write body");
-    let digest = crate::worker::file_sha256(&preimage).expect("sha256");
-    let _ = std::fs::remove_file(&preimage);
-    let mut stamped = report.clone();
-    stamped.artifact_sha256 = digest;
-    let payload = super::super::exhaustive_json(&stamped).expect("json");
-    let mut bytes = Vec::new();
-    crate::report::write_json(&payload, &mut bytes).expect("encode");
-    std::fs::write(&path, &bytes).expect("write summary");
-}
-
-fn summary_path(report: &ExhaustiveReport) -> std::path::PathBuf {
-    if report.operation() == "square"
-        && let Some(file) = std::env::var_os("TS_EXHAUSTIVE_OUT")
-    {
-        return std::path::PathBuf::from(file);
-    }
-    let dir = std::env::var_os("TS_EXHAUSTIVE_DIR").map_or_else(
-        || std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/exhaustive"),
-        std::path::PathBuf::from,
-    );
-    let name = if report.isa.is_empty() {
-        format!("exhaustive_{}.json", report.operation())
-    } else {
-        format!("exhaustive_{}_{}.json", report.operation(), report.isa)
-    };
-    dir.join(name)
-}
-
-/// Prints the evidence line recorded from `--nocapture` runs.
-#[allow(clippy::print_stdout)]
-fn assert_full_domain(report: &ExhaustiveReport, limit: u32) {
-    println!(
-        "{} isa={} kernel={} complete={} max_ulp={} hist={:?}",
-        report.operation(),
-        report.isa,
-        report.kernel,
-        report.complete(),
-        report.max_ulp(),
-        report.ulp_histogram()
-    );
-    write_summary(report);
-    assert!(report.complete(), "{report:?}");
-    assert_eq!(report.tested_count(), 1u64 << 32);
-    assert_eq!(
-        report.unresolved_oracle, 0,
-        "{:?}",
-        report.unresolved_inputs
-    );
-    assert_eq!(report.class_failures, 0, "{report:?}");
-    assert_eq!(
-        report.bitwise_mismatch_count, 0,
-        "{:?}",
-        report.bitwise_examples
-    );
-    assert_eq!(report.inplace_mismatch_count, 0, "{report:?}");
-    assert!(report.max_ulp() <= limit, "{report:?}");
 }
 
 fn assert_chunk(family: &str, score: &ChunkScore) {
@@ -422,68 +343,4 @@ fn exhaustive_activation_exact_parameters_and_zero_signs_are_checked() {
     assert_chunk("gelu", &score);
     score_outputs("gelu", &vec![-0.0], &[-0.0], &mut score).unwrap();
     assert_eq!(score.class_failures, 1);
-}
-
-#[test]
-#[ignore = "full-domain Tensor::square exhaustive; explicit evidence run"]
-fn exhaustive_square_tensor_path_full_domain() {
-    let report = exhaustive_square(workers()).expect("exhaustive square");
-    assert_full_domain(&report, 0);
-    assert_eq!(report.shard_count, 4096);
-    assert_eq!(
-        report.contract_identity,
-        "square@f32/exhaustive-tensor-square-v2"
-    );
-}
-
-macro_rules! exhaustive_unary_tests {
-    ($($test:ident => $family:literal),+ $(,)?) => {$(
-        #[test]
-        #[ignore = "full-domain unary exhaustive; explicit evidence run"]
-        fn $test() {
-            let reports = exhaustive_forced($family, workers()).expect($family);
-            for report in &reports {
-                write_summary(report);
-            }
-            for report in &reports {
-                assert_full_domain(report, unary_limit($family));
-            }
-        }
-    )+};
-}
-
-exhaustive_unary_tests! {
-    exhaustive_abs_tensor_path_full_domain => "abs",
-    exhaustive_neg_tensor_path_full_domain => "neg",
-    exhaustive_sign_tensor_path_full_domain => "sign",
-    exhaustive_sqrt_tensor_path_full_domain => "sqrt",
-    exhaustive_reciprocal_tensor_path_full_domain => "reciprocal",
-    exhaustive_rsqrt_tensor_path_full_domain => "rsqrt",
-    exhaustive_exp_tensor_path_full_domain => "exp",
-    exhaustive_exp2_tensor_path_full_domain => "exp2",
-    exhaustive_expm1_tensor_path_full_domain => "expm1",
-    exhaustive_log_tensor_path_full_domain => "log",
-    exhaustive_log2_tensor_path_full_domain => "log2",
-    exhaustive_log10_tensor_path_full_domain => "log10",
-    exhaustive_log1p_tensor_path_full_domain => "log1p",
-    exhaustive_sin_tensor_path_full_domain => "sin",
-    exhaustive_cos_tensor_path_full_domain => "cos",
-    exhaustive_tan_tensor_path_full_domain => "tan",
-    exhaustive_asin_tensor_path_full_domain => "asin",
-    exhaustive_acos_tensor_path_full_domain => "acos",
-    exhaustive_atan_tensor_path_full_domain => "atan",
-    exhaustive_sinh_tensor_path_full_domain => "sinh",
-    exhaustive_cosh_tensor_path_full_domain => "cosh",
-    exhaustive_tanh_tensor_path_full_domain => "tanh",
-    exhaustive_asinh_tensor_path_full_domain => "asinh",
-    exhaustive_acosh_tensor_path_full_domain => "acosh",
-    exhaustive_atanh_tensor_path_full_domain => "atanh",
-    exhaustive_erf_tensor_path_full_domain => "erf",
-    exhaustive_erfc_tensor_path_full_domain => "erfc",
-    exhaustive_sigmoid_tensor_path_full_domain => "sigmoid",
-    exhaustive_silu_tensor_path_full_domain => "silu",
-    exhaustive_gelu_tensor_path_full_domain => "gelu",
-    exhaustive_relu_tensor_path_full_domain => "relu",
-    exhaustive_leaky_relu_tensor_path_full_domain => "leaky_relu",
-    exhaustive_clamp_tensor_path_full_domain => "clamp",
 }

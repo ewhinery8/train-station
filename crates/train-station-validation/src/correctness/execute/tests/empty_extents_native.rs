@@ -1,6 +1,6 @@
 //! Empty geometry and validation order through independent candidate and ATen workers.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 use train_station::{Dtype, ErrorKind, Layout, NormOptions, ReduceOptions, VarOptions};
 
@@ -18,7 +18,8 @@ use crate::{
 const REAL_DTYPES: [&str; 4] = ["f32", "f64", "f16", "bf16"];
 
 fn worker(role: WorkerRole, threads: u32) -> IsolatedWorker {
-    let directory = std::env::var_os("TS_N4_WORKERS").expect("worker directory required");
+    let directory = std::env::var_os("TS_N4_WORKERS")
+        .map_or_else(crate::worker::built_directory, PathBuf::from);
     let binary = match role {
         WorkerRole::Candidate => "train-station-candidate",
         WorkerRole::Reference => "train-station-reference",
@@ -26,8 +27,7 @@ fn worker(role: WorkerRole, threads: u32) -> IsolatedWorker {
     let settings = WorkerSettings::new(threads, MathMode::Strict, ProtocolLimits::DEFAULT)
         .with_timeout_milliseconds(120_000);
     let configuration = WorkerConfiguration::new(role, BackendKind::Cpu, settings).unwrap();
-    let mut worker =
-        IsolatedWorker::spawn(&Path::new(&directory).join(binary), configuration).unwrap();
+    let mut worker = IsolatedWorker::spawn(&directory.join(binary), configuration).unwrap();
     worker.handshake(role).unwrap();
     worker
 }
@@ -183,7 +183,6 @@ fn refusal(
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn reductions_skip_overflowing_domains_and_softmax_accepts_empty_rows() {
     let mut cases = 0;
 
@@ -270,7 +269,6 @@ fn reductions_skip_overflowing_domains_and_softmax_accepts_empty_rows() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn norm_refuses_empty_reduced_axes_even_with_empty_outputs() {
     let mut cases = 0;
 
@@ -302,7 +300,6 @@ fn norm_refuses_empty_reduced_axes_even_with_empty_outputs() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn norm_keeps_empty_outputs_with_nonempty_reduced_axes() {
     let mut cases = 0;
 
@@ -340,7 +337,6 @@ fn norm_keeps_empty_outputs_with_nonempty_reduced_axes() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn padded_zero_spatial_convolution_matches_native_empty_backend() {
     let mut cases = 0;
 
@@ -386,7 +382,6 @@ fn padded_zero_spatial_convolution_matches_native_empty_backend() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn attention_empty_return_precedes_grouped_head_checks() {
     let mut cases = 0;
 
@@ -436,7 +431,6 @@ fn attention_empty_return_precedes_grouped_head_checks() {
 }
 
 #[test]
-#[ignore = "requires source-matched independent workers and pinned native shim"]
 fn empty_gather_and_index_select_preserve_distinct_validation_orders() {
     let mut cases = 0;
 

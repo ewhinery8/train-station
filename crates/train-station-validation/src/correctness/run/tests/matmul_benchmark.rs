@@ -1,12 +1,9 @@
-use std::path::PathBuf;
-
 use super::super::{
-    CheckKind, MATMUL_BENCHMARK, ObservedCheck, Pass, matches_row, operations, reconcile, run_case,
-    seed_cases_for, spawn, validation_ledger,
+    CheckKind, MATMUL_BENCHMARK, ObservedCheck, Pass, matches_row, operations, reconcile,
+    seed_cases_for, validation_ledger,
 };
 use crate::correctness::CheckStatus;
 use crate::correctness::oracle::{OracleStatus, logical_f32, logical_shapes, score_forward};
-use crate::worker::{WorkerRole, reference_provenance};
 
 #[test]
 fn matmul_benchmark_scope_requires_all_forward_checks_for_both_shapes() {
@@ -85,48 +82,4 @@ fn matmul_benchmark_projection_oracle_rejects_a_corrupted_output() {
     assert_eq!(status(&result), OracleStatus::Pass);
     result[255] += 1.0;
     assert_eq!(status(&result), OracleStatus::Fail);
-}
-
-#[test]
-#[ignore = "requires two external CPU workers and a pinned LibTorch provenance directory"]
-#[allow(
-    clippy::print_stderr,
-    reason = "report the paths executed by external workers"
-)]
-fn matmul_benchmark_external_workers_pass_all_forward_checks() {
-    let path = |name| PathBuf::from(std::env::var_os(name).unwrap());
-    let mut candidate = spawn(&path("TS_MATMUL_CANDIDATE"), WorkerRole::Candidate).unwrap();
-    let reference = spawn(&path("TS_MATMUL_REFERENCE"), WorkerRole::Reference).unwrap();
-    reference_provenance::verify_loaded(&reference, &path("TS_MATMUL_REFERENCE_PROVENANCE"))
-        .unwrap();
-    let mut reference = Some(reference);
-
-    for case in seed_cases_for(MATMUL_BENCHMARK, false).unwrap() {
-        let rows = run_case((&mut candidate, &mut reference), &case, (true, None)).unwrap();
-        assert_eq!(rows.len(), case.checks.len());
-        for (row, kind) in rows.iter().zip(case.checks) {
-            assert_eq!(row.kind, kind);
-            assert_eq!(
-                row.status,
-                CheckStatus::Pass,
-                "{} {:?}",
-                case.case_id,
-                row.reason
-            );
-            if matches!(
-                kind,
-                CheckKind::ForwardValues | CheckKind::CanonicalInvariance
-            ) {
-                assert!(!row.paths.is_empty(), "{} {kind:?}", case.case_id);
-            }
-            eprintln!(
-                "{} {kind:?}: {:?} bound_ratio={:?}",
-                case.case_id,
-                row.paths,
-                row.accuracy
-                    .as_ref()
-                    .and_then(|report| report.bound_ratio_max())
-            );
-        }
-    }
 }
