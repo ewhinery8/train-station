@@ -1,0 +1,13 @@
+{
+  "data": [
+    "0",
+    "18446744073709551615"
+  ],
+  "dtype": "u64",
+  "encoding": "values",
+  "format": "train-station.tensor",
+  "shape": [
+    2
+  ],
+  "version": 1
+}

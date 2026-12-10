@@ -1,35 +1,31 @@
-# Rust build artifacts
 /target/
 **/*.rs.bk
 *.pdb
-
-# IDE files
-.vscode/
-.cursor/
+.env
 .idea/
+.vscode/
 *.swp
 *.swo
 *~
+.DS_Store
 
-# Visualization files
-*.html
-*.csv
-*.json
-*.bin
+# Local reference sources and oracles. Never commit.
+/pytorch/
+/libtorch/
+# Python environment for the PyTorch comparator.
+/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
 
-# Environment files
-.env
-.env.local
-
-# Backup files
-*.bak
-*.backup
-
-# Log files
-*.log
-
-# LibTorch library files
-libtorch/ 
-
-# Heavy docs
-docs/
+# Local agent tooling and maintainer notes. Never commit.
+/.cursor/
+/.cursor-agent-data/
+/.claude/
+/.codex/
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/style-guides/
+/system-designs/

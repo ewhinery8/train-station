@@ -1,21 +1,79 @@
 [workspace]
-members = [
-    "train-station",
-    "libtorch-validation",
-]
-resolver = "2"
+members = ["crates/train-station", "crates/train-station-examples", "crates/train-station-validation"]
+default-members = ["crates/train-station"]
+resolver = "3"
 
 [workspace.package]
-version = "0.3.0"
-edition = "2021"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.98.1"
 authors = ["Evan Whinery <evan.whinery@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/ewhinery8/train-station"
 homepage = "https://github.com/ewhinery8/train-station"
-documentation = "https://docs.rs/train-station"
-rust-version = "1.89"
-keywords = ["machine-learning", "autodiff", "neural-networks", "tensors", "zero-dependency"]
-categories = ["science", "algorithms", "data-structures", "mathematics", "development-tools"]
-readme = "README.md"
 
-[workspace.dependencies]
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+cargo = { level = "deny", priority = -1 }
+pedantic = { level = "allow", priority = -1 }
+restriction = { level = "allow", priority = -1 }
+nursery = { level = "allow", priority = -1 }
+clone_on_ref_ptr = "deny"
+dbg_macro = "deny"
+disallowed_types = "deny"
+exit = "deny"
+fn_params_excessive_bools = "deny"
+min_ident_chars = "deny"
+missing_safety_doc = "deny"
+print_stderr = "deny"
+print_stdout = "deny"
+todo = "deny"
+unimplemented = "deny"
+undocumented_unsafe_blocks = "deny"
+wildcard_imports = "deny"
+
+# Correctness profiles carry no debug info: it dominated target/debug (230 MiB test binaries,
+# 53 GB of incremental data) and no recorded check reads it.
+# Release trades one codegen unit for sixteen so the core crate optimizes in parallel (set
+# 1 December 2026, to revisit after 0.4). Bench has no override and inherits release
+# (4 December 2026), so benchmarks measure the settings users build with.
+[profile.dev]
+debug = 0
+
+[profile.test]
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+
+# Iteration profile for performance work (`cargo build --profile perf --example <probe>`): release
+# optimization with the crate's own cross-unit inlining kept (`lto = false` is thin-local LTO) but
+# without the per-executable LTO pass, and incremental, so the library is optimized once and an
+# edit re-optimizes only the codegen units it touches. Measured 7 December 2026 on the core crate
+# while another build competed for the CPUs: cold 8 min 01 s; rebuild after a one-file kernel edit
+# 2 min 37 s to 5 min 36 s, against 7 min 43 s for one probe under `release`. Timings from this
+# profile have not been compared with `release` yet: check a dozen rows before relying on it.
+# Do not set `lto = "off"` here: with incremental compilation rustc leaves cross-unit inlining of
+# `#[inline]` functions to thin-local LTO, and without it kernel rows measured 11 to 12 times
+# slower.
+[profile.perf]
+inherits = "release"
+lto = false
+incremental = true
+codegen-units = 256
+
+# Profile for the examples crate's tests and for tuning runs of its programs
+# (`cargo test --profile examples-test -p train-station-examples`): release optimization (opt-level 3,
+# 16 codegen units) without the per-executable thin-LTO pass. Under `release` every example and
+# test executable re-optimizes the whole core crate, about 4.7 minutes each; this profile links
+# them in seconds after one build of the core. Final documented timings and expected outputs of the
+# programs are measured under `release`. `lto = false` keeps in-crate inlining (thin-local LTO).
+[profile.examples-test]
+inherits = "release"
+lto = false
+codegen-units = 16

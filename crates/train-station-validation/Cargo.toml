@@ -1,0 +1,63 @@
+[package]
+name = "train-station-validation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+build = "build.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = ["parallel"]
+parallel = [
+    "train-station/parallel",
+    "train-station-examples/parallel",
+]
+libtorch-reference = []
+cuda-provider = ["train-station/cuda"]
+
+[dependencies]
+train-station-examples = { path = "../train-station-examples", default-features = false }
+train-station = { path = "../train-station", default-features = false, features = ["validation", "io"] }
+
+[[bin]]
+name = "train-station-validate"
+
+[[bin]]
+name = "train-station-candidate"
+
+[[bin]]
+name = "train-station-reference"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "view_adjoint"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "compose_views"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "gather_mask"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "scatter"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "graph_provenance"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "training_certificates"
+required-features = ["libtorch-reference"]
+
+[[test]]
+name = "ml_workloads"
+required-features = ["libtorch-reference"]

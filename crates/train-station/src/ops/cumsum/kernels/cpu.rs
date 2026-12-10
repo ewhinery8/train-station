@@ -1,0 +1,45 @@
+//! Sequential prefix sums. Parallelism is across the other axes.
+
+use crate::dtype::{BF16_DTYPE, Bf16, F16, F16_DTYPE, F64_DTYPE};
+use crate::error::TensorError;
+use crate::kernel::{KernelCall, KernelOutcome};
+use crate::ops::shared::scan::{ScanKind, run_scan};
+use crate::ops::shared::simd::Isa;
+
+crate::unary_attr_kernels_with!(
+    i64,
+    run_cumsum,
+    crate::ops::shared::predicate::supports_unary_half,
+    CumSumCpuScalarKernel,
+    CumSumCpuSseKernel,
+    CumSumCpuAvx2Kernel,
+    CumSumCpuAvx512Kernel,
+    crate::ops::shared::cpu::scan_configs
+);
+
+crate::unary_attr_kernels_with!(
+    i64,
+    run_cumsum,
+    crate::ops::shared::predicate::supports_unary_f64,
+    CumSumF64CpuScalarKernel,
+    CumSumF64CpuSseKernel,
+    CumSumF64CpuAvx2Kernel,
+    CumSumF64CpuAvx512Kernel
+);
+
+fn run_cumsum(
+    dim: &i64,
+    isa: Option<Isa>,
+    call: &mut KernelCall<'_>,
+) -> Result<KernelOutcome, TensorError> {
+    let dtype = call.inputs()[0].spec().dtype;
+    if dtype == F64_DTYPE.identity() {
+        crate::ops::cumsum::scan::run::<f64>((*dim, ScanKind::Sum), isa, call)
+    } else if dtype == F16_DTYPE.identity() {
+        crate::ops::cumsum::scan::run::<F16>((*dim, ScanKind::Sum), isa, call)
+    } else if dtype == BF16_DTYPE.identity() {
+        crate::ops::cumsum::scan::run::<Bf16>((*dim, ScanKind::Sum), isa, call)
+    } else {
+        run_scan(*dim, ScanKind::Sum, isa, call)
+    }
+}

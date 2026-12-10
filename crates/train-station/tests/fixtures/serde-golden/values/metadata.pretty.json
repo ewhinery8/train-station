@@ -1,0 +1,35 @@
+{
+  "data": [
+    9
+  ],
+  "dtype": "i8",
+  "encoding": "values",
+  "format": "train-station.tensor",
+  "metadata": {
+    "application": {
+      "epoch": 3,
+      "id": "9007199254740993",
+      "nested": [
+        null,
+        false,
+        {
+          "k": []
+        }
+      ],
+      "ratio": 0.25
+    },
+    "name": "weights",
+    "source": {
+      "device": "cuda:0",
+      "tracking": true
+    },
+    "tags": [
+      "a",
+      "b"
+    ]
+  },
+  "shape": [
+    1
+  ],
+  "version": 1
+}

@@ -1,0 +1,99 @@
+[package]
+name = "train-station-examples"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+autobins = false
+description = "Unpublished guided tutorials: Tensor basics, iteration, gradients, PyTorch translation, models, losses, optimizers, training, saving and loading, reinforcement learning and runtime configuration"
+
+[lints]
+workspace = true
+
+[features]
+default = ["parallel"]
+parallel = ["train-station/parallel"]
+# The fused CUDA provider and PTX emitter. Building needs no toolkit: the driver and NVRTC load at run time.
+cuda = ["train-station/cuda"]
+
+[dependencies]
+train-station = { path = "../train-station", default-features = false, features = ["io"] }
+
+[[bin]]
+name = "runtime_configuration"
+path = "src/bin/basics/runtime_configuration.rs"
+
+[[bin]]
+name = "cargo_features"
+path = "src/bin/basics/cargo_features.rs"
+
+[[bin]]
+name = "threads"
+path = "src/bin/runtime_and_performance/threads.rs"
+
+[[bin]]
+name = "ease_vs_speed"
+path = "src/bin/runtime_and_performance/ease_vs_speed.rs"
+
+[[bin]]
+name = "gpu_fusion"
+path = "src/bin/runtime_and_performance/gpu_fusion.rs"
+required-features = ["cuda"]
+
+[[bin]]
+name = "tensors"
+path = "src/bin/basics/tensors.rs"
+
+[[bin]]
+name = "iteration"
+path = "src/bin/basics/iteration.rs"
+
+[[bin]]
+name = "gradients"
+path = "src/bin/basics/gradients.rs"
+
+[[bin]]
+name = "from_pytorch"
+path = "src/bin/basics/from_pytorch.rs"
+
+[[bin]]
+name = "save_and_load_tensors"
+path = "src/bin/basics/save_and_load_tensors.rs"
+
+[[bin]]
+name = "models"
+path = "src/bin/models_and_training/models.rs"
+
+[[bin]]
+name = "losses_and_optimizers"
+path = "src/bin/models_and_training/losses_and_optimizers.rs"
+
+[[bin]]
+name = "training_loop"
+path = "src/bin/models_and_training/training_loop.rs"
+
+[[bin]]
+name = "save_and_load_models"
+path = "src/bin/models_and_training/save_and_load_models.rs"
+
+[[bin]]
+name = "environments"
+path = "src/bin/reinforcement_learning/environments.rs"
+
+[[bin]]
+name = "dqn"
+path = "src/bin/reinforcement_learning/dqn.rs"
+
+[[bin]]
+name = "ppo"
+path = "src/bin/reinforcement_learning/ppo.rs"
+
+[[bin]]
+name = "td3"
+path = "src/bin/reinforcement_learning/td3.rs"
+
+[[bin]]
+name = "sac"
+path = "src/bin/reinforcement_learning/sac.rs"

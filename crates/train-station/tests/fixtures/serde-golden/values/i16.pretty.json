@@ -1,0 +1,13 @@
+{
+  "data": [
+    -32768,
+    32767
+  ],
+  "dtype": "i16",
+  "encoding": "values",
+  "format": "train-station.tensor",
+  "shape": [
+    2
+  ],
+  "version": 1
+}

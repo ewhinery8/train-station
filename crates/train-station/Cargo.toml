@@ -1,0 +1,40 @@
+[package]
+name = "train-station"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/train-station"
+description = "A high-performance, PyTorch-inspired, zero-dependency Rust machine learning library: tensors, GradTrack autodiff and a provider-based CPU/CUDA runtime"
+keywords = ["tensors", "autodiff", "machine-learning", "zero-dependency"]
+categories = ["science", "algorithms", "data-structures", "mathematics"]
+readme = "README.md"
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[lib]
+name = "train_station"
+
+[lints]
+workspace = true
+
+[features]
+# CPU helpers by default; persistence and CUDA remain opt-in.
+default = ["parallel"]
+# Library-owned helper threads. Off, the crate keeps serial CPU work and admission
+# and does not compile helper startup or submission. Not an inverse `no-threads`
+# feature: Cargo unifies enabled features, and runtime `CallerOnly` still wins.
+parallel = []
+# Bounded persistence codecs and archive formats; off by default.
+io = []
+# CUDA providers, runtime loader and pure-Rust PTX artifacts; off by default.
+cuda = []
+# Unstable harness controls, outside semver; absent from ordinary library builds.
+validation = []
+
+[dependencies]

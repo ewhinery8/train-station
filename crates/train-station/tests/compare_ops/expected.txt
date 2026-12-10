@@ -1,0 +1,1578 @@
+grid eq f16 Bool:196x:1000000000000001000000000000001000000000000001000000000000001000000000000001100000000000011000000000000001000000000000001000000000000001000000000000001000000000000001000000000000000000000000000001
+grid eq bf16 Bool:196x:1000000000000001000000000000001000000000000001000000000000001000000000000001100000000000011000000000000001000000000000001000000000000001000000000000001000000000000001000000000000000000000000000001
+grid eq f32 Bool:196x:1000000000000001000000000000001000000000000001000000000000001000000000000001100000000000011000000000000001000000000000001000000000000001000000000000001000000000000001000000000000000000000000000001
+grid eq f64 Bool:196x:1000000000000001000000000000001000000000000001000000000000001000000000000001100000000000011000000000000001000000000000001000000000000001000000000000001000000000000001000000000000000000000000000001
+grid ne f16 Bool:196x:0111111111111110111111111111110111111111111110111111111111110111111111111110011111111111100111111111111110111111111111110111111111111110111111111111110111111111111110111111111111111111111111111110
+grid ne bf16 Bool:196x:0111111111111110111111111111110111111111111110111111111111110111111111111110011111111111100111111111111110111111111111110111111111111110111111111111110111111111111110111111111111111111111111111110
+grid ne f32 Bool:196x:0111111111111110111111111111110111111111111110111111111111110111111111111110011111111111100111111111111110111111111111110111111111111110111111111111110111111111111110111111111111111111111111111110
+grid ne f64 Bool:196x:0111111111111110111111111111110111111111111110111111111111110111111111111110011111111111100111111111111110111111111111110111111111111110111111111111110111111111111110111111111111111111111111111110
+grid lt f16 Bool:196x:0111111111110100111111111101000111111111010000111111110100000111111101000000011111010000000111110100000000111100000000000111000000000000110000000000000100000000000000000000000000000000000001111100
+grid lt bf16 Bool:196x:0111111111110100111111111101000111111111010000111111110100000111111101000000011111010000000111110100000000111100000000000111000000000000110000000000000100000000000000000000000000000000000001111100
+grid lt f32 Bool:196x:0111111111110100111111111101000111111111010000111111110100000111111101000000011111010000000111110100000000111100000000000111000000000000110000000000000100000000000000000000000000000000000001111100
+grid lt f64 Bool:196x:0111111111110100111111111101000111111111010000111111110100000111111101000000011111010000000111110100000000111100000000000111000000000000110000000000000100000000000000000000000000000000000001111100
+grid le f16 Bool:196x:1111111111110101111111111101001111111111010001111111110100001111111101000001111111010000011111110100000001111100000000001111000000000001110000000000001100000000000001000000000000000000000001111101
+grid le bf16 Bool:196x:1111111111110101111111111101001111111111010001111111110100001111111101000001111111010000011111110100000001111100000000001111000000000001110000000000001100000000000001000000000000000000000001111101
+grid le f32 Bool:196x:1111111111110101111111111101001111111111010001111111110100001111111101000001111111010000011111110100000001111100000000001111000000000001110000000000001100000000000001000000000000000000000001111101
+grid le f64 Bool:196x:1111111111110101111111111101001111111111010001111111110100001111111101000001111111010000011111110100000001111100000000001111000000000001110000000000001100000000000001000000000000000000000001111101
+grid gt f16 Bool:196x:0000000000000010000000000000110000000000001110000000000011110000000000111110000000001111100000000011111110000001111111110000011111111110000111111111110001111111111110010000000000000011111110000000
+grid gt bf16 Bool:196x:0000000000000010000000000000110000000000001110000000000011110000000000111110000000001111100000000011111110000001111111110000011111111110000111111111110001111111111110010000000000000011111110000000
+grid gt f32 Bool:196x:0000000000000010000000000000110000000000001110000000000011110000000000111110000000001111100000000011111110000001111111110000011111111110000111111111110001111111111110010000000000000011111110000000
+grid gt f64 Bool:196x:0000000000000010000000000000110000000000001110000000000011110000000000111110000000001111100000000011111110000001111111110000011111111110000111111111110001111111111110010000000000000011111110000000
+grid ge f16 Bool:196x:1000000000000011000000000000111000000000001111000000000011111000000000111111100000001111111000000011111111000001111111111000011111111111000111111111111001111111111111010000000000000011111110000001
+grid ge bf16 Bool:196x:1000000000000011000000000000111000000000001111000000000011111000000000111111100000001111111000000011111111000001111111111000011111111111000111111111111001111111111111010000000000000011111110000001
+grid ge f32 Bool:196x:1000000000000011000000000000111000000000001111000000000011111000000000111111100000001111111000000011111111000001111111111000011111111111000111111111111001111111111111010000000000000011111110000001
+grid ge f64 Bool:196x:1000000000000011000000000000111000000000001111000000000011111000000000111111100000001111111000000011111111000001111111111000011111111111000111111111111001111111111111010000000000000011111110000001
+cgrid eq c64 Bool:1296x:100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000100000100000000000000000000000000000011000011000000000000000000000000000011000011000000000000000000000000000000100000100000000000000000000000000000010000010000000000000000000000000000000000000000000000000000000000000100000100000000000000000000000000000011000011000000000000000000000000000011000011000000000000000000000000000000100000100000000000000000000000000000010000010000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+cgrid ne c64 Bool:1296x:011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111011111011111111111111111111111111111100111100111111111111111111111111111100111100111111111111111111111111111111011111011111111111111111111111111111101111101111111111111111111111111111111111111111111111111111111111111011111011111111111111111111111111111100111100111111111111111111111111111100111100111111111111111111111111111111011111011111111111111111111111111111101111101111111111111111111111111111111111111111111111111111111111111111111111111011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+cgrid lt c64 ERR
+cgrid le c64 ERR
+cgrid gt c64 ERR
+cgrid ge c64 ERR
+cgrid eq c128 Bool:1296x:100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000100000100000000000000000000000000000011000011000000000000000000000000000011000011000000000000000000000000000000100000100000000000000000000000000000010000010000000000000000000000000000000000000000000000000000000000000100000100000000000000000000000000000011000011000000000000000000000000000011000011000000000000000000000000000000100000100000000000000000000000000000010000010000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000011000000000000000000000000000000000011000000000000000000000000000000000000100000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
+cgrid ne c128 Bool:1296x:011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111011111011111111111111111111111111111100111100111111111111111111111111111100111100111111111111111111111111111111011111011111111111111111111111111111101111101111111111111111111111111111111111111111111111111111111111111011111011111111111111111111111111111100111100111111111111111111111111111100111100111111111111111111111111111111011111011111111111111111111111111111101111101111111111111111111111111111111111111111111111111111111111111111111111111011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111011111111111111111111111111111111111100111111111111111111111111111111111100111111111111111111111111111111111111011111111111111111111111111111111111101111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111
+cgrid lt c128 ERR
+cgrid le c128 ERR
+cgrid gt c128 ERR
+cgrid ge c128 ERR
+pair eq bool bool 4bbb 7 7 na
+pair eq bool u8 4888 4 0 na
+pair eq bool i8 4888 4 0 na
+pair eq bool i16 4888 4 0 na
+pair eq bool i32 4888 4 0 na
+pair eq bool i64 4888 4 0 na
+pair eq bool u16 ERR 4 ERR na
+pair eq bool u32 ERR 4 ERR na
+pair eq bool u64 ERR 4 ERR na
+pair eq bool f16 4888 4 0 na
+pair eq bool bf16 4888 4 0 na
+pair eq bool f32 4888 4 0 na
+pair eq bool f64 4888 4 0 na
+pair eq bool c64 4888 4 0 na
+pair eq bool c128 4888 4 0 na
+pair eq u8 bool 4b00 7 4 na
+pair eq u8 u8 4812 4 2 na
+pair eq u8 i8 4812 4 2 na
+pair eq u8 i16 4812 4 2 na
+pair eq u8 i32 4812 4 2 na
+pair eq u8 i64 4812 4 2 na
+pair eq u8 u16 ERR 4 2 na
+pair eq u8 u32 ERR 4 2 na
+pair eq u8 u64 ERR 4 2 na
+pair eq u8 f16 4812 4 2 na
+pair eq u8 bf16 4812 4 2 na
+pair eq u8 f32 4812 4 2 na
+pair eq u8 f64 4812 4 2 na
+pair eq u8 c64 4812 4 2 na
+pair eq u8 c128 4812 4 2 na
+pair eq i8 bool 4b00 7 4 na
+pair eq i8 u8 4812 4 2 na
+pair eq i8 i8 4812 4 2 8421
+pair eq i8 i16 4812 4 2 8421
+pair eq i8 i32 4812 4 2 8421
+pair eq i8 i64 4812 4 2 8421
+pair eq i8 u16 ERR 4 2 na
+pair eq i8 u32 ERR 4 2 na
+pair eq i8 u64 ERR 4 2 na
+pair eq i8 f16 4812 4 2 8421
+pair eq i8 bf16 4812 4 2 8421
+pair eq i8 f32 4812 4 2 8421
+pair eq i8 f64 4812 4 2 8421
+pair eq i8 c64 4812 4 2 8421
+pair eq i8 c128 4812 4 2 8421
+pair eq i16 bool 4b00 7 4 na
+pair eq i16 u8 4812 4 2 na
+pair eq i16 i8 4812 4 2 8421
+pair eq i16 i16 4812 4 2 8421
+pair eq i16 i32 4812 4 2 8421
+pair eq i16 i64 4812 4 2 8421
+pair eq i16 u16 ERR 4 2 na
+pair eq i16 u32 ERR 4 2 na
+pair eq i16 u64 ERR 4 2 na
+pair eq i16 f16 4812 4 2 8421
+pair eq i16 bf16 4812 4 2 8421
+pair eq i16 f32 4812 4 2 8421
+pair eq i16 f64 4812 4 2 8421
+pair eq i16 c64 4812 4 2 8421
+pair eq i16 c128 4812 4 2 8421
+pair eq i32 bool 4b00 7 4 na
+pair eq i32 u8 4812 4 2 na
+pair eq i32 i8 4812 4 2 8421
+pair eq i32 i16 4812 4 2 8421
+pair eq i32 i32 4812 4 2 8421
+pair eq i32 i64 4812 4 2 8421
+pair eq i32 u16 ERR 4 2 na
+pair eq i32 u32 ERR 4 2 na
+pair eq i32 u64 ERR 4 2 na
+pair eq i32 f16 4812 4 2 8421
+pair eq i32 bf16 4812 4 2 8421
+pair eq i32 f32 4812 4 2 8421
+pair eq i32 f64 4812 4 2 8421
+pair eq i32 c64 4812 4 2 8421
+pair eq i32 c128 4812 4 2 8421
+pair eq i64 bool 4b00 7 4 na
+pair eq i64 u8 4812 4 2 na
+pair eq i64 i8 4812 4 2 8421
+pair eq i64 i16 4812 4 2 8421
+pair eq i64 i32 4812 4 2 8421
+pair eq i64 i64 4812 4 2 8421
+pair eq i64 u16 ERR 4 2 na
+pair eq i64 u32 ERR 4 2 na
+pair eq i64 u64 ERR 4 2 na
+pair eq i64 f16 4812 4 2 8421
+pair eq i64 bf16 4812 4 2 8421
+pair eq i64 f32 4812 4 2 8421
+pair eq i64 f64 4812 4 2 8421
+pair eq i64 c64 4812 4 2 8421
+pair eq i64 c128 4812 4 2 8421
+pair eq u16 bool ERR ERR 4 na
+pair eq u16 u8 ERR 4 2 na
+pair eq u16 i8 ERR 4 2 na
+pair eq u16 i16 ERR 4 2 na
+pair eq u16 i32 ERR 4 2 na
+pair eq u16 i64 ERR 4 2 na
+pair eq u16 u16 4812 4 2 na
+pair eq u16 u32 ERR 4 2 na
+pair eq u16 u64 ERR 4 2 na
+pair eq u16 f16 4812 4 2 na
+pair eq u16 bf16 4812 4 2 na
+pair eq u16 f32 4812 4 2 na
+pair eq u16 f64 4812 4 2 na
+pair eq u16 c64 ERR 4 2 na
+pair eq u16 c128 ERR 4 2 na
+pair eq u32 bool ERR ERR 4 na
+pair eq u32 u8 ERR 4 2 na
+pair eq u32 i8 ERR 4 2 na
+pair eq u32 i16 ERR 4 2 na
+pair eq u32 i32 ERR 4 2 na
+pair eq u32 i64 ERR 4 2 na
+pair eq u32 u16 ERR 4 2 na
+pair eq u32 u32 4812 4 2 na
+pair eq u32 u64 ERR 4 2 na
+pair eq u32 f16 4812 4 2 na
+pair eq u32 bf16 4812 4 2 na
+pair eq u32 f32 4812 4 2 na
+pair eq u32 f64 4812 4 2 na
+pair eq u32 c64 ERR 4 2 na
+pair eq u32 c128 ERR 4 2 na
+pair eq u64 bool ERR ERR 4 na
+pair eq u64 u8 ERR 4 2 na
+pair eq u64 i8 ERR 4 2 na
+pair eq u64 i16 ERR 4 2 na
+pair eq u64 i32 ERR 4 2 na
+pair eq u64 i64 ERR 4 2 na
+pair eq u64 u16 ERR 4 2 na
+pair eq u64 u32 ERR 4 2 na
+pair eq u64 u64 4812 4 2 na
+pair eq u64 f16 4812 4 2 na
+pair eq u64 bf16 4812 4 2 na
+pair eq u64 f32 4812 4 2 na
+pair eq u64 f64 4812 4 2 na
+pair eq u64 c64 ERR 4 2 na
+pair eq u64 c128 ERR 4 2 na
+pair eq f16 bool 4b00 7 4 na
+pair eq f16 u8 4812 4 2 na
+pair eq f16 i8 4812 4 2 8421
+pair eq f16 i16 4812 4 2 8421
+pair eq f16 i32 4812 4 2 8421
+pair eq f16 i64 4812 4 2 8421
+pair eq f16 u16 4812 4 2 na
+pair eq f16 u32 4812 4 2 na
+pair eq f16 u64 4812 4 2 na
+pair eq f16 f16 4812 4 2 8421
+pair eq f16 bf16 4812 4 2 8421
+pair eq f16 f32 4812 4 2 8421
+pair eq f16 f64 4812 4 2 8421
+pair eq f16 c64 4812 4 2 8421
+pair eq f16 c128 4812 4 2 8421
+pair eq bf16 bool 4b00 7 4 na
+pair eq bf16 u8 4812 4 2 na
+pair eq bf16 i8 4812 4 2 8421
+pair eq bf16 i16 4812 4 2 8421
+pair eq bf16 i32 4812 4 2 8421
+pair eq bf16 i64 4812 4 2 8421
+pair eq bf16 u16 4812 4 2 na
+pair eq bf16 u32 4812 4 2 na
+pair eq bf16 u64 4812 4 2 na
+pair eq bf16 f16 4812 4 2 8421
+pair eq bf16 bf16 4812 4 2 8421
+pair eq bf16 f32 4812 4 2 8421
+pair eq bf16 f64 4812 4 2 8421
+pair eq bf16 c64 4812 4 2 8421
+pair eq bf16 c128 4812 4 2 8421
+pair eq f32 bool 4b00 7 4 na
+pair eq f32 u8 4812 4 2 na
+pair eq f32 i8 4812 4 2 8421
+pair eq f32 i16 4812 4 2 8421
+pair eq f32 i32 4812 4 2 8421
+pair eq f32 i64 4812 4 2 8421
+pair eq f32 u16 4812 4 2 na
+pair eq f32 u32 4812 4 2 na
+pair eq f32 u64 4812 4 2 na
+pair eq f32 f16 4812 4 2 8421
+pair eq f32 bf16 4812 4 2 8421
+pair eq f32 f32 4812 4 2 8421
+pair eq f32 f64 4812 4 2 8421
+pair eq f32 c64 4812 4 2 8421
+pair eq f32 c128 4812 4 2 8421
+pair eq f64 bool 4b00 7 4 na
+pair eq f64 u8 4812 4 2 na
+pair eq f64 i8 4812 4 2 8421
+pair eq f64 i16 4812 4 2 8421
+pair eq f64 i32 4812 4 2 8421
+pair eq f64 i64 4812 4 2 8421
+pair eq f64 u16 4812 4 2 na
+pair eq f64 u32 4812 4 2 na
+pair eq f64 u64 4812 4 2 na
+pair eq f64 f16 4812 4 2 8421
+pair eq f64 bf16 4812 4 2 8421
+pair eq f64 f32 4812 4 2 8421
+pair eq f64 f64 4812 4 2 8421
+pair eq f64 c64 4812 4 2 8421
+pair eq f64 c128 4812 4 2 8421
+pair eq c64 bool 4b00 7 4 na
+pair eq c64 u8 4812 4 2 na
+pair eq c64 i8 4812 4 2 8421
+pair eq c64 i16 4812 4 2 8421
+pair eq c64 i32 4812 4 2 8421
+pair eq c64 i64 4812 4 2 8421
+pair eq c64 u16 ERR 4 2 na
+pair eq c64 u32 ERR 4 2 na
+pair eq c64 u64 ERR 4 2 na
+pair eq c64 f16 4812 4 2 8421
+pair eq c64 bf16 4812 4 2 8421
+pair eq c64 f32 4812 4 2 8421
+pair eq c64 f64 4812 4 2 8421
+pair eq c64 c64 4812 4 2 8421
+pair eq c64 c128 4812 4 2 8421
+pair eq c128 bool 4b00 7 4 na
+pair eq c128 u8 4812 4 2 na
+pair eq c128 i8 4812 4 2 8421
+pair eq c128 i16 4812 4 2 8421
+pair eq c128 i32 4812 4 2 8421
+pair eq c128 i64 4812 4 2 8421
+pair eq c128 u16 ERR 4 2 na
+pair eq c128 u32 ERR 4 2 na
+pair eq c128 u64 ERR 4 2 na
+pair eq c128 f16 4812 4 2 8421
+pair eq c128 bf16 4812 4 2 8421
+pair eq c128 f32 4812 4 2 8421
+pair eq c128 f64 4812 4 2 8421
+pair eq c128 c64 4812 4 2 8421
+pair eq c128 c128 4812 4 2 8421
+pair ne bool bool b444 8 8 na
+pair ne bool u8 b777 b f na
+pair ne bool i8 b777 b f na
+pair ne bool i16 b777 b f na
+pair ne bool i32 b777 b f na
+pair ne bool i64 b777 b f na
+pair ne bool u16 ERR b ERR na
+pair ne bool u32 ERR b ERR na
+pair ne bool u64 ERR b ERR na
+pair ne bool f16 b777 b f na
+pair ne bool bf16 b777 b f na
+pair ne bool f32 b777 b f na
+pair ne bool f64 b777 b f na
+pair ne bool c64 b777 b f na
+pair ne bool c128 b777 b f na
+pair ne u8 bool b4ff 8 b na
+pair ne u8 u8 b7ed b d na
+pair ne u8 i8 b7ed b d na
+pair ne u8 i16 b7ed b d na
+pair ne u8 i32 b7ed b d na
+pair ne u8 i64 b7ed b d na
+pair ne u8 u16 ERR b d na
+pair ne u8 u32 ERR b d na
+pair ne u8 u64 ERR b d na
+pair ne u8 f16 b7ed b d na
+pair ne u8 bf16 b7ed b d na
+pair ne u8 f32 b7ed b d na
+pair ne u8 f64 b7ed b d na
+pair ne u8 c64 b7ed b d na
+pair ne u8 c128 b7ed b d na
+pair ne i8 bool b4ff 8 b na
+pair ne i8 u8 b7ed b d na
+pair ne i8 i8 b7ed b d 7bde
+pair ne i8 i16 b7ed b d 7bde
+pair ne i8 i32 b7ed b d 7bde
+pair ne i8 i64 b7ed b d 7bde
+pair ne i8 u16 ERR b d na
+pair ne i8 u32 ERR b d na
+pair ne i8 u64 ERR b d na
+pair ne i8 f16 b7ed b d 7bde
+pair ne i8 bf16 b7ed b d 7bde
+pair ne i8 f32 b7ed b d 7bde
+pair ne i8 f64 b7ed b d 7bde
+pair ne i8 c64 b7ed b d 7bde
+pair ne i8 c128 b7ed b d 7bde
+pair ne i16 bool b4ff 8 b na
+pair ne i16 u8 b7ed b d na
+pair ne i16 i8 b7ed b d 7bde
+pair ne i16 i16 b7ed b d 7bde
+pair ne i16 i32 b7ed b d 7bde
+pair ne i16 i64 b7ed b d 7bde
+pair ne i16 u16 ERR b d na
+pair ne i16 u32 ERR b d na
+pair ne i16 u64 ERR b d na
+pair ne i16 f16 b7ed b d 7bde
+pair ne i16 bf16 b7ed b d 7bde
+pair ne i16 f32 b7ed b d 7bde
+pair ne i16 f64 b7ed b d 7bde
+pair ne i16 c64 b7ed b d 7bde
+pair ne i16 c128 b7ed b d 7bde
+pair ne i32 bool b4ff 8 b na
+pair ne i32 u8 b7ed b d na
+pair ne i32 i8 b7ed b d 7bde
+pair ne i32 i16 b7ed b d 7bde
+pair ne i32 i32 b7ed b d 7bde
+pair ne i32 i64 b7ed b d 7bde
+pair ne i32 u16 ERR b d na
+pair ne i32 u32 ERR b d na
+pair ne i32 u64 ERR b d na
+pair ne i32 f16 b7ed b d 7bde
+pair ne i32 bf16 b7ed b d 7bde
+pair ne i32 f32 b7ed b d 7bde
+pair ne i32 f64 b7ed b d 7bde
+pair ne i32 c64 b7ed b d 7bde
+pair ne i32 c128 b7ed b d 7bde
+pair ne i64 bool b4ff 8 b na
+pair ne i64 u8 b7ed b d na
+pair ne i64 i8 b7ed b d 7bde
+pair ne i64 i16 b7ed b d 7bde
+pair ne i64 i32 b7ed b d 7bde
+pair ne i64 i64 b7ed b d 7bde
+pair ne i64 u16 ERR b d na
+pair ne i64 u32 ERR b d na
+pair ne i64 u64 ERR b d na
+pair ne i64 f16 b7ed b d 7bde
+pair ne i64 bf16 b7ed b d 7bde
+pair ne i64 f32 b7ed b d 7bde
+pair ne i64 f64 b7ed b d 7bde
+pair ne i64 c64 b7ed b d 7bde
+pair ne i64 c128 b7ed b d 7bde
+pair ne u16 bool ERR ERR b na
+pair ne u16 u8 ERR b d na
+pair ne u16 i8 ERR b d na
+pair ne u16 i16 ERR b d na
+pair ne u16 i32 ERR b d na
+pair ne u16 i64 ERR b d na
+pair ne u16 u16 b7ed b d na
+pair ne u16 u32 ERR b d na
+pair ne u16 u64 ERR b d na
+pair ne u16 f16 b7ed b d na
+pair ne u16 bf16 b7ed b d na
+pair ne u16 f32 b7ed b d na
+pair ne u16 f64 b7ed b d na
+pair ne u16 c64 ERR b d na
+pair ne u16 c128 ERR b d na
+pair ne u32 bool ERR ERR b na
+pair ne u32 u8 ERR b d na
+pair ne u32 i8 ERR b d na
+pair ne u32 i16 ERR b d na
+pair ne u32 i32 ERR b d na
+pair ne u32 i64 ERR b d na
+pair ne u32 u16 ERR b d na
+pair ne u32 u32 b7ed b d na
+pair ne u32 u64 ERR b d na
+pair ne u32 f16 b7ed b d na
+pair ne u32 bf16 b7ed b d na
+pair ne u32 f32 b7ed b d na
+pair ne u32 f64 b7ed b d na
+pair ne u32 c64 ERR b d na
+pair ne u32 c128 ERR b d na
+pair ne u64 bool ERR ERR b na
+pair ne u64 u8 ERR b d na
+pair ne u64 i8 ERR b d na
+pair ne u64 i16 ERR b d na
+pair ne u64 i32 ERR b d na
+pair ne u64 i64 ERR b d na
+pair ne u64 u16 ERR b d na
+pair ne u64 u32 ERR b d na
+pair ne u64 u64 b7ed b d na
+pair ne u64 f16 b7ed b d na
+pair ne u64 bf16 b7ed b d na
+pair ne u64 f32 b7ed b d na
+pair ne u64 f64 b7ed b d na
+pair ne u64 c64 ERR b d na
+pair ne u64 c128 ERR b d na
+pair ne f16 bool b4ff 8 b na
+pair ne f16 u8 b7ed b d na
+pair ne f16 i8 b7ed b d 7bde
+pair ne f16 i16 b7ed b d 7bde
+pair ne f16 i32 b7ed b d 7bde
+pair ne f16 i64 b7ed b d 7bde
+pair ne f16 u16 b7ed b d na
+pair ne f16 u32 b7ed b d na
+pair ne f16 u64 b7ed b d na
+pair ne f16 f16 b7ed b d 7bde
+pair ne f16 bf16 b7ed b d 7bde
+pair ne f16 f32 b7ed b d 7bde
+pair ne f16 f64 b7ed b d 7bde
+pair ne f16 c64 b7ed b d 7bde
+pair ne f16 c128 b7ed b d 7bde
+pair ne bf16 bool b4ff 8 b na
+pair ne bf16 u8 b7ed b d na
+pair ne bf16 i8 b7ed b d 7bde
+pair ne bf16 i16 b7ed b d 7bde
+pair ne bf16 i32 b7ed b d 7bde
+pair ne bf16 i64 b7ed b d 7bde
+pair ne bf16 u16 b7ed b d na
+pair ne bf16 u32 b7ed b d na
+pair ne bf16 u64 b7ed b d na
+pair ne bf16 f16 b7ed b d 7bde
+pair ne bf16 bf16 b7ed b d 7bde
+pair ne bf16 f32 b7ed b d 7bde
+pair ne bf16 f64 b7ed b d 7bde
+pair ne bf16 c64 b7ed b d 7bde
+pair ne bf16 c128 b7ed b d 7bde
+pair ne f32 bool b4ff 8 b na
+pair ne f32 u8 b7ed b d na
+pair ne f32 i8 b7ed b d 7bde
+pair ne f32 i16 b7ed b d 7bde
+pair ne f32 i32 b7ed b d 7bde
+pair ne f32 i64 b7ed b d 7bde
+pair ne f32 u16 b7ed b d na
+pair ne f32 u32 b7ed b d na
+pair ne f32 u64 b7ed b d na
+pair ne f32 f16 b7ed b d 7bde
+pair ne f32 bf16 b7ed b d 7bde
+pair ne f32 f32 b7ed b d 7bde
+pair ne f32 f64 b7ed b d 7bde
+pair ne f32 c64 b7ed b d 7bde
+pair ne f32 c128 b7ed b d 7bde
+pair ne f64 bool b4ff 8 b na
+pair ne f64 u8 b7ed b d na
+pair ne f64 i8 b7ed b d 7bde
+pair ne f64 i16 b7ed b d 7bde
+pair ne f64 i32 b7ed b d 7bde
+pair ne f64 i64 b7ed b d 7bde
+pair ne f64 u16 b7ed b d na
+pair ne f64 u32 b7ed b d na
+pair ne f64 u64 b7ed b d na
+pair ne f64 f16 b7ed b d 7bde
+pair ne f64 bf16 b7ed b d 7bde
+pair ne f64 f32 b7ed b d 7bde
+pair ne f64 f64 b7ed b d 7bde
+pair ne f64 c64 b7ed b d 7bde
+pair ne f64 c128 b7ed b d 7bde
+pair ne c64 bool b4ff 8 b na
+pair ne c64 u8 b7ed b d na
+pair ne c64 i8 b7ed b d 7bde
+pair ne c64 i16 b7ed b d 7bde
+pair ne c64 i32 b7ed b d 7bde
+pair ne c64 i64 b7ed b d 7bde
+pair ne c64 u16 ERR b d na
+pair ne c64 u32 ERR b d na
+pair ne c64 u64 ERR b d na
+pair ne c64 f16 b7ed b d 7bde
+pair ne c64 bf16 b7ed b d 7bde
+pair ne c64 f32 b7ed b d 7bde
+pair ne c64 f64 b7ed b d 7bde
+pair ne c64 c64 b7ed b d 7bde
+pair ne c64 c128 b7ed b d 7bde
+pair ne c128 bool b4ff 8 b na
+pair ne c128 u8 b7ed b d na
+pair ne c128 i8 b7ed b d 7bde
+pair ne c128 i16 b7ed b d 7bde
+pair ne c128 i32 b7ed b d 7bde
+pair ne c128 i64 b7ed b d 7bde
+pair ne c128 u16 ERR b d na
+pair ne c128 u32 ERR b d na
+pair ne c128 u64 ERR b d na
+pair ne c128 f16 b7ed b d 7bde
+pair ne c128 bf16 b7ed b d 7bde
+pair ne c128 f32 b7ed b d 7bde
+pair ne c128 f64 b7ed b d 7bde
+pair ne c128 c64 b7ed b d 7bde
+pair ne c128 c128 b7ed b d 7bde
+pair lt bool bool b000 0 8 na
+pair lt bool u8 b333 3 f na
+pair lt bool i8 b333 3 f na
+pair lt bool i16 b333 3 f na
+pair lt bool i32 b333 3 f na
+pair lt bool i64 b333 3 f na
+pair lt bool u16 ERR ERR ERR na
+pair lt bool u32 ERR ERR ERR na
+pair lt bool u64 ERR ERR ERR na
+pair lt bool f16 b333 3 f na
+pair lt bool bf16 b333 3 f na
+pair lt bool f32 b333 3 f na
+pair lt bool f64 b333 3 f na
+pair lt bool c64 ERR ERR ERR na
+pair lt bool c128 ERR ERR ERR na
+pair lt u8 bool b000 0 8 na
+pair lt u8 u8 b320 3 c na
+pair lt u8 i8 b320 3 c na
+pair lt u8 i16 b320 3 c na
+pair lt u8 i32 b320 3 c na
+pair lt u8 i64 b320 3 c na
+pair lt u8 u16 ERR ERR c na
+pair lt u8 u32 ERR ERR c na
+pair lt u8 u64 ERR ERR c na
+pair lt u8 f16 b320 3 c na
+pair lt u8 bf16 b320 3 c na
+pair lt u8 f32 b320 3 c na
+pair lt u8 f64 b320 3 c na
+pair lt u8 c64 ERR ERR ERR na
+pair lt u8 c128 ERR ERR ERR na
+pair lt i8 bool b000 0 8 na
+pair lt i8 u8 b320 3 c na
+pair lt i8 i8 b320 3 c 7310
+pair lt i8 i16 b320 3 c 7310
+pair lt i8 i32 b320 3 c 7310
+pair lt i8 i64 b320 3 c 7310
+pair lt i8 u16 ERR ERR c na
+pair lt i8 u32 ERR ERR c na
+pair lt i8 u64 ERR ERR c na
+pair lt i8 f16 b320 3 c 7310
+pair lt i8 bf16 b320 3 c 7310
+pair lt i8 f32 b320 3 c 7310
+pair lt i8 f64 b320 3 c 7310
+pair lt i8 c64 ERR ERR ERR ERR
+pair lt i8 c128 ERR ERR ERR ERR
+pair lt i16 bool b000 0 8 na
+pair lt i16 u8 b320 3 c na
+pair lt i16 i8 b320 3 c 7310
+pair lt i16 i16 b320 3 c 7310
+pair lt i16 i32 b320 3 c 7310
+pair lt i16 i64 b320 3 c 7310
+pair lt i16 u16 ERR ERR c na
+pair lt i16 u32 ERR ERR c na
+pair lt i16 u64 ERR ERR c na
+pair lt i16 f16 b320 3 c 7310
+pair lt i16 bf16 b320 3 c 7310
+pair lt i16 f32 b320 3 c 7310
+pair lt i16 f64 b320 3 c 7310
+pair lt i16 c64 ERR ERR ERR ERR
+pair lt i16 c128 ERR ERR ERR ERR
+pair lt i32 bool b000 0 8 na
+pair lt i32 u8 b320 3 c na
+pair lt i32 i8 b320 3 c 7310
+pair lt i32 i16 b320 3 c 7310
+pair lt i32 i32 b320 3 c 7310
+pair lt i32 i64 b320 3 c 7310
+pair lt i32 u16 ERR ERR c na
+pair lt i32 u32 ERR ERR c na
+pair lt i32 u64 ERR ERR c na
+pair lt i32 f16 b320 3 c 7310
+pair lt i32 bf16 b320 3 c 7310
+pair lt i32 f32 b320 3 c 7310
+pair lt i32 f64 b320 3 c 7310
+pair lt i32 c64 ERR ERR ERR ERR
+pair lt i32 c128 ERR ERR ERR ERR
+pair lt i64 bool b000 0 8 na
+pair lt i64 u8 b320 3 c na
+pair lt i64 i8 b320 3 c 7310
+pair lt i64 i16 b320 3 c 7310
+pair lt i64 i32 b320 3 c 7310
+pair lt i64 i64 b320 3 c 7310
+pair lt i64 u16 ERR ERR c na
+pair lt i64 u32 ERR ERR c na
+pair lt i64 u64 ERR ERR c na
+pair lt i64 f16 b320 3 c 7310
+pair lt i64 bf16 b320 3 c 7310
+pair lt i64 f32 b320 3 c 7310
+pair lt i64 f64 b320 3 c 7310
+pair lt i64 c64 ERR ERR ERR ERR
+pair lt i64 c128 ERR ERR ERR ERR
+pair lt u16 bool ERR ERR ERR na
+pair lt u16 u8 ERR 3 ERR na
+pair lt u16 i8 ERR 3 ERR na
+pair lt u16 i16 ERR 3 ERR na
+pair lt u16 i32 ERR 3 ERR na
+pair lt u16 i64 ERR 3 ERR na
+pair lt u16 u16 ERR ERR ERR na
+pair lt u16 u32 ERR ERR ERR na
+pair lt u16 u64 ERR ERR ERR na
+pair lt u16 f16 b320 3 c na
+pair lt u16 bf16 b320 3 c na
+pair lt u16 f32 b320 3 c na
+pair lt u16 f64 b320 3 c na
+pair lt u16 c64 ERR ERR ERR na
+pair lt u16 c128 ERR ERR ERR na
+pair lt u32 bool ERR ERR ERR na
+pair lt u32 u8 ERR 3 ERR na
+pair lt u32 i8 ERR 3 ERR na
+pair lt u32 i16 ERR 3 ERR na
+pair lt u32 i32 ERR 3 ERR na
+pair lt u32 i64 ERR 3 ERR na
+pair lt u32 u16 ERR ERR ERR na
+pair lt u32 u32 ERR ERR ERR na
+pair lt u32 u64 ERR ERR ERR na
+pair lt u32 f16 b320 3 c na
+pair lt u32 bf16 b320 3 c na
+pair lt u32 f32 b320 3 c na
+pair lt u32 f64 b320 3 c na
+pair lt u32 c64 ERR ERR ERR na
+pair lt u32 c128 ERR ERR ERR na
+pair lt u64 bool ERR ERR ERR na
+pair lt u64 u8 ERR 3 ERR na
+pair lt u64 i8 ERR 3 ERR na
+pair lt u64 i16 ERR 3 ERR na
+pair lt u64 i32 ERR 3 ERR na
+pair lt u64 i64 ERR 3 ERR na
+pair lt u64 u16 ERR ERR ERR na
+pair lt u64 u32 ERR ERR ERR na
+pair lt u64 u64 ERR ERR ERR na
+pair lt u64 f16 b320 3 c na
+pair lt u64 bf16 b320 3 c na
+pair lt u64 f32 b320 3 c na
+pair lt u64 f64 b320 3 c na
+pair lt u64 c64 ERR ERR ERR na
+pair lt u64 c128 ERR ERR ERR na
+pair lt f16 bool b000 0 8 na
+pair lt f16 u8 b320 3 c na
+pair lt f16 i8 b320 3 c 7310
+pair lt f16 i16 b320 3 c 7310
+pair lt f16 i32 b320 3 c 7310
+pair lt f16 i64 b320 3 c 7310
+pair lt f16 u16 b320 3 c na
+pair lt f16 u32 b320 3 c na
+pair lt f16 u64 b320 3 c na
+pair lt f16 f16 b320 3 c 7310
+pair lt f16 bf16 b320 3 c 7310
+pair lt f16 f32 b320 3 c 7310
+pair lt f16 f64 b320 3 c 7310
+pair lt f16 c64 ERR ERR ERR ERR
+pair lt f16 c128 ERR ERR ERR ERR
+pair lt bf16 bool b000 0 8 na
+pair lt bf16 u8 b320 3 c na
+pair lt bf16 i8 b320 3 c 7310
+pair lt bf16 i16 b320 3 c 7310
+pair lt bf16 i32 b320 3 c 7310
+pair lt bf16 i64 b320 3 c 7310
+pair lt bf16 u16 b320 3 c na
+pair lt bf16 u32 b320 3 c na
+pair lt bf16 u64 b320 3 c na
+pair lt bf16 f16 b320 3 c 7310
+pair lt bf16 bf16 b320 3 c 7310
+pair lt bf16 f32 b320 3 c 7310
+pair lt bf16 f64 b320 3 c 7310
+pair lt bf16 c64 ERR ERR ERR ERR
+pair lt bf16 c128 ERR ERR ERR ERR
+pair lt f32 bool b000 0 8 na
+pair lt f32 u8 b320 3 c na
+pair lt f32 i8 b320 3 c 7310
+pair lt f32 i16 b320 3 c 7310
+pair lt f32 i32 b320 3 c 7310
+pair lt f32 i64 b320 3 c 7310
+pair lt f32 u16 b320 3 c na
+pair lt f32 u32 b320 3 c na
+pair lt f32 u64 b320 3 c na
+pair lt f32 f16 b320 3 c 7310
+pair lt f32 bf16 b320 3 c 7310
+pair lt f32 f32 b320 3 c 7310
+pair lt f32 f64 b320 3 c 7310
+pair lt f32 c64 ERR ERR ERR ERR
+pair lt f32 c128 ERR ERR ERR ERR
+pair lt f64 bool b000 0 8 na
+pair lt f64 u8 b320 3 c na
+pair lt f64 i8 b320 3 c 7310
+pair lt f64 i16 b320 3 c 7310
+pair lt f64 i32 b320 3 c 7310
+pair lt f64 i64 b320 3 c 7310
+pair lt f64 u16 b320 3 c na
+pair lt f64 u32 b320 3 c na
+pair lt f64 u64 b320 3 c na
+pair lt f64 f16 b320 3 c 7310
+pair lt f64 bf16 b320 3 c 7310
+pair lt f64 f32 b320 3 c 7310
+pair lt f64 f64 b320 3 c 7310
+pair lt f64 c64 ERR ERR ERR ERR
+pair lt f64 c128 ERR ERR ERR ERR
+pair lt c64 bool ERR ERR ERR na
+pair lt c64 u8 ERR ERR ERR na
+pair lt c64 i8 ERR ERR ERR ERR
+pair lt c64 i16 ERR ERR ERR ERR
+pair lt c64 i32 ERR ERR ERR ERR
+pair lt c64 i64 ERR ERR ERR ERR
+pair lt c64 u16 ERR ERR ERR na
+pair lt c64 u32 ERR ERR ERR na
+pair lt c64 u64 ERR ERR ERR na
+pair lt c64 f16 ERR ERR ERR ERR
+pair lt c64 bf16 ERR ERR ERR ERR
+pair lt c64 f32 ERR ERR ERR ERR
+pair lt c64 f64 ERR ERR ERR ERR
+pair lt c64 c64 ERR ERR ERR ERR
+pair lt c64 c128 ERR ERR ERR ERR
+pair lt c128 bool ERR ERR ERR na
+pair lt c128 u8 ERR ERR ERR na
+pair lt c128 i8 ERR ERR ERR ERR
+pair lt c128 i16 ERR ERR ERR ERR
+pair lt c128 i32 ERR ERR ERR ERR
+pair lt c128 i64 ERR ERR ERR ERR
+pair lt c128 u16 ERR ERR ERR na
+pair lt c128 u32 ERR ERR ERR na
+pair lt c128 u64 ERR ERR ERR na
+pair lt c128 f16 ERR ERR ERR ERR
+pair lt c128 bf16 ERR ERR ERR ERR
+pair lt c128 f32 ERR ERR ERR ERR
+pair lt c128 f64 ERR ERR ERR ERR
+pair lt c128 c64 ERR ERR ERR ERR
+pair lt c128 c128 ERR ERR ERR ERR
+pair le bool bool fbbb 7 f na
+pair le bool u8 fbbb 7 f na
+pair le bool i8 fbbb 7 f na
+pair le bool i16 fbbb 7 f na
+pair le bool i32 fbbb 7 f na
+pair le bool i64 fbbb 7 f na
+pair le bool u16 ERR ERR ERR na
+pair le bool u32 ERR ERR ERR na
+pair le bool u64 ERR ERR ERR na
+pair le bool f16 fbbb 7 f na
+pair le bool bf16 fbbb 7 f na
+pair le bool f32 fbbb 7 f na
+pair le bool f64 fbbb 7 f na
+pair le bool c64 ERR ERR ERR na
+pair le bool c128 ERR ERR ERR na
+pair le u8 bool fb00 7 c na
+pair le u8 u8 fb32 7 e na
+pair le u8 i8 fb32 7 e na
+pair le u8 i16 fb32 7 e na
+pair le u8 i32 fb32 7 e na
+pair le u8 i64 fb32 7 e na
+pair le u8 u16 ERR ERR e na
+pair le u8 u32 ERR ERR e na
+pair le u8 u64 ERR ERR e na
+pair le u8 f16 fb32 7 e na
+pair le u8 bf16 fb32 7 e na
+pair le u8 f32 fb32 7 e na
+pair le u8 f64 fb32 7 e na
+pair le u8 c64 ERR ERR ERR na
+pair le u8 c128 ERR ERR ERR na
+pair le i8 bool fb00 7 c na
+pair le i8 u8 fb32 7 e na
+pair le i8 i8 fb32 7 e f731
+pair le i8 i16 fb32 7 e f731
+pair le i8 i32 fb32 7 e f731
+pair le i8 i64 fb32 7 e f731
+pair le i8 u16 ERR ERR e na
+pair le i8 u32 ERR ERR e na
+pair le i8 u64 ERR ERR e na
+pair le i8 f16 fb32 7 e f731
+pair le i8 bf16 fb32 7 e f731
+pair le i8 f32 fb32 7 e f731
+pair le i8 f64 fb32 7 e f731
+pair le i8 c64 ERR ERR ERR ERR
+pair le i8 c128 ERR ERR ERR ERR
+pair le i16 bool fb00 7 c na
+pair le i16 u8 fb32 7 e na
+pair le i16 i8 fb32 7 e f731
+pair le i16 i16 fb32 7 e f731
+pair le i16 i32 fb32 7 e f731
+pair le i16 i64 fb32 7 e f731
+pair le i16 u16 ERR ERR e na
+pair le i16 u32 ERR ERR e na
+pair le i16 u64 ERR ERR e na
+pair le i16 f16 fb32 7 e f731
+pair le i16 bf16 fb32 7 e f731
+pair le i16 f32 fb32 7 e f731
+pair le i16 f64 fb32 7 e f731
+pair le i16 c64 ERR ERR ERR ERR
+pair le i16 c128 ERR ERR ERR ERR
+pair le i32 bool fb00 7 c na
+pair le i32 u8 fb32 7 e na
+pair le i32 i8 fb32 7 e f731
+pair le i32 i16 fb32 7 e f731
+pair le i32 i32 fb32 7 e f731
+pair le i32 i64 fb32 7 e f731
+pair le i32 u16 ERR ERR e na
+pair le i32 u32 ERR ERR e na
+pair le i32 u64 ERR ERR e na
+pair le i32 f16 fb32 7 e f731
+pair le i32 bf16 fb32 7 e f731
+pair le i32 f32 fb32 7 e f731
+pair le i32 f64 fb32 7 e f731
+pair le i32 c64 ERR ERR ERR ERR
+pair le i32 c128 ERR ERR ERR ERR
+pair le i64 bool fb00 7 c na
+pair le i64 u8 fb32 7 e na
+pair le i64 i8 fb32 7 e f731
+pair le i64 i16 fb32 7 e f731
+pair le i64 i32 fb32 7 e f731
+pair le i64 i64 fb32 7 e f731
+pair le i64 u16 ERR ERR e na
+pair le i64 u32 ERR ERR e na
+pair le i64 u64 ERR ERR e na
+pair le i64 f16 fb32 7 e f731
+pair le i64 bf16 fb32 7 e f731
+pair le i64 f32 fb32 7 e f731
+pair le i64 f64 fb32 7 e f731
+pair le i64 c64 ERR ERR ERR ERR
+pair le i64 c128 ERR ERR ERR ERR
+pair le u16 bool ERR ERR ERR na
+pair le u16 u8 ERR 7 ERR na
+pair le u16 i8 ERR 7 ERR na
+pair le u16 i16 ERR 7 ERR na
+pair le u16 i32 ERR 7 ERR na
+pair le u16 i64 ERR 7 ERR na
+pair le u16 u16 ERR ERR ERR na
+pair le u16 u32 ERR ERR ERR na
+pair le u16 u64 ERR ERR ERR na
+pair le u16 f16 fb32 7 e na
+pair le u16 bf16 fb32 7 e na
+pair le u16 f32 fb32 7 e na
+pair le u16 f64 fb32 7 e na
+pair le u16 c64 ERR ERR ERR na
+pair le u16 c128 ERR ERR ERR na
+pair le u32 bool ERR ERR ERR na
+pair le u32 u8 ERR 7 ERR na
+pair le u32 i8 ERR 7 ERR na
+pair le u32 i16 ERR 7 ERR na
+pair le u32 i32 ERR 7 ERR na
+pair le u32 i64 ERR 7 ERR na
+pair le u32 u16 ERR ERR ERR na
+pair le u32 u32 ERR ERR ERR na
+pair le u32 u64 ERR ERR ERR na
+pair le u32 f16 fb32 7 e na
+pair le u32 bf16 fb32 7 e na
+pair le u32 f32 fb32 7 e na
+pair le u32 f64 fb32 7 e na
+pair le u32 c64 ERR ERR ERR na
+pair le u32 c128 ERR ERR ERR na
+pair le u64 bool ERR ERR ERR na
+pair le u64 u8 ERR 7 ERR na
+pair le u64 i8 ERR 7 ERR na
+pair le u64 i16 ERR 7 ERR na
+pair le u64 i32 ERR 7 ERR na
+pair le u64 i64 ERR 7 ERR na
+pair le u64 u16 ERR ERR ERR na
+pair le u64 u32 ERR ERR ERR na
+pair le u64 u64 ERR ERR ERR na
+pair le u64 f16 fb32 7 e na
+pair le u64 bf16 fb32 7 e na
+pair le u64 f32 fb32 7 e na
+pair le u64 f64 fb32 7 e na
+pair le u64 c64 ERR ERR ERR na
+pair le u64 c128 ERR ERR ERR na
+pair le f16 bool fb00 7 c na
+pair le f16 u8 fb32 7 e na
+pair le f16 i8 fb32 7 e f731
+pair le f16 i16 fb32 7 e f731
+pair le f16 i32 fb32 7 e f731
+pair le f16 i64 fb32 7 e f731
+pair le f16 u16 fb32 7 e na
+pair le f16 u32 fb32 7 e na
+pair le f16 u64 fb32 7 e na
+pair le f16 f16 fb32 7 e f731
+pair le f16 bf16 fb32 7 e f731
+pair le f16 f32 fb32 7 e f731
+pair le f16 f64 fb32 7 e f731
+pair le f16 c64 ERR ERR ERR ERR
+pair le f16 c128 ERR ERR ERR ERR
+pair le bf16 bool fb00 7 c na
+pair le bf16 u8 fb32 7 e na
+pair le bf16 i8 fb32 7 e f731
+pair le bf16 i16 fb32 7 e f731
+pair le bf16 i32 fb32 7 e f731
+pair le bf16 i64 fb32 7 e f731
+pair le bf16 u16 fb32 7 e na
+pair le bf16 u32 fb32 7 e na
+pair le bf16 u64 fb32 7 e na
+pair le bf16 f16 fb32 7 e f731
+pair le bf16 bf16 fb32 7 e f731
+pair le bf16 f32 fb32 7 e f731
+pair le bf16 f64 fb32 7 e f731
+pair le bf16 c64 ERR ERR ERR ERR
+pair le bf16 c128 ERR ERR ERR ERR
+pair le f32 bool fb00 7 c na
+pair le f32 u8 fb32 7 e na
+pair le f32 i8 fb32 7 e f731
+pair le f32 i16 fb32 7 e f731
+pair le f32 i32 fb32 7 e f731
+pair le f32 i64 fb32 7 e f731
+pair le f32 u16 fb32 7 e na
+pair le f32 u32 fb32 7 e na
+pair le f32 u64 fb32 7 e na
+pair le f32 f16 fb32 7 e f731
+pair le f32 bf16 fb32 7 e f731
+pair le f32 f32 fb32 7 e f731
+pair le f32 f64 fb32 7 e f731
+pair le f32 c64 ERR ERR ERR ERR
+pair le f32 c128 ERR ERR ERR ERR
+pair le f64 bool fb00 7 c na
+pair le f64 u8 fb32 7 e na
+pair le f64 i8 fb32 7 e f731
+pair le f64 i16 fb32 7 e f731
+pair le f64 i32 fb32 7 e f731
+pair le f64 i64 fb32 7 e f731
+pair le f64 u16 fb32 7 e na
+pair le f64 u32 fb32 7 e na
+pair le f64 u64 fb32 7 e na
+pair le f64 f16 fb32 7 e f731
+pair le f64 bf16 fb32 7 e f731
+pair le f64 f32 fb32 7 e f731
+pair le f64 f64 fb32 7 e f731
+pair le f64 c64 ERR ERR ERR ERR
+pair le f64 c128 ERR ERR ERR ERR
+pair le c64 bool ERR ERR ERR na
+pair le c64 u8 ERR ERR ERR na
+pair le c64 i8 ERR ERR ERR ERR
+pair le c64 i16 ERR ERR ERR ERR
+pair le c64 i32 ERR ERR ERR ERR
+pair le c64 i64 ERR ERR ERR ERR
+pair le c64 u16 ERR ERR ERR na
+pair le c64 u32 ERR ERR ERR na
+pair le c64 u64 ERR ERR ERR na
+pair le c64 f16 ERR ERR ERR ERR
+pair le c64 bf16 ERR ERR ERR ERR
+pair le c64 f32 ERR ERR ERR ERR
+pair le c64 f64 ERR ERR ERR ERR
+pair le c64 c64 ERR ERR ERR ERR
+pair le c64 c128 ERR ERR ERR ERR
+pair le c128 bool ERR ERR ERR na
+pair le c128 u8 ERR ERR ERR na
+pair le c128 i8 ERR ERR ERR ERR
+pair le c128 i16 ERR ERR ERR ERR
+pair le c128 i32 ERR ERR ERR ERR
+pair le c128 i64 ERR ERR ERR ERR
+pair le c128 u16 ERR ERR ERR na
+pair le c128 u32 ERR ERR ERR na
+pair le c128 u64 ERR ERR ERR na
+pair le c128 f16 ERR ERR ERR ERR
+pair le c128 bf16 ERR ERR ERR ERR
+pair le c128 f32 ERR ERR ERR ERR
+pair le c128 f64 ERR ERR ERR ERR
+pair le c128 c64 ERR ERR ERR ERR
+pair le c128 c128 ERR ERR ERR ERR
+pair gt bool bool 0444 8 0 na
+pair gt bool u8 0444 8 0 na
+pair gt bool i8 0444 8 0 na
+pair gt bool i16 0444 8 0 na
+pair gt bool i32 0444 8 0 na
+pair gt bool i64 0444 8 0 na
+pair gt bool u16 ERR ERR ERR na
+pair gt bool u32 ERR ERR ERR na
+pair gt bool u64 ERR ERR ERR na
+pair gt bool f16 0444 8 0 na
+pair gt bool bf16 0444 8 0 na
+pair gt bool f32 0444 8 0 na
+pair gt bool f64 0444 8 0 na
+pair gt bool c64 ERR ERR ERR na
+pair gt bool c128 ERR ERR ERR na
+pair gt u8 bool 04ff 8 3 na
+pair gt u8 u8 04cd 8 1 na
+pair gt u8 i8 04cd 8 1 na
+pair gt u8 i16 04cd 8 1 na
+pair gt u8 i32 04cd 8 1 na
+pair gt u8 i64 04cd 8 1 na
+pair gt u8 u16 ERR ERR 1 na
+pair gt u8 u32 ERR ERR 1 na
+pair gt u8 u64 ERR ERR 1 na
+pair gt u8 f16 04cd 8 1 na
+pair gt u8 bf16 04cd 8 1 na
+pair gt u8 f32 04cd 8 1 na
+pair gt u8 f64 04cd 8 1 na
+pair gt u8 c64 ERR ERR ERR na
+pair gt u8 c128 ERR ERR ERR na
+pair gt i8 bool 04ff 8 3 na
+pair gt i8 u8 04cd 8 1 na
+pair gt i8 i8 04cd 8 1 08ce
+pair gt i8 i16 04cd 8 1 08ce
+pair gt i8 i32 04cd 8 1 08ce
+pair gt i8 i64 04cd 8 1 08ce
+pair gt i8 u16 ERR ERR 1 na
+pair gt i8 u32 ERR ERR 1 na
+pair gt i8 u64 ERR ERR 1 na
+pair gt i8 f16 04cd 8 1 08ce
+pair gt i8 bf16 04cd 8 1 08ce
+pair gt i8 f32 04cd 8 1 08ce
+pair gt i8 f64 04cd 8 1 08ce
+pair gt i8 c64 ERR ERR ERR ERR
+pair gt i8 c128 ERR ERR ERR ERR
+pair gt i16 bool 04ff 8 3 na
+pair gt i16 u8 04cd 8 1 na
+pair gt i16 i8 04cd 8 1 08ce
+pair gt i16 i16 04cd 8 1 08ce
+pair gt i16 i32 04cd 8 1 08ce
+pair gt i16 i64 04cd 8 1 08ce
+pair gt i16 u16 ERR ERR 1 na
+pair gt i16 u32 ERR ERR 1 na
+pair gt i16 u64 ERR ERR 1 na
+pair gt i16 f16 04cd 8 1 08ce
+pair gt i16 bf16 04cd 8 1 08ce
+pair gt i16 f32 04cd 8 1 08ce
+pair gt i16 f64 04cd 8 1 08ce
+pair gt i16 c64 ERR ERR ERR ERR
+pair gt i16 c128 ERR ERR ERR ERR
+pair gt i32 bool 04ff 8 3 na
+pair gt i32 u8 04cd 8 1 na
+pair gt i32 i8 04cd 8 1 08ce
+pair gt i32 i16 04cd 8 1 08ce
+pair gt i32 i32 04cd 8 1 08ce
+pair gt i32 i64 04cd 8 1 08ce
+pair gt i32 u16 ERR ERR 1 na
+pair gt i32 u32 ERR ERR 1 na
+pair gt i32 u64 ERR ERR 1 na
+pair gt i32 f16 04cd 8 1 08ce
+pair gt i32 bf16 04cd 8 1 08ce
+pair gt i32 f32 04cd 8 1 08ce
+pair gt i32 f64 04cd 8 1 08ce
+pair gt i32 c64 ERR ERR ERR ERR
+pair gt i32 c128 ERR ERR ERR ERR
+pair gt i64 bool 04ff 8 3 na
+pair gt i64 u8 04cd 8 1 na
+pair gt i64 i8 04cd 8 1 08ce
+pair gt i64 i16 04cd 8 1 08ce
+pair gt i64 i32 04cd 8 1 08ce
+pair gt i64 i64 04cd 8 1 08ce
+pair gt i64 u16 ERR ERR 1 na
+pair gt i64 u32 ERR ERR 1 na
+pair gt i64 u64 ERR ERR 1 na
+pair gt i64 f16 04cd 8 1 08ce
+pair gt i64 bf16 04cd 8 1 08ce
+pair gt i64 f32 04cd 8 1 08ce
+pair gt i64 f64 04cd 8 1 08ce
+pair gt i64 c64 ERR ERR ERR ERR
+pair gt i64 c128 ERR ERR ERR ERR
+pair gt u16 bool ERR ERR ERR na
+pair gt u16 u8 ERR 8 ERR na
+pair gt u16 i8 ERR 8 ERR na
+pair gt u16 i16 ERR 8 ERR na
+pair gt u16 i32 ERR 8 ERR na
+pair gt u16 i64 ERR 8 ERR na
+pair gt u16 u16 ERR ERR ERR na
+pair gt u16 u32 ERR ERR ERR na
+pair gt u16 u64 ERR ERR ERR na
+pair gt u16 f16 04cd 8 1 na
+pair gt u16 bf16 04cd 8 1 na
+pair gt u16 f32 04cd 8 1 na
+pair gt u16 f64 04cd 8 1 na
+pair gt u16 c64 ERR ERR ERR na
+pair gt u16 c128 ERR ERR ERR na
+pair gt u32 bool ERR ERR ERR na
+pair gt u32 u8 ERR 8 ERR na
+pair gt u32 i8 ERR 8 ERR na
+pair gt u32 i16 ERR 8 ERR na
+pair gt u32 i32 ERR 8 ERR na
+pair gt u32 i64 ERR 8 ERR na
+pair gt u32 u16 ERR ERR ERR na
+pair gt u32 u32 ERR ERR ERR na
+pair gt u32 u64 ERR ERR ERR na
+pair gt u32 f16 04cd 8 1 na
+pair gt u32 bf16 04cd 8 1 na
+pair gt u32 f32 04cd 8 1 na
+pair gt u32 f64 04cd 8 1 na
+pair gt u32 c64 ERR ERR ERR na
+pair gt u32 c128 ERR ERR ERR na
+pair gt u64 bool ERR ERR ERR na
+pair gt u64 u8 ERR 8 ERR na
+pair gt u64 i8 ERR 8 ERR na
+pair gt u64 i16 ERR 8 ERR na
+pair gt u64 i32 ERR 8 ERR na
+pair gt u64 i64 ERR 8 ERR na
+pair gt u64 u16 ERR ERR ERR na
+pair gt u64 u32 ERR ERR ERR na
+pair gt u64 u64 ERR ERR ERR na
+pair gt u64 f16 04cd 8 1 na
+pair gt u64 bf16 04cd 8 1 na
+pair gt u64 f32 04cd 8 1 na
+pair gt u64 f64 04cd 8 1 na
+pair gt u64 c64 ERR ERR ERR na
+pair gt u64 c128 ERR ERR ERR na
+pair gt f16 bool 04ff 8 3 na
+pair gt f16 u8 04cd 8 1 na
+pair gt f16 i8 04cd 8 1 08ce
+pair gt f16 i16 04cd 8 1 08ce
+pair gt f16 i32 04cd 8 1 08ce
+pair gt f16 i64 04cd 8 1 08ce
+pair gt f16 u16 04cd 8 1 na
+pair gt f16 u32 04cd 8 1 na
+pair gt f16 u64 04cd 8 1 na
+pair gt f16 f16 04cd 8 1 08ce
+pair gt f16 bf16 04cd 8 1 08ce
+pair gt f16 f32 04cd 8 1 08ce
+pair gt f16 f64 04cd 8 1 08ce
+pair gt f16 c64 ERR ERR ERR ERR
+pair gt f16 c128 ERR ERR ERR ERR
+pair gt bf16 bool 04ff 8 3 na
+pair gt bf16 u8 04cd 8 1 na
+pair gt bf16 i8 04cd 8 1 08ce
+pair gt bf16 i16 04cd 8 1 08ce
+pair gt bf16 i32 04cd 8 1 08ce
+pair gt bf16 i64 04cd 8 1 08ce
+pair gt bf16 u16 04cd 8 1 na
+pair gt bf16 u32 04cd 8 1 na
+pair gt bf16 u64 04cd 8 1 na
+pair gt bf16 f16 04cd 8 1 08ce
+pair gt bf16 bf16 04cd 8 1 08ce
+pair gt bf16 f32 04cd 8 1 08ce
+pair gt bf16 f64 04cd 8 1 08ce
+pair gt bf16 c64 ERR ERR ERR ERR
+pair gt bf16 c128 ERR ERR ERR ERR
+pair gt f32 bool 04ff 8 3 na
+pair gt f32 u8 04cd 8 1 na
+pair gt f32 i8 04cd 8 1 08ce
+pair gt f32 i16 04cd 8 1 08ce
+pair gt f32 i32 04cd 8 1 08ce
+pair gt f32 i64 04cd 8 1 08ce
+pair gt f32 u16 04cd 8 1 na
+pair gt f32 u32 04cd 8 1 na
+pair gt f32 u64 04cd 8 1 na
+pair gt f32 f16 04cd 8 1 08ce
+pair gt f32 bf16 04cd 8 1 08ce
+pair gt f32 f32 04cd 8 1 08ce
+pair gt f32 f64 04cd 8 1 08ce
+pair gt f32 c64 ERR ERR ERR ERR
+pair gt f32 c128 ERR ERR ERR ERR
+pair gt f64 bool 04ff 8 3 na
+pair gt f64 u8 04cd 8 1 na
+pair gt f64 i8 04cd 8 1 08ce
+pair gt f64 i16 04cd 8 1 08ce
+pair gt f64 i32 04cd 8 1 08ce
+pair gt f64 i64 04cd 8 1 08ce
+pair gt f64 u16 04cd 8 1 na
+pair gt f64 u32 04cd 8 1 na
+pair gt f64 u64 04cd 8 1 na
+pair gt f64 f16 04cd 8 1 08ce
+pair gt f64 bf16 04cd 8 1 08ce
+pair gt f64 f32 04cd 8 1 08ce
+pair gt f64 f64 04cd 8 1 08ce
+pair gt f64 c64 ERR ERR ERR ERR
+pair gt f64 c128 ERR ERR ERR ERR
+pair gt c64 bool ERR ERR ERR na
+pair gt c64 u8 ERR ERR ERR na
+pair gt c64 i8 ERR ERR ERR ERR
+pair gt c64 i16 ERR ERR ERR ERR
+pair gt c64 i32 ERR ERR ERR ERR
+pair gt c64 i64 ERR ERR ERR ERR
+pair gt c64 u16 ERR ERR ERR na
+pair gt c64 u32 ERR ERR ERR na
+pair gt c64 u64 ERR ERR ERR na
+pair gt c64 f16 ERR ERR ERR ERR
+pair gt c64 bf16 ERR ERR ERR ERR
+pair gt c64 f32 ERR ERR ERR ERR
+pair gt c64 f64 ERR ERR ERR ERR
+pair gt c64 c64 ERR ERR ERR ERR
+pair gt c64 c128 ERR ERR ERR ERR
+pair gt c128 bool ERR ERR ERR na
+pair gt c128 u8 ERR ERR ERR na
+pair gt c128 i8 ERR ERR ERR ERR
+pair gt c128 i16 ERR ERR ERR ERR
+pair gt c128 i32 ERR ERR ERR ERR
+pair gt c128 i64 ERR ERR ERR ERR
+pair gt c128 u16 ERR ERR ERR na
+pair gt c128 u32 ERR ERR ERR na
+pair gt c128 u64 ERR ERR ERR na
+pair gt c128 f16 ERR ERR ERR ERR
+pair gt c128 bf16 ERR ERR ERR ERR
+pair gt c128 f32 ERR ERR ERR ERR
+pair gt c128 f64 ERR ERR ERR ERR
+pair gt c128 c64 ERR ERR ERR ERR
+pair gt c128 c128 ERR ERR ERR ERR
+pair ge bool bool 4fff f 7 na
+pair ge bool u8 4ccc c 0 na
+pair ge bool i8 4ccc c 0 na
+pair ge bool i16 4ccc c 0 na
+pair ge bool i32 4ccc c 0 na
+pair ge bool i64 4ccc c 0 na
+pair ge bool u16 ERR ERR ERR na
+pair ge bool u32 ERR ERR ERR na
+pair ge bool u64 ERR ERR ERR na
+pair ge bool f16 4ccc c 0 na
+pair ge bool bf16 4ccc c 0 na
+pair ge bool f32 4ccc c 0 na
+pair ge bool f64 4ccc c 0 na
+pair ge bool c64 ERR ERR ERR na
+pair ge bool c128 ERR ERR ERR na
+pair ge u8 bool 4fff f 7 na
+pair ge u8 u8 4cdf c 3 na
+pair ge u8 i8 4cdf c 3 na
+pair ge u8 i16 4cdf c 3 na
+pair ge u8 i32 4cdf c 3 na
+pair ge u8 i64 4cdf c 3 na
+pair ge u8 u16 ERR ERR 3 na
+pair ge u8 u32 ERR ERR 3 na
+pair ge u8 u64 ERR ERR 3 na
+pair ge u8 f16 4cdf c 3 na
+pair ge u8 bf16 4cdf c 3 na
+pair ge u8 f32 4cdf c 3 na
+pair ge u8 f64 4cdf c 3 na
+pair ge u8 c64 ERR ERR ERR na
+pair ge u8 c128 ERR ERR ERR na
+pair ge i8 bool 4fff f 7 na
+pair ge i8 u8 4cdf c 3 na
+pair ge i8 i8 4cdf c 3 8cef
+pair ge i8 i16 4cdf c 3 8cef
+pair ge i8 i32 4cdf c 3 8cef
+pair ge i8 i64 4cdf c 3 8cef
+pair ge i8 u16 ERR ERR 3 na
+pair ge i8 u32 ERR ERR 3 na
+pair ge i8 u64 ERR ERR 3 na
+pair ge i8 f16 4cdf c 3 8cef
+pair ge i8 bf16 4cdf c 3 8cef
+pair ge i8 f32 4cdf c 3 8cef
+pair ge i8 f64 4cdf c 3 8cef
+pair ge i8 c64 ERR ERR ERR ERR
+pair ge i8 c128 ERR ERR ERR ERR
+pair ge i16 bool 4fff f 7 na
+pair ge i16 u8 4cdf c 3 na
+pair ge i16 i8 4cdf c 3 8cef
+pair ge i16 i16 4cdf c 3 8cef
+pair ge i16 i32 4cdf c 3 8cef
+pair ge i16 i64 4cdf c 3 8cef
+pair ge i16 u16 ERR ERR 3 na
+pair ge i16 u32 ERR ERR 3 na
+pair ge i16 u64 ERR ERR 3 na
+pair ge i16 f16 4cdf c 3 8cef
+pair ge i16 bf16 4cdf c 3 8cef
+pair ge i16 f32 4cdf c 3 8cef
+pair ge i16 f64 4cdf c 3 8cef
+pair ge i16 c64 ERR ERR ERR ERR
+pair ge i16 c128 ERR ERR ERR ERR
+pair ge i32 bool 4fff f 7 na
+pair ge i32 u8 4cdf c 3 na
+pair ge i32 i8 4cdf c 3 8cef
+pair ge i32 i16 4cdf c 3 8cef
+pair ge i32 i32 4cdf c 3 8cef
+pair ge i32 i64 4cdf c 3 8cef
+pair ge i32 u16 ERR ERR 3 na
+pair ge i32 u32 ERR ERR 3 na
+pair ge i32 u64 ERR ERR 3 na
+pair ge i32 f16 4cdf c 3 8cef
+pair ge i32 bf16 4cdf c 3 8cef
+pair ge i32 f32 4cdf c 3 8cef
+pair ge i32 f64 4cdf c 3 8cef
+pair ge i32 c64 ERR ERR ERR ERR
+pair ge i32 c128 ERR ERR ERR ERR
+pair ge i64 bool 4fff f 7 na
+pair ge i64 u8 4cdf c 3 na
+pair ge i64 i8 4cdf c 3 8cef
+pair ge i64 i16 4cdf c 3 8cef
+pair ge i64 i32 4cdf c 3 8cef
+pair ge i64 i64 4cdf c 3 8cef
+pair ge i64 u16 ERR ERR 3 na
+pair ge i64 u32 ERR ERR 3 na
+pair ge i64 u64 ERR ERR 3 na
+pair ge i64 f16 4cdf c 3 8cef
+pair ge i64 bf16 4cdf c 3 8cef
+pair ge i64 f32 4cdf c 3 8cef
+pair ge i64 f64 4cdf c 3 8cef
+pair ge i64 c64 ERR ERR ERR ERR
+pair ge i64 c128 ERR ERR ERR ERR
+pair ge u16 bool ERR ERR ERR na
+pair ge u16 u8 ERR c ERR na
+pair ge u16 i8 ERR c ERR na
+pair ge u16 i16 ERR c ERR na
+pair ge u16 i32 ERR c ERR na
+pair ge u16 i64 ERR c ERR na
+pair ge u16 u16 ERR ERR ERR na
+pair ge u16 u32 ERR ERR ERR na
+pair ge u16 u64 ERR ERR ERR na
+pair ge u16 f16 4cdf c 3 na
+pair ge u16 bf16 4cdf c 3 na
+pair ge u16 f32 4cdf c 3 na
+pair ge u16 f64 4cdf c 3 na
+pair ge u16 c64 ERR ERR ERR na
+pair ge u16 c128 ERR ERR ERR na
+pair ge u32 bool ERR ERR ERR na
+pair ge u32 u8 ERR c ERR na
+pair ge u32 i8 ERR c ERR na
+pair ge u32 i16 ERR c ERR na
+pair ge u32 i32 ERR c ERR na
+pair ge u32 i64 ERR c ERR na
+pair ge u32 u16 ERR ERR ERR na
+pair ge u32 u32 ERR ERR ERR na
+pair ge u32 u64 ERR ERR ERR na
+pair ge u32 f16 4cdf c 3 na
+pair ge u32 bf16 4cdf c 3 na
+pair ge u32 f32 4cdf c 3 na
+pair ge u32 f64 4cdf c 3 na
+pair ge u32 c64 ERR ERR ERR na
+pair ge u32 c128 ERR ERR ERR na
+pair ge u64 bool ERR ERR ERR na
+pair ge u64 u8 ERR c ERR na
+pair ge u64 i8 ERR c ERR na
+pair ge u64 i16 ERR c ERR na
+pair ge u64 i32 ERR c ERR na
+pair ge u64 i64 ERR c ERR na
+pair ge u64 u16 ERR ERR ERR na
+pair ge u64 u32 ERR ERR ERR na
+pair ge u64 u64 ERR ERR ERR na
+pair ge u64 f16 4cdf c 3 na
+pair ge u64 bf16 4cdf c 3 na
+pair ge u64 f32 4cdf c 3 na
+pair ge u64 f64 4cdf c 3 na
+pair ge u64 c64 ERR ERR ERR na
+pair ge u64 c128 ERR ERR ERR na
+pair ge f16 bool 4fff f 7 na
+pair ge f16 u8 4cdf c 3 na
+pair ge f16 i8 4cdf c 3 8cef
+pair ge f16 i16 4cdf c 3 8cef
+pair ge f16 i32 4cdf c 3 8cef
+pair ge f16 i64 4cdf c 3 8cef
+pair ge f16 u16 4cdf c 3 na
+pair ge f16 u32 4cdf c 3 na
+pair ge f16 u64 4cdf c 3 na
+pair ge f16 f16 4cdf c 3 8cef
+pair ge f16 bf16 4cdf c 3 8cef
+pair ge f16 f32 4cdf c 3 8cef
+pair ge f16 f64 4cdf c 3 8cef
+pair ge f16 c64 ERR ERR ERR ERR
+pair ge f16 c128 ERR ERR ERR ERR
+pair ge bf16 bool 4fff f 7 na
+pair ge bf16 u8 4cdf c 3 na
+pair ge bf16 i8 4cdf c 3 8cef
+pair ge bf16 i16 4cdf c 3 8cef
+pair ge bf16 i32 4cdf c 3 8cef
+pair ge bf16 i64 4cdf c 3 8cef
+pair ge bf16 u16 4cdf c 3 na
+pair ge bf16 u32 4cdf c 3 na
+pair ge bf16 u64 4cdf c 3 na
+pair ge bf16 f16 4cdf c 3 8cef
+pair ge bf16 bf16 4cdf c 3 8cef
+pair ge bf16 f32 4cdf c 3 8cef
+pair ge bf16 f64 4cdf c 3 8cef
+pair ge bf16 c64 ERR ERR ERR ERR
+pair ge bf16 c128 ERR ERR ERR ERR
+pair ge f32 bool 4fff f 7 na
+pair ge f32 u8 4cdf c 3 na
+pair ge f32 i8 4cdf c 3 8cef
+pair ge f32 i16 4cdf c 3 8cef
+pair ge f32 i32 4cdf c 3 8cef
+pair ge f32 i64 4cdf c 3 8cef
+pair ge f32 u16 4cdf c 3 na
+pair ge f32 u32 4cdf c 3 na
+pair ge f32 u64 4cdf c 3 na
+pair ge f32 f16 4cdf c 3 8cef
+pair ge f32 bf16 4cdf c 3 8cef
+pair ge f32 f32 4cdf c 3 8cef
+pair ge f32 f64 4cdf c 3 8cef
+pair ge f32 c64 ERR ERR ERR ERR
+pair ge f32 c128 ERR ERR ERR ERR
+pair ge f64 bool 4fff f 7 na
+pair ge f64 u8 4cdf c 3 na
+pair ge f64 i8 4cdf c 3 8cef
+pair ge f64 i16 4cdf c 3 8cef
+pair ge f64 i32 4cdf c 3 8cef
+pair ge f64 i64 4cdf c 3 8cef
+pair ge f64 u16 4cdf c 3 na
+pair ge f64 u32 4cdf c 3 na
+pair ge f64 u64 4cdf c 3 na
+pair ge f64 f16 4cdf c 3 8cef
+pair ge f64 bf16 4cdf c 3 8cef
+pair ge f64 f32 4cdf c 3 8cef
+pair ge f64 f64 4cdf c 3 8cef
+pair ge f64 c64 ERR ERR ERR ERR
+pair ge f64 c128 ERR ERR ERR ERR
+pair ge c64 bool ERR ERR ERR na
+pair ge c64 u8 ERR ERR ERR na
+pair ge c64 i8 ERR ERR ERR ERR
+pair ge c64 i16 ERR ERR ERR ERR
+pair ge c64 i32 ERR ERR ERR ERR
+pair ge c64 i64 ERR ERR ERR ERR
+pair ge c64 u16 ERR ERR ERR na
+pair ge c64 u32 ERR ERR ERR na
+pair ge c64 u64 ERR ERR ERR na
+pair ge c64 f16 ERR ERR ERR ERR
+pair ge c64 bf16 ERR ERR ERR ERR
+pair ge c64 f32 ERR ERR ERR ERR
+pair ge c64 f64 ERR ERR ERR ERR
+pair ge c64 c64 ERR ERR ERR ERR
+pair ge c64 c128 ERR ERR ERR ERR
+pair ge c128 bool ERR ERR ERR na
+pair ge c128 u8 ERR ERR ERR na
+pair ge c128 i8 ERR ERR ERR ERR
+pair ge c128 i16 ERR ERR ERR ERR
+pair ge c128 i32 ERR ERR ERR ERR
+pair ge c128 i64 ERR ERR ERR ERR
+pair ge c128 u16 ERR ERR ERR na
+pair ge c128 u32 ERR ERR ERR na
+pair ge c128 u64 ERR ERR ERR na
+pair ge c128 f16 ERR ERR ERR ERR
+pair ge c128 bf16 ERR ERR ERR ERR
+pair ge c128 f32 ERR ERR ERR ERR
+pair ge c128 f64 ERR ERR ERR ERR
+pair ge c128 c64 ERR ERR ERR ERR
+pair ge c128 c128 ERR ERR ERR ERR
+inexact eq i64_2p53+1_vs_f64 Bool:1x:0
+inexact eq i32_2p24+1_vs_f32 Bool:1x:1
+inexact eq i64_2p24+1_vs_f32 Bool:1x:1
+inexact eq f64_1e300_0d_vs_f32 Bool:1x:1
+inexact eq f64_1e300_1d_vs_f32 Bool:1x:0
+inexact eq f64_0d_vs_f16_1d Bool:1x:1
+inexact eq i64_0d_70000_vs_f16_1d Bool:1x:1
+inexact eq i64_1d_2049_vs_f16_1d Bool:1x:1
+inexact eq i64_1d_257_vs_bf16_1d Bool:1x:1
+inexact eq u8_300_0d_i8_1d Bool:1x:1
+inexact eq u8_1d_255_i8_1d_neg1 Bool:1x:0
+inexact eq u8_1d_vs_i8_0d Bool:1x:1
+inexact eq i64_min_vs_u64_max ERR
+inexact eq f32_0d_vs_f16_1d Bool:1x:1
+inexact eq f16_1d_vs_f32_0d Bool:1x:0
+inexact eq f16_vs_bf16 Bool:1x:0
+inexact eq f64_1d_vs_f32_0d Bool:1x:0
+inexact eq f32_1d_vs_f64_0d Bool:1x:1
+inexact eq f32_1d_vs_f64_1d Bool:1x:0
+inexact eq bool_vs_i8_neg Bool:1x:0
+inexact ne i64_2p53+1_vs_f64 Bool:1x:1
+inexact ne i32_2p24+1_vs_f32 Bool:1x:0
+inexact ne i64_2p24+1_vs_f32 Bool:1x:0
+inexact ne f64_1e300_0d_vs_f32 Bool:1x:0
+inexact ne f64_1e300_1d_vs_f32 Bool:1x:1
+inexact ne f64_0d_vs_f16_1d Bool:1x:0
+inexact ne i64_0d_70000_vs_f16_1d Bool:1x:0
+inexact ne i64_1d_2049_vs_f16_1d Bool:1x:0
+inexact ne i64_1d_257_vs_bf16_1d Bool:1x:0
+inexact ne u8_300_0d_i8_1d Bool:1x:0
+inexact ne u8_1d_255_i8_1d_neg1 Bool:1x:1
+inexact ne u8_1d_vs_i8_0d Bool:1x:0
+inexact ne i64_min_vs_u64_max ERR
+inexact ne f32_0d_vs_f16_1d Bool:1x:0
+inexact ne f16_1d_vs_f32_0d Bool:1x:1
+inexact ne f16_vs_bf16 Bool:1x:1
+inexact ne f64_1d_vs_f32_0d Bool:1x:1
+inexact ne f32_1d_vs_f64_0d Bool:1x:0
+inexact ne f32_1d_vs_f64_1d Bool:1x:1
+inexact ne bool_vs_i8_neg Bool:1x:1
+inexact lt i64_2p53+1_vs_f64 Bool:1x:0
+inexact lt i32_2p24+1_vs_f32 Bool:1x:0
+inexact lt i64_2p24+1_vs_f32 Bool:1x:0
+inexact lt f64_1e300_0d_vs_f32 Bool:1x:0
+inexact lt f64_1e300_1d_vs_f32 Bool:1x:1
+inexact lt f64_0d_vs_f16_1d Bool:1x:0
+inexact lt i64_0d_70000_vs_f16_1d Bool:1x:0
+inexact lt i64_1d_2049_vs_f16_1d Bool:1x:0
+inexact lt i64_1d_257_vs_bf16_1d Bool:1x:0
+inexact lt u8_300_0d_i8_1d Bool:1x:0
+inexact lt u8_1d_255_i8_1d_neg1 Bool:1x:0
+inexact lt u8_1d_vs_i8_0d Bool:1x:0
+inexact lt i64_min_vs_u64_max ERR
+inexact lt f32_0d_vs_f16_1d Bool:1x:0
+inexact lt f16_1d_vs_f32_0d Bool:1x:1
+inexact lt f16_vs_bf16 Bool:1x:0
+inexact lt f64_1d_vs_f32_0d Bool:1x:1
+inexact lt f32_1d_vs_f64_0d Bool:1x:0
+inexact lt f32_1d_vs_f64_1d Bool:1x:0
+inexact lt bool_vs_i8_neg Bool:1x:0
+inexact le i64_2p53+1_vs_f64 Bool:1x:0
+inexact le i32_2p24+1_vs_f32 Bool:1x:1
+inexact le i64_2p24+1_vs_f32 Bool:1x:1
+inexact le f64_1e300_0d_vs_f32 Bool:1x:1
+inexact le f64_1e300_1d_vs_f32 Bool:1x:1
+inexact le f64_0d_vs_f16_1d Bool:1x:1
+inexact le i64_0d_70000_vs_f16_1d Bool:1x:1
+inexact le i64_1d_2049_vs_f16_1d Bool:1x:1
+inexact le i64_1d_257_vs_bf16_1d Bool:1x:1
+inexact le u8_300_0d_i8_1d Bool:1x:1
+inexact le u8_1d_255_i8_1d_neg1 Bool:1x:0
+inexact le u8_1d_vs_i8_0d Bool:1x:1
+inexact le i64_min_vs_u64_max ERR
+inexact le f32_0d_vs_f16_1d Bool:1x:1
+inexact le f16_1d_vs_f32_0d Bool:1x:1
+inexact le f16_vs_bf16 Bool:1x:0
+inexact le f64_1d_vs_f32_0d Bool:1x:1
+inexact le f32_1d_vs_f64_0d Bool:1x:1
+inexact le f32_1d_vs_f64_1d Bool:1x:0
+inexact le bool_vs_i8_neg Bool:1x:0
+inexact gt i64_2p53+1_vs_f64 Bool:1x:1
+inexact gt i32_2p24+1_vs_f32 Bool:1x:0
+inexact gt i64_2p24+1_vs_f32 Bool:1x:0
+inexact gt f64_1e300_0d_vs_f32 Bool:1x:0
+inexact gt f64_1e300_1d_vs_f32 Bool:1x:0
+inexact gt f64_0d_vs_f16_1d Bool:1x:0
+inexact gt i64_0d_70000_vs_f16_1d Bool:1x:0
+inexact gt i64_1d_2049_vs_f16_1d Bool:1x:0
+inexact gt i64_1d_257_vs_bf16_1d Bool:1x:0
+inexact gt u8_300_0d_i8_1d Bool:1x:0
+inexact gt u8_1d_255_i8_1d_neg1 Bool:1x:1
+inexact gt u8_1d_vs_i8_0d Bool:1x:0
+inexact gt i64_min_vs_u64_max ERR
+inexact gt f32_0d_vs_f16_1d Bool:1x:0
+inexact gt f16_1d_vs_f32_0d Bool:1x:0
+inexact gt f16_vs_bf16 Bool:1x:1
+inexact gt f64_1d_vs_f32_0d Bool:1x:0
+inexact gt f32_1d_vs_f64_0d Bool:1x:0
+inexact gt f32_1d_vs_f64_1d Bool:1x:1
+inexact gt bool_vs_i8_neg Bool:1x:1
+inexact ge i64_2p53+1_vs_f64 Bool:1x:1
+inexact ge i32_2p24+1_vs_f32 Bool:1x:1
+inexact ge i64_2p24+1_vs_f32 Bool:1x:1
+inexact ge f64_1e300_0d_vs_f32 Bool:1x:1
+inexact ge f64_1e300_1d_vs_f32 Bool:1x:0
+inexact ge f64_0d_vs_f16_1d Bool:1x:1
+inexact ge i64_0d_70000_vs_f16_1d Bool:1x:1
+inexact ge i64_1d_2049_vs_f16_1d Bool:1x:1
+inexact ge i64_1d_257_vs_bf16_1d Bool:1x:1
+inexact ge u8_300_0d_i8_1d Bool:1x:1
+inexact ge u8_1d_255_i8_1d_neg1 Bool:1x:1
+inexact ge u8_1d_vs_i8_0d Bool:1x:1
+inexact ge i64_min_vs_u64_max ERR
+inexact ge f32_0d_vs_f16_1d Bool:1x:1
+inexact ge f16_1d_vs_f32_0d Bool:1x:0
+inexact ge f16_vs_bf16 Bool:1x:1
+inexact ge f64_1d_vs_f32_0d Bool:1x:0
+inexact ge f32_1d_vs_f64_0d Bool:1x:1
+inexact ge f32_1d_vs_f64_1d Bool:1x:1
+inexact ge bool_vs_i8_neg Bool:1x:1
+extreme eq i64 Bool:5x:00001
+extreme ne i64 Bool:5x:11110
+extreme lt i64 Bool:5x:10010
+extreme le i64 Bool:5x:10011
+extreme gt i64 Bool:5x:01100
+extreme ge i64 Bool:5x:01101
+rank9 eq Bool:2x2x3x2x2x2x2x2x3x:100010001000001000000100000100010001010001000000000100010001010001000000000000100010100010001000010001000000000000100010100010001000001000000100100010001000001000000100000100010001010001000000001000000100000100010001010001000000000000100010010001000000000000100010100010001000001000000100000100010001010001000000000000100010100010001000000000100010100010001000001000000100000100010001100010001000001000000100000100010001010001000000000100010001010001000000000000100010100010001000010001000000000000100010100010001000001000000100100010001000001000000100000100010001010001000000000100010001010001000000000000100010100010001000000000100010100010001000001000000100000100010001100010001000001000000100000100010001010001000000000100010001010001000000000000100010100010001000010001000000000000100010100010001000001000000100100010001000001000000100000100010001010001000000000000100010100010001000001000000100000100010001001000000100000100010001010001000000000000100010000100010001010001000000000000100010100010001000000000100010100010001000001000000100000100010001100010001000001000000100000100010001010001000000000100010001010001000000000000100010100010001000
+shape eq 0,|0, Bool:0x:
+shape eq 0,|1, Bool:0x:
+shape eq 3,0,|1, Bool:3x0x:
+shape eq 3,0,|3,1, Bool:3x0x:
+shape eq 0,3,|2,1,3, Bool:2x0x3x:
+shape eq 1,0,1,|4,1,5, Bool:4x0x5x:
+shape eq 2,3,|3,2, ERR
+shape eq 0,|2, ERR
+shape eq 2,|0,3, ERR
+shape eq |0, Bool:0x:
+rank9 ne Bool:2x2x3x2x2x2x2x2x3x:011101110111110111111011111011101110101110111111111011101110101110111111111111011101011101110111101110111111111111011101011101110111110111111011011101110111110111111011111011101110101110111111110111111011111011101110101110111111111111011101101110111111111111011101011101110111110111111011111011101110101110111111111111011101011101110111111111011101011101110111110111111011111011101110011101110111110111111011111011101110101110111111111011101110101110111111111111011101011101110111101110111111111111011101011101110111110111111011011101110111110111111011111011101110101110111111111011101110101110111111111111011101011101110111111111011101011101110111110111111011111011101110011101110111110111111011111011101110101110111111111011101110101110111111111111011101011101110111101110111111111111011101011101110111110111111011011101110111110111111011111011101110101110111111111111011101011101110111110111111011111011101110110111111011111011101110101110111111111111011101111011101110101110111111111111011101011101110111111111011101011101110111110111111011111011101110011101110111110111111011111011101110101110111111111011101110101110111111111111011101011101110111
+shape ne 0,|0, Bool:0x:
+shape ne 0,|1, Bool:0x:
+shape ne 3,0,|1, Bool:3x0x:
+shape ne 3,0,|3,1, Bool:3x0x:
+shape ne 0,3,|2,1,3, Bool:2x0x3x:
+shape ne 1,0,1,|4,1,5, Bool:4x0x5x:
+shape ne 2,3,|3,2, ERR
+shape ne 0,|2, ERR
+shape ne 2,|0,3, ERR
+shape ne |0, Bool:0x:
+rank9 lt Bool:2x2x3x2x2x2x2x2x3x:000100000101110100111001000001000010101000111010110000101000100110101111101000011000001101010111000010100110000010000100001101000101000101000001011000110100010000110000111001101000101000101000010111010011010011000010100110101111100110001101000010000010111010011000000100000101110100111001110000101000100110101111101000011000001101010111100110001101000100000101000101010011000001000010011000110100010000110000111001101000101000101000010011100110000010100110101111001101001101000101000010000010111010011000000100000101110100111001011000010000010111010011110000101000100110101111000001000010101000111010000010000100011000110100101000011000001101010111010000110000010011100110001101000101000101000001010011000010000010000010111001101000101000101000111010011000011000010000100110101111100110001101001101010111000101010011000100000101110100111001000001000010101000111010101000011000001101010111010000110000010011100110000101010011000001000010000010100110000010000100111001101000101000101000111010011000011000010000101111001101001101000101010111010011010011000010000100000101110100111001000001000010101000111010110000101000100110101111101000011000001101010111
+shape lt 0,|0, Bool:0x:
+shape lt 0,|1, Bool:0x:
+shape lt 3,0,|1, Bool:3x0x:
+shape lt 3,0,|3,1, Bool:3x0x:
+shape lt 0,3,|2,1,3, Bool:2x0x3x:
+shape lt 1,0,1,|4,1,5, Bool:4x0x5x:
+shape lt 2,3,|3,2, ERR
+shape lt 0,|2, ERR
+shape lt 2,|0,3, ERR
+shape lt |0, Bool:0x:
+rank9 le Bool:2x2x3x2x2x2x2x2x3x:100110001101111100111101000101010011111001111010110100111001110111101111101000111010101111011111010011100110000010100110101111001101001101000101111010111100011000110100111101111001111001101000011111010111010111010011110111101111100110101111010011000010111010111010100110001101111100111101110100111001110111101111101000111010101111011111100110101111100110001101001101010111000101010011111010111100011000110100111101111001111001101000010111110111010011100110101111101111101111001101010011000010111010111010100110001101111100111101111010011000011111010111110100111001110111101111000101010011111001111010000010100110111010111100101000111010101111011111011000110100010111110111101111001101001101000101010111010011010011000010111101111001111001101000111010111010111010011000110111101111100110101111101111011111001101010111100110001101111100111101000101010011111001111010101000111010101111011111011000110100010111110111001101010111000101010011010011100110000010100110111101111001111001101000111010111010111010011000101111101111101111001101011111010111010111010011100110001101111100111101000101010011111001111010110100111001110111101111101000111010101111011111
+shape le 0,|0, Bool:0x:
+shape le 0,|1, Bool:0x:
+shape le 3,0,|1, Bool:3x0x:
+shape le 3,0,|3,1, Bool:3x0x:
+shape le 0,3,|2,1,3, Bool:2x0x3x:
+shape le 1,0,1,|4,1,5, Bool:4x0x5x:
+shape le 2,3,|3,2, ERR
+shape le 0,|2, ERR
+shape le 2,|0,3, ERR
+shape le |0, Bool:0x:
+rank9 gt Bool:2x2x3x2x2x2x2x2x3x:011001110010000011000010111010101100000110000101001011000110001000010000010111000101010000100000101100011001111101011001010000110010110010111010000101000011100111001011000010000110000110010111100000101000101000101100001000010000011001010000101100111101000101000101011001110010000011000010001011000110001000010000010111000101010000100000011001010000011001110010110010101000111010101100000101000011100111001011000010000110000110010111101000001000101100011001010000010000010000110010101100111101000101000101011001110010000011000010000101100111100000101000001011000110001000010000111010101100000110000101111101011001000101000011010111000101010000100000100111001011101000001000010000110010110010111010101000101100101100111101000010000110000110010111000101000101000101100111001000010000011001010000010000100000110010101000011001110010000011000010111010101100000110000101010111000101010000100000100111001011101000001000110010101000111010101100101100011001111101011001000010000110000110010111000101000101000101100111010000010000010000110010100000101000101000101100011001110010000011000010111010101100000110000101001011000110001000010000010111000101010000100000
+shape gt 0,|0, Bool:0x:
+shape gt 0,|1, Bool:0x:
+shape gt 3,0,|1, Bool:3x0x:
+shape gt 3,0,|3,1, Bool:3x0x:
+shape gt 0,3,|2,1,3, Bool:2x0x3x:
+shape gt 1,0,1,|4,1,5, Bool:4x0x5x:
+shape gt 2,3,|3,2, ERR
+shape gt 0,|2, ERR
+shape gt 2,|0,3, ERR
+shape gt |0, Bool:0x:
+rank9 ge Bool:2x2x3x2x2x2x2x2x3x:111011111010001011000110111110111101010111000101001111010111011001010000010111100111110010101000111101011001111101111011110010111010111010111110100111001011101111001111000110010111010111010111101000101100101100111101011001010000011001110010111101111101000101100111111011111010001011000110001111010111011001010000010111100111110010101000011001110010111011111010111010101100111110111101100111001011101111001111000110010111010111010111101100011001111101011001010000110010110010111010111101111101000101100111111011111010001011000110100111101111101000101100001111010111011001010000111110111101010111000101111101111011100111001011010111100111110010101000101111001111101100011001110010111010111010111110101100111101111101111101000110010111010111010111000101100111100111101111011001010000011001110010110010101000111010101100111011111010001011000110111110111101010111000101010111100111110010101000101111001111101100011001111010101100111110111101111101011001111101111011000110010111010111010111000101100111100111101111010000110010110010111010101000101100101100111101111011111010001011000110111110111101010111000101001111010111011001010000010111100111110010101000
+shape ge 0,|0, Bool:0x:
+shape ge 0,|1, Bool:0x:
+shape ge 3,0,|1, Bool:3x0x:
+shape ge 3,0,|3,1, Bool:3x0x:
+shape ge 0,3,|2,1,3, Bool:2x0x3x:
+shape ge 1,0,1,|4,1,5, Bool:4x0x5x:
+shape ge 2,3,|3,2, ERR
+shape ge 0,|2, ERR
+shape ge 2,|0,3, ERR
+shape ge |0, Bool:0x:

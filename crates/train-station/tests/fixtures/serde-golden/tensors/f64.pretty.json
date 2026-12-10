@@ -1,0 +1,15 @@
+{
+  "format": "train-station.tensor",
+  "version": 1,
+  "dtype": "f64",
+  "shape": [
+    4
+  ],
+  "encoding": "values",
+  "data": [
+    0.1,
+    "bits:8000000000000000",
+    "bits:7ff0000000000001",
+    "bits:fff8123456789abc"
+  ]
+}

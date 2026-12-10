@@ -3,12 +3,20 @@
 version = 4
 
 [[package]]
-name = "libtorch-validation"
-version = "0.3.0"
+name = "train-station"
+version = "0.4.0"
+
+[[package]]
+name = "train-station-examples"
+version = "0.4.0"
 dependencies = [
  "train-station",
 ]
 
 [[package]]
-name = "train-station"
-version = "0.3.0"
+name = "train-station-validation"
+version = "0.4.0"
+dependencies = [
+ "train-station",
+ "train-station-examples",
+]

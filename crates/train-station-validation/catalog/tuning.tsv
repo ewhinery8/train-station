@@ -1,0 +1,130 @@
+manifest	ts77-v1	warmup_calls=200
+columns	id	family	operation	attributes	left	right	workers	pattern	tracking	owners	native	scope
+add-17-w1	tiny	add	[]	(1, [17, 1, 1])	(1, [17, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-257-w1	tiny	add	[]	(1, [257, 1, 1])	(1, [257, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+mul-1025-w1	tiny	mul	[]	(1, [1025, 1, 1])	(1, [1025, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-4096-w1	bandwidth	add	[]	(1, [4096, 1, 1])	(1, [4096, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-4096-w2	bandwidth	add	[]	(1, [4096, 1, 1])	(1, [4096, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-4096-w4	bandwidth	add	[]	(1, [4096, 1, 1])	(1, [4096, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-8192-w1	bandwidth	add	[]	(1, [8192, 1, 1])	(1, [8192, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-8192-w2	bandwidth	add	[]	(1, [8192, 1, 1])	(1, [8192, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-8192-w4	bandwidth	add	[]	(1, [8192, 1, 1])	(1, [8192, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-10923-w1	bandwidth	add	[]	(1, [10923, 1, 1])	(1, [10923, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-10923-w2	bandwidth	add	[]	(1, [10923, 1, 1])	(1, [10923, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-10923-w4	bandwidth	add	[]	(1, [10923, 1, 1])	(1, [10923, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-16384-w1	bandwidth	add	[]	(1, [16384, 1, 1])	(1, [16384, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-16384-w2	bandwidth	add	[]	(1, [16384, 1, 1])	(1, [16384, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-16384-w4	bandwidth	add	[]	(1, [16384, 1, 1])	(1, [16384, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-32768-w1	bandwidth	add	[]	(1, [32768, 1, 1])	(1, [32768, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-32768-w2	bandwidth	add	[]	(1, [32768, 1, 1])	(1, [32768, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-32768-w4	bandwidth	add	[]	(1, [32768, 1, 1])	(1, [32768, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-65536-w1	bandwidth	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-65536-w2	bandwidth	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-65536-w4	bandwidth	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-262144-w1	bandwidth	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+add-262144-w2	bandwidth	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	2	Repeated	0	1	1	ForwardWarm
+add-262144-w4	bandwidth	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-1048576-w4	bandwidth-large	add	[]	(1, [1048576, 1, 1])	(1, [1048576, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+add-4194304-w4	bandwidth-large	add	[]	(1, [4194304, 1, 1])	(1, [4194304, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-64x64x64-w1	compute	matmul	[]	(2, [64, 64, 1])	(2, [64, 64, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x128x128-w1	compute	matmul	[]	(2, [128, 128, 1])	(2, [128, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-256x256x256-w1	compute	matmul	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-512x512x512-w1	compute	matmul	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-4x2048x256-w1	compute-skinny	matmul	[]	(2, [4, 2048, 1])	(2, [2048, 256, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-2048x64x64-w1	compute-skinny	matmul	[]	(2, [2048, 64, 1])	(2, [64, 64, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-1x4096x256-w1	compute-skinny	matmul	[]	(2, [1, 4096, 1])	(2, [4096, 256, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x16x128-w1	compute-k-sweep	matmul	[]	(2, [128, 16, 1])	(2, [16, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x64x128-w1	compute-k-sweep	matmul	[]	(2, [128, 64, 1])	(2, [64, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x256x128-w1	compute-k-sweep	matmul	[]	(2, [128, 256, 1])	(2, [256, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x1024x128-w1	compute-k-sweep	matmul	[]	(2, [128, 1024, 1])	(2, [1024, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-128x4096x128-w1	compute-k-sweep	matmul	[]	(2, [128, 4096, 1])	(2, [4096, 128, 1])	1	Repeated	0	1	1	ForwardWarm
+matmul-64x64x64-w4	compute	matmul	[]	(2, [64, 64, 1])	(2, [64, 64, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x128x128-w4	compute	matmul	[]	(2, [128, 128, 1])	(2, [128, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-256x256x256-w4	compute	matmul	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-512x512x512-w4	compute	matmul	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-4x2048x256-w4	compute-skinny	matmul	[]	(2, [4, 2048, 1])	(2, [2048, 256, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-2048x64x64-w4	compute-skinny	matmul	[]	(2, [2048, 64, 1])	(2, [64, 64, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-1x4096x256-w4	compute-skinny	matmul	[]	(2, [1, 4096, 1])	(2, [4096, 256, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x16x128-w4	compute-k-sweep	matmul	[]	(2, [128, 16, 1])	(2, [16, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x64x128-w4	compute-k-sweep	matmul	[]	(2, [128, 64, 1])	(2, [64, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x256x128-w4	compute-k-sweep	matmul	[]	(2, [128, 256, 1])	(2, [256, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x1024x128-w4	compute-k-sweep	matmul	[]	(2, [128, 1024, 1])	(2, [1024, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+matmul-128x4096x128-w4	compute-k-sweep	matmul	[]	(2, [128, 4096, 1])	(2, [4096, 128, 1])	4	Repeated	0	1	1	ForwardWarm
+sum-65536-w1	reduction	sum	[]	(1, [65536, 1, 1])	(0, [65536, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+sum-1048576-w1	reduction	sum	[]	(1, [1048576, 1, 1])	(0, [1048576, 1, 1])	1	Repeated	0	1	1	ForwardWarm
+sum_dims-axis0-1024x256-w1	reduction	sum_dims	[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	(2, [1024, 256, 1])	(0, [1024, 256, 1])	1	Repeated	0	1	0	ForwardWarm
+sum_dims-axis1-256x1024-w1	reduction	sum_dims	[0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]	(2, [256, 1024, 1])	(0, [256, 1024, 1])	1	Repeated	0	1	0	ForwardWarm
+sum_dims-axis0-4096x64-w1	reduction	sum_dims	[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	(2, [4096, 64, 1])	(0, [4096, 64, 1])	1	Repeated	0	1	0	ForwardWarm
+sum-65536-w4	reduction	sum	[]	(1, [65536, 1, 1])	(0, [65536, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+sum-1048576-w4	reduction	sum	[]	(1, [1048576, 1, 1])	(0, [1048576, 1, 1])	4	Repeated	0	1	1	ForwardWarm
+sum_dims-axis0-1024x256-w4	reduction	sum_dims	[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	(2, [1024, 256, 1])	(0, [1024, 256, 1])	4	Repeated	0	1	0	ForwardWarm
+sum_dims-axis1-256x1024-w4	reduction	sum_dims	[0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]	(2, [256, 1024, 1])	(0, [256, 1024, 1])	4	Repeated	0	1	0	ForwardWarm
+sum_dims-axis0-4096x64-w4	reduction	sum_dims	[0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	(2, [4096, 64, 1])	(0, [4096, 64, 1])	4	Repeated	0	1	0	ForwardWarm
+add-transposed-256-w4	layout	add	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	4	Transposed	0	1	0	ForwardWarm
+mul-transposed-256-w4	layout	mul	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	4	Transposed	0	1	0	ForwardWarm
+add-transposed-512-w4	layout	add	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	4	Transposed	0	1	0	ForwardWarm
+mul-transposed-512-w4	layout	mul	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	4	Transposed	0	1	0	ForwardWarm
+mul-one-sided-10923-w4	gradient	mul	[]	(1, [10923, 1, 1])	(1, [10923, 1, 1])	4	Repeated	1	1	0	ForwardBackward
+mul-one-sided-65536-w4	gradient	mul	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	Repeated	1	1	0	ForwardBackward
+mul-one-sided-262144-w4	gradient	mul	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	Repeated	1	1	0	ForwardBackward
+matmul-one-sided-128-w4	gradient	matmul	[]	(2, [128, 128, 1])	(2, [128, 128, 1])	4	Repeated	1	1	0	ForwardBackward
+add-changing-shape-w4	stream	add	[]	(2, [1000, 257, 1])	(2, [1000, 257, 1])	4	AlternatingShape	0	1	0	ForwardWarm
+add-changing-equal-shape-w4	stream	add	[]	(2, [257, 1021, 1])	(2, [257, 1021, 1])	4	AlternatingEqualShape	0	1	0	ForwardWarm
+add-first-use-w4	one-shot	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	Repeated	0	1	0	ForwardCold
+matmul-first-use-w4	one-shot	matmul	[]	(2, [128, 128, 1])	(2, [128, 128, 1])	4	Repeated	0	1	0	ForwardCold
+pow-unit-65536-w4	value-distribution	pow	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	Repeated	0	1	0	ForwardWarm
+pow-varied-65536-w4	value-distribution	pow	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	PowVaried	0	1	0	ForwardWarm
+pow-range-65536-w4	value-distribution	pow	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	PowRange	0	1	0	ForwardWarm
+pow-special-65536-w4	value-distribution	pow	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	4	PowSpecial	0	1	0	ForwardWarm
+pow-unit-262144-w4	value-distribution	pow	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	Repeated	0	1	0	ForwardWarm
+pow-varied-262144-w4	value-distribution	pow	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	PowVaried	0	1	0	ForwardWarm
+pow-range-262144-w4	value-distribution	pow	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	PowRange	0	1	0	ForwardWarm
+pow-special-262144-w4	value-distribution	pow	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	4	PowSpecial	0	1	0	ForwardWarm
+add-10923-owners2-w2	owners	add	[]	(1, [10923, 1, 1])	(1, [10923, 1, 1])	2	Repeated	0	2	0	ForwardWarm
+add-65536-owners2-w2	owners	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	2	Repeated	0	2	0	ForwardWarm
+add-65536-owners4-w2	owners	add	[]	(1, [65536, 1, 1])	(1, [65536, 1, 1])	2	Repeated	0	4	0	ForwardWarm
+add-262144-owners4-w2	owners	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	2	Repeated	0	4	0	ForwardWarm
+fusion-31x33-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [31, 33, 1])	(2, [31, 33, 1])	1	Repeated	0	1	0	ForwardWarm
+compiled-31x33-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [31, 33, 1])	(2, [31, 33, 1])	1	Repeated	0	1	0	ForwardWarm
+fusion-1x10923-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [1, 10923, 1])	(2, [1, 10923, 1])	1	Repeated	0	1	0	ForwardWarm
+compiled-1x10923-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [1, 10923, 1])	(2, [1, 10923, 1])	1	Repeated	0	1	0	ForwardWarm
+fusion-64x512-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [64, 512, 1])	(2, [64, 512, 1])	1	Repeated	0	1	0	ForwardWarm
+compiled-64x512-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [64, 512, 1])	(2, [64, 512, 1])	1	Repeated	0	1	0	ForwardWarm
+fusion-257x1021-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [257, 1021, 1])	(2, [257, 1021, 1])	1	Repeated	0	1	0	ForwardWarm
+compiled-257x1021-w1	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [257, 1021, 1])	(2, [257, 1021, 1])	1	Repeated	0	1	0	ForwardWarm
+fusion-31x33-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [31, 33, 1])	(2, [31, 33, 1])	2	Repeated	0	1	0	ForwardWarm
+compiled-31x33-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [31, 33, 1])	(2, [31, 33, 1])	2	Repeated	0	1	0	ForwardWarm
+fusion-1x10923-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [1, 10923, 1])	(2, [1, 10923, 1])	2	Repeated	0	1	0	ForwardWarm
+compiled-1x10923-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [1, 10923, 1])	(2, [1, 10923, 1])	2	Repeated	0	1	0	ForwardWarm
+fusion-64x512-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [64, 512, 1])	(2, [64, 512, 1])	2	Repeated	0	1	0	ForwardWarm
+compiled-64x512-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [64, 512, 1])	(2, [64, 512, 1])	2	Repeated	0	1	0	ForwardWarm
+fusion-257x1021-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]	(2, [257, 1021, 1])	(2, [257, 1021, 1])	2	Repeated	0	1	0	ForwardWarm
+compiled-257x1021-w2	chain	graph_probe	[9, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]	(2, [257, 1021, 1])	(2, [257, 1021, 1])	2	Repeated	0	1	0	ForwardWarm
+chain-1x1025-w1	chain	graph_probe	[6, 0, 0, 0, 0, 0, 0, 0]	(2, [1, 1025, 1])	(2, [1, 1025, 1])	1	Repeated	0	1	0	ForwardWarm
+chain-1x262145-w2	chain	graph_probe	[6, 0, 0, 0, 0, 0, 0, 0]	(2, [1, 262145, 1])	(2, [1, 262145, 1])	2	Repeated	0	1	0	ForwardWarm
+chainf-1x1025-w1	chain	graph_probe	[6, 0, 0, 0, 2, 0, 0, 0]	(2, [1, 1025, 1])	(2, [1, 1025, 1])	1	Repeated	0	1	0	ForwardWarm
+physical-edge-w4	physical	graph_probe	[8, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]	(2, [65, 65, 1])	(2, [65, 65, 1])	4	Repeated	0	1	0	ForwardWarm
+physical-divisible-w4	physical	graph_probe	[8, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]	(2, [64, 64, 1])	(2, [64, 64, 1])	4	Repeated	0	1	0	ForwardWarm
+add-262144-w8	wide	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	8	Repeated	0	1	1	ForwardWarm
+add-1048576-w8	wide	add	[]	(1, [1048576, 1, 1])	(1, [1048576, 1, 1])	8	Repeated	0	1	1	ForwardWarm
+add-4194304-w8	wide	add	[]	(1, [4194304, 1, 1])	(1, [4194304, 1, 1])	8	Repeated	0	1	1	ForwardWarm
+matmul-256x256x256-w8	wide	matmul	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	8	Repeated	0	1	1	ForwardWarm
+matmul-512x512x512-w8	wide	matmul	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	8	Repeated	0	1	1	ForwardWarm
+matmul-1024x1024x1024-w8	wide	matmul	[]	(2, [1024, 1024, 1])	(2, [1024, 1024, 1])	8	Repeated	0	1	1	ForwardWarm
+mul-4194304-w8	wide	mul	[]	(1, [4194304, 1, 1])	(1, [4194304, 1, 1])	8	Repeated	0	1	0	ForwardWarm
+pow-1048576-w8	wide	pow	[]	(1, [1048576, 1, 1])	(1, [1048576, 1, 1])	8	Repeated	0	1	0	ForwardWarm
+sum_dims-axis1-4096x1024-w8	wide	sum_dims	[0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]	(2, [4096, 1024, 1])	(0, [4096, 1024, 1])	8	Repeated	0	1	0	ForwardWarm
+add-262144-w16	wide	add	[]	(1, [262144, 1, 1])	(1, [262144, 1, 1])	16	Repeated	0	1	1	ForwardWarm
+add-1048576-w16	wide	add	[]	(1, [1048576, 1, 1])	(1, [1048576, 1, 1])	16	Repeated	0	1	1	ForwardWarm
+add-4194304-w16	wide	add	[]	(1, [4194304, 1, 1])	(1, [4194304, 1, 1])	16	Repeated	0	1	1	ForwardWarm
+matmul-256x256x256-w16	wide	matmul	[]	(2, [256, 256, 1])	(2, [256, 256, 1])	16	Repeated	0	1	1	ForwardWarm
+matmul-512x512x512-w16	wide	matmul	[]	(2, [512, 512, 1])	(2, [512, 512, 1])	16	Repeated	0	1	1	ForwardWarm
+matmul-1024x1024x1024-w16	wide	matmul	[]	(2, [1024, 1024, 1])	(2, [1024, 1024, 1])	16	Repeated	0	1	1	ForwardWarm
+mul-4194304-w16	wide	mul	[]	(1, [4194304, 1, 1])	(1, [4194304, 1, 1])	16	Repeated	0	1	0	ForwardWarm
+pow-1048576-w16	wide	pow	[]	(1, [1048576, 1, 1])	(1, [1048576, 1, 1])	16	Repeated	0	1	0	ForwardWarm
+sum_dims-axis1-4096x1024-w16	wide	sum_dims	[0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]	(2, [4096, 1024, 1])	(0, [4096, 1024, 1])	16	Repeated	0	1	0	ForwardWarm
+fixtures	add	[10923, 16384, 32768, 65536]
+fixtures	matmul	[(128, 128, 128), (256, 256, 256)]
+heldout	add	[12289, 20000, 40001, 70001, 100003, 262147]
+heldout	matmul	[(130, 130, 130), (255, 257, 251), (3, 1031, 517), (1, 4093, 253), (97, 211, 131)]
+reuse	[1, 10, 100, 1000]

@@ -1,0 +1,21 @@
+{
+  "codec": {
+    "name": "fields-padded",
+    "version": "1",
+    "wire_width": 5
+  },
+  "data": [
+    "0178563412",
+    "02efcdab89"
+  ],
+  "dtype": {
+    "name": "test-padded",
+    "version": "1"
+  },
+  "encoding": "hex",
+  "format": "train-station.tensor",
+  "shape": [
+    2
+  ],
+  "version": 1
+}

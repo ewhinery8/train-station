@@ -1,0 +1,1 @@
+{"format":"train-station.tensor","version":1,"dtype":"i8","shape":[1],"encoding":"values","metadata":{"name":"weights","tags":["a","b"],"source":{"device":"cuda:0","tracking":true},"application":{"epoch":3,"id":"9007199254740993","nested":[null,false,{"k":[]}],"ratio":0.25}},"data":[9]}

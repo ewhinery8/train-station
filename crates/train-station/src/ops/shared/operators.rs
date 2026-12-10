@@ -1,0 +1,101 @@
+//! `std::ops` operators of the binary tensor operations: each delegates to the `Result` method
+//! and panics at the caller with its kind and message on error.
+
+/// `Trait<&Tensor|Tensor> for &Tensor|Tensor` and `TraitAssign<&Tensor|Tensor> for Tensor`
+/// delegating to `$call` and `$inplace`.
+///
+/// The calls are written `Tensor::$call(..)` so a by-value receiver cannot resolve to the
+/// operator trait method of the same name.
+macro_rules! binary_operators {
+    ($trait:ident::$method:ident, $assign:ident::$assign_method:ident, $call:ident, $inplace:ident) => {
+        impl std::ops::$trait<&Tensor> for &Tensor {
+            type Output = Tensor;
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, other: &Tensor) -> Tensor {
+                match Tensor::$call(self, other) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+
+        impl std::ops::$trait<&Tensor> for Tensor {
+            type Output = Tensor;
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, other: &Tensor) -> Tensor {
+                match Tensor::$call(&self, other) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+
+        impl std::ops::$trait<Tensor> for &Tensor {
+            type Output = Tensor;
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, other: Tensor) -> Tensor {
+                match Tensor::$call(self, &other) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+
+        impl std::ops::$trait<Tensor> for Tensor {
+            type Output = Tensor;
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, other: Tensor) -> Tensor {
+                match Tensor::$call(&self, &other) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+
+        impl std::ops::$assign<&Tensor> for Tensor {
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $assign_method(&mut self, other: &Tensor) {
+                match Tensor::$inplace(self, other) {
+                    Ok(()) => (),
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+
+        impl std::ops::$assign<Tensor> for Tensor {
+            /// # Panics
+            ///
+            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            #[inline]
+            #[track_caller]
+            fn $assign_method(&mut self, other: Tensor) {
+                match Tensor::$inplace(self, &other) {
+                    Ok(()) => (),
+                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                }
+            }
+        }
+    };
+}
+
+pub(crate) use binary_operators;

@@ -1,0 +1,17 @@
+# Stable rustfmt 1.9.0 (Rust 1.98.1). Unstable options need nightly; do not add them.
+# Pin both editions so `cargo fmt`, `rustfmt`, and editor format-on-save agree
+# (https://rust-lang.github.io/rustfmt/ and the 2024 Edition Guide).
+
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Unix"
+use_small_heuristics = "Default"
+fn_params_layout = "Tall"
+reorder_imports = true
+reorder_modules = true
+use_field_init_shorthand = true
+use_try_shorthand = true
+match_block_trailing_comma = false
