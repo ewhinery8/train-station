@@ -1,4 +1,4 @@
-//! K3: integer extrema candidates retain native ordering across widths and worker tails.
+//! Integer extrema candidates retain native ordering across widths and worker tails.
 
 use std::fmt::Debug;
 

@@ -1,4 +1,4 @@
-//! K3: bit equality for the portable incumbent and force-only integer candidates.
+//! Bit equality for the portable incumbent and force-only integer candidates.
 
 use train_station::{
     BuiltinCpuProvider, CpuExecutionOptions, CpuFeatures, DispatchMode, Runtime, Tensor,

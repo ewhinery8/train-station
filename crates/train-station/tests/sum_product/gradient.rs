@@ -273,8 +273,8 @@ type Row = (
     &'static [f32],
 );
 
-/// Input gradients of `product` with options `dims` from `values` under `seed`, read from the
-/// LibTorch 2.14 probe `r03-03d01-probe.cpp` (committed beside its output).
+/// Input gradients of `product` with options `dims` from `values` under `seed`, read from a
+/// LibTorch 2.14 probe.
 #[test]
 fn product_gradient_at_zeros_with_signed_and_nonfinite_seeds_matches_the_native_probe() {
     const NAN: f32 = f32::NAN;

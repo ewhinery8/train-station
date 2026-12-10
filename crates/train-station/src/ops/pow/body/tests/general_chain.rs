@@ -1,6 +1,6 @@
 //! Dead selected-chain elimination against the frozen scalar1.10 mask body.
 //! The magnitude follows the current canonical stage, proved independently in
-//! product_tests; this is not historical whole-pow numerical equivalence.
+//! product_tests; it does not assert numerical equivalence of the whole pow.
 
 use super::super::{QNAN, pow_impl};
 use crate::ops::shared::bodies::UnaryBody;
@@ -76,9 +76,9 @@ fn old_power<L: Lanes>(base: L, exponent: L) -> L {
 fn old_magnitude<L: Lanes>(abs_base: L, exponent: L) -> L {
     let (log_hi, log_lo) = log2_hi_lo(abs_base);
 
-    // This checker isolates the unchanged selected masks/dispatch. The new
+    // This checker isolates the selected masks/dispatch. The
     // canonical magnitude has its own independent both-word product proof;
-    // the historical DD product is retained there, not asserted equivalent.
+    // the double-double product is retained there, not asserted equivalent.
     let (product_hi, product_lo) = super::super::pow_product(exponent, (log_hi, log_lo));
     let magnitude = exp2_hi_lo(product_hi, product_lo);
 

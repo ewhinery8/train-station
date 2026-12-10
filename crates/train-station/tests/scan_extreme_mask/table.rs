@@ -1,4 +1,4 @@
-//! Generated from `r03-03d05-probe-output.txt` (LibTorch 2.14): F32 results as IEEE bit patterns.
+//! Generated from a LibTorch 2.14 probe: F32 results as IEEE bit patterns.
 
 pub(crate) const PROBE: &[(&str, &[u32])] = &[
     ("cumsum cancel", &[0x4cbebc20, 0x4cbebc20, 0x3f800000]),

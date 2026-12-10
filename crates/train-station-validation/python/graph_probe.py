@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from adamw import run as frozen_adamw
 from functional_item import run as functional_item
+from fusion_graph import run as fusion_graph
 from handoff_probe import handoff_lifecycle
-from historical_graph import run as historical_graph
 from iteration import run as iteration
 from memory_probe import memory_lifecycle
 from practical import practical
@@ -24,7 +24,7 @@ def graph_operation(
         raise ValueError("graph probe attributes must be whole U32 words")
     words = struct.unpack("<" + "I" * (len(attributes) // 4), attributes)
     if words[0] in (6, 8) or words[:2] == (9, 0):
-        return historical_graph(words, inputs, torch)
+        return fusion_graph(words, inputs, torch)
     if words[0] == 9:
         if len(words) != 3 or words[1] != 3 or not 7 <= words[2] <= 11 or len(inputs) != 3:
             raise ValueError("CUDA chain requires mode3, path7..11 and three distinct inputs")

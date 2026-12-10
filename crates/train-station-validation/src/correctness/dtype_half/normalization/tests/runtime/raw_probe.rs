@@ -141,7 +141,7 @@ fn statuses(family: &str, scenario: &Scenario, slots: &[GradSlot]) -> Vec<&'stat
 
 #[test]
 #[allow(clippy::print_stdout)]
-fn n10_raw_normalization_words_bind_saved_statistics_views_and_half_thread_buffers() {
+fn raw_normalization_words_bind_saved_statistics_views_and_half_thread_buffers() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for threads in [1, 4] {
@@ -246,7 +246,7 @@ fn n10_raw_normalization_words_bind_saved_statistics_views_and_half_thread_buffe
                             );
 
                             println!(
-                                "N10_NORM_RAW family={family} scenario={} variant={} threads={threads} native_capability={capability} fixture={:02x?} attributes={:02x?} seed={:?} expected={expected_words:?} candidate={:?} native={:?} candidate_independent={candidate_statuses:?} native_independent={native_statuses:?}",
+                                "NORM_RAW family={family} scenario={} variant={} threads={threads} native_capability={capability} fixture={:02x?} attributes={:02x?} seed={:?} expected={expected_words:?} candidate={:?} native={:?} candidate_independent={candidate_statuses:?} native_independent={native_statuses:?}",
                                 scenario.name,
                                 if variant == 1 {
                                     "materialized_same_values"

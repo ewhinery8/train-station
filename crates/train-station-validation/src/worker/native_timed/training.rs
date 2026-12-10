@@ -1,4 +1,4 @@
-//! Public completion/publication/reset/result-drop clocks for step90 recipes only.
+//! Public completion/publication/reset/result-drop clocks for training recipes.
 use super::Clock;
 
 use super::{NativeCase, Scope, ValidationError};

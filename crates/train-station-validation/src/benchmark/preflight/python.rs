@@ -181,7 +181,7 @@ pub(in crate::benchmark) fn verify_sources(
         "admission_recipes.py",
         "admission_graph.py",
         "functional_item.py",
-        "historical_graph.py",
+        "fusion_graph.py",
         "views.py",
         "construction.py",
         "adamw.py",

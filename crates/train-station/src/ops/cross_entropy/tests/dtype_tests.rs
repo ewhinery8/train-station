@@ -1,4 +1,4 @@
-//! New floating cells: independent finite expectations, exceptional domains and configuration bits.
+//! F64 and half cells: independent finite expectations, exceptional domains and configuration bits.
 
 use std::fmt::Debug;
 

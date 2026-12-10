@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c09a native probe
-//! (`r03-03c09a-probe.cpp f16`): bit words, zero-extended to u64, of the value and
+//! LibTorch 2.14 reference tables from a native probe
+//! (f16): bit words, zero-extended to u64, of the value and
 //! the seeded gradient of erf, erfc, sigmoid, silu and relu over the grid (ints:
 //! the F32 words of a promoted result, the integer values of a kept dtype, or
 //! REFUSED).

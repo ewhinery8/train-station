@@ -99,9 +99,9 @@ fn the_four_names_are_literal_only_on_a_row_that_carries_a_fixture() {
     assert!(!crate::worker::is_literal_binary_row("fmod", false));
 }
 
-/// An `i64` `2049` plus an `f16` `1.5` used to miss the clock: the intake declined the fixture,
-/// so the generated path timed F32 ones (`1 + 1`, four output bytes) and never read `2049`.
-/// The clock now publishes the generic `left.add(&right)` half result (two bytes).
+/// An `i64` `2049` plus an `f16` `1.5` reaches the clock: the intake accepts the fixture, so the
+/// clock publishes the generic `left.add(&right)` half result (two bytes) instead of timing F32
+/// ones (`1 + 1`, four output bytes) that never read `2049`.
 #[test]
 fn an_integer_half_add_reaches_the_generic_add_call() {
     let fixture = pair(

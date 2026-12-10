@@ -1,5 +1,5 @@
-//! R03.03b03d: integer and Bool `div_trunc` and in-place `div_trunc_` against LibTorch 2.14
-//! (native probe `r03-03b03d-probe.cpp`, 252 in-place cells). An integer target follows
+//! Integer and Bool `div_trunc` and in-place `div_trunc_` against LibTorch 2.14
+//! (native probe, 252 in-place cells). An integer target follows
 //! `canCast`: the quotient is computed and truncated in the promoted dtype and wraps into the
 //! target, so every integer and Bool source is accepted (`i32.div_trunc_(i64)`) and a float or
 //! complex source is refused; a Bool target is refused for every source (ATen has no Bool
@@ -264,7 +264,7 @@ fn the_result_dtype_follows_the_promotion_table() {
             );
         }
 
-        // D7 (workspace divergence, unchanged): a Bool beside an `i8` promotes to `i16` here and
+        // Declared divergence: a Bool beside an `i8` promotes to `i16` here and
         // stays `i8` in LibTorch.
         let expected = if left.identity() == I8_DTYPE.identity() {
             I16_DTYPE.identity()

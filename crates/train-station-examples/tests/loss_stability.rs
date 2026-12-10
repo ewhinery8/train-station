@@ -330,7 +330,7 @@ fn cosine_epsilon_zero_and_infinity_follow_pytorch() {
 
 #[test]
 fn cosine_planted_constant_branch_derivative_is_detected() {
-    // The previous composition, sqrt(where(|x|^2 > eps^2, |x|^2, eps^2)), makes a nonzero
+    // A composition such as sqrt(where(|x|^2 > eps^2, |x|^2, eps^2)) makes a nonzero
     // sub-eps norm constant and so loses the norm's slope PyTorch keeps.
     let (epsilon, partner_values) = (0.01f32, [1.0f32, 2.0, 2.0]);
     let expected = [34.0 / 3.0, 112.0 / 3.0, 200.0 / 3.0];

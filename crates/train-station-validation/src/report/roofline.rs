@@ -1,4 +1,4 @@
-//! Closed D7 objects on benchmark samples and optional profile calibration.
+//! Closed machine-probe objects on benchmark samples and optional profile calibration.
 use crate::ValidationError;
 use crate::report::codec::{JsonObject, JsonValue};
 use crate::report::fields::{

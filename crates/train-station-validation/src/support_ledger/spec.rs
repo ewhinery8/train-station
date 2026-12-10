@@ -290,9 +290,9 @@ pub const DEVICE_TIERS: &[DeviceTier] = &[
     DeviceTier {
         name: "cuda",
         required: false,
-        statement: "Optional core cuda feature (steps 58/74): F32 equal-shape contiguous \
+        statement: "Optional core cuda feature: F32 equal-shape contiguous \
                     add/mul and live-strided rank-2 matmul, with their supported seeded VJPs; \
-                    historical runtime evidence is scoped to one Linux x86-64/WSL2 RTX 5080 \
+                    runtime evidence is scoped to one Linux x86-64/WSL2 RTX 5080 \
                     Laptop GPU, not every target or current build. All six ledger cells remain \
                     hardware-deferred. Optional generation/graph replay accepts only nonempty \
                     strict linear add/mul chains of one to eight nodes over at most four \
@@ -300,7 +300,7 @@ pub const DEVICE_TIERS: &[DeviceTier] = &[
                     ordinary composition. Broadcast add/mul, batched/vector matmul, other \
                     operations and non-F32 kernels are unsupported; no silent CPU fallback. \
                     Multi-GPU peer evidence is \
-                    hardware-deferred (hardware-validation backlog item HW-13: peer copies, \
+                    hardware-deferred (peer copies, \
                     device loss and machine code; \
                     CUDA convolution and non-F32 dtypes are future domains). \
                     This is not complete GPU training support and no cell here is a pass.",
@@ -316,8 +316,8 @@ pub const CUDA_OPERATIONS: &[&str] = &["add", "mul", "matmul"];
 /// complex `silu` output, and the library refuses it with `ErrorKind::Gradient` before any work
 /// (a test runs the real call per entry). The forward cell is validated; the VJP cell is shown as
 /// unsupported rather than declared.
-/// S17.21 retains this probe-backed exception (`libtorch_acceptance_elementwise` and
-/// `contract::libtorch_refusals::ELEMENTWISE_REFUSALS`) beside the 54 supported unary B cells.
+/// This probe-backed exception (`libtorch_acceptance_elementwise` and
+/// `contract::libtorch_refusals::ELEMENTWISE_REFUSALS`) sits beside the 54 supported unary B cells.
 pub const NO_VJP_CELLS: &[(&str, &[&str])] = &[("silu", &["c64", "c128"])];
 
 /// Registered operations that are one representation of another family, not a PyTorch operation:
@@ -334,9 +334,9 @@ pub const NO_ATEN_COUNTERPART: &[&str] =
 /// operation produces, which the catalog cannot say. A catalog dtype outside the list is
 /// refused at the call or is only an operand, so its cell is unsupported rather than declared
 /// (a test runs the real call per dtype).
-/// Eager constants and S17.65 allocation/like helpers are absent here: no registry input domain.
+/// Eager constants and allocation/like helpers are absent here: no registry input domain.
 /// Their ledger-only families cover all 17 explicit output dtypes, forward only; like outputs
-/// are contiguous under the S17.00e layout DIV, and empty payloads are checked after overwrite.
+/// are contiguous under the layout divergence, and empty payloads are checked after overwrite.
 pub const OUTPUT_DOMAINS: &[(&str, &[&str])] = &[
     (
         "arange",
@@ -375,7 +375,7 @@ pub const OUTPUT_DOMAINS: &[(&str, &[&str])] = &[
     ("cross_entropy", &["f32", "f64", "f16", "bf16"]),
     // Attention composes typed contractions and safe softmax for F64/F16/BF16; Bool is
     // only a mask operand. Half intermediates and saved probabilities remain F32.
-    // S17.55 adds dropout_p and enable_gqa on that composed path. dropout_p 0 with
+    // The composed path supports dropout_p and enable_gqa. dropout_p 0 with
     // grouped query off keeps the packed F32 kernel. Positive dropout replays this
     // repository's uniform recipe, not LibTorch's generator.
     (
@@ -384,7 +384,8 @@ pub const OUTPUT_DOMAINS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// Dtype groupings under D1's per-operation CPU rule. Coverage lists come from the grid.
+/// Dtype groupings under the per-operation CPU rule: the PyTorch 2.14 CPU set per shipped
+/// operation. Coverage lists come from the grid.
 pub const OPTIONAL_TIERS: &[OptionalTier] = &[
     OptionalTier {
         name: "f64",
@@ -427,7 +428,7 @@ pub const OPTIONAL_TIERS: &[OptionalTier] = &[
 /// Operations that exist only to support another operation and have no ledger family of
 /// their own: `(registered name, operation whose rows cover it)`.
 pub const INTERNAL_OPERATIONS: &[(&str, &str)] = &[
-    // The `dtype=` argument operations of S17.33. Their obligations are the ledger-only
+    // The `dtype=` argument operations. Their obligations are the ledger-only
     // `<operation>_with_dtype` families, so the default-dtype cells of the covering operation
     // keep their evidence and status.
     ("sum_dtype", "sum_dims"),

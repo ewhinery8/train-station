@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c06a native probe
-//! (`r03-03c06a-probe.cpp f16`): bit words, zero-extended to u64, of the value and
+//! LibTorch 2.14 reference tables from a native probe
+//! (f16): bit words, zero-extended to u64, of the value and
 //! the seeded gradient of asin, acos, atan, sinh, cosh, tanh, asinh, acosh and atanh
 //! over the grid (integers: F32 words).
 

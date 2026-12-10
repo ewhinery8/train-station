@@ -1,7 +1,7 @@
-//! LibTorch 2.14 reference tables from the R03.03c09b native probe
-//! (`r03-03c09b-probe.cpp c128`, one element per call): bit words, zero-extended to u64 (complex values
-//! interleave real and imaginary), of the value of sigmoid and silu and the seeded gradient of sigmoid
-//! (complex silu has no autograd in LibTorch) over the grid.
+//! LibTorch 2.14 reference tables from a native probe
+//! (c128, one element per call): bit words, zero-extended to u64 (complex values
+//! interleave real and imaginary), of the value of sigmoid and silu and the seeded gradient of
+//! sigmoid (complex silu has no autograd in LibTorch) over the grid.
 
 pub const VALUES: &[u64] = &[
     0xfff0000000000000, 0xfff0000000000000, 0xfff0000000000000, 0xc000000000000000, 0xfff0000000000000, 0xbff0000000000000, 0xfff0000000000000, 0x8000000000000000,

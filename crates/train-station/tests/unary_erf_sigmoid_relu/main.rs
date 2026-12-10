@@ -1,6 +1,6 @@
-//! R03.03c09: `erf`, `erfc`, `sigmoid`, `silu`, `relu` and their underscore forms against LibTorch
+//! `erf`, `erfc`, `sigmoid`, `silu`, `relu` and their underscore forms against LibTorch
 //! 2.14 at the public contract on F32. The tables are the F32 bit patterns of the native probe
-//! `r03-03c09-probe.cpp` over a 58-value special grid (infinities, NaN, both zeros, subnormals, the
+//! over a 58-value special grid (infinities, NaN, both zeros, subnormals, the
 //! `erf` and `erfc` tails and the `erfc` underflow edge, the `sigmoid` and `silu` saturation
 //! arguments) at six seeds (finite, signed zero, infinite, NaN, negative and a large finite). A
 //! finite value or gradient must agree within a few ULP; zeros, infinities and NaN classes agree

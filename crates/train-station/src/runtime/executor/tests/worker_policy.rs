@@ -17,7 +17,7 @@ use crate::runtime::{AdmissionPriority, AdmissionRequest, ClientId};
 #[test]
 fn default_options_and_executor_leave_workers_unpinned() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_E2_DEFAULT_PLACEMENT",
+        "TS_DEFAULT_PLACEMENT",
         "runtime::executor::tests::worker_policy::default_options_and_executor_leave_workers_unpinned",
     ) {
         return;
@@ -136,7 +136,7 @@ fn unpinned_clients_run_on_unpinned_executors() {
 #[test]
 fn automatic_affinity_still_pins_workers_when_supported() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_E2_AUTOMATIC_PLACEMENT",
+        "TS_AUTOMATIC_PLACEMENT",
         "runtime::executor::tests::worker_policy::automatic_affinity_still_pins_workers_when_supported",
     ) {
         return;

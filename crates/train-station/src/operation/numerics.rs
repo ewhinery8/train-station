@@ -64,7 +64,7 @@
 /// Every other broadcast gradient, the left operand of `[M, K] @ [B, K, N]` included, keeps
 /// the contraction per element and the tree.
 ///
-/// Canonical numerics by element type (D1 of the compute-per-byte review):
+/// Canonical numerics by element type:
 ///
 /// - F32: sum tree W = 64 lanes, B = 1024 elements, depth 21 + ceil(log2 m);
 /// - F64: sum tree W = 32 lanes, B = 512 elements, depth 20 + ceil(log2 m);
@@ -78,8 +78,8 @@
 /// `W`) as plan identity. Results then vary only across those declared
 /// configuration identities.
 ///
-/// This canonical contract replaces the previous strict policy (one sequential accumulator, and
-/// multiply plus add as two roundings). Every kernel, schedule configuration and operation
+/// The canonical contract uses the tree and fused multiply-add rather than one sequential
+/// accumulator with multiply plus add as two roundings. Every kernel, schedule configuration and operation
 /// contract ships at its base version, `1.0.0`: the sum schedules (`serial-reduction-tree`, …)
 /// and the matmul schedules (`serial-mnk-*`, `team2-mnk-*`, `team4-mnk-*`,
 /// `team4-mnk-edge-tile`) use the canonical tree, and the `linear_cpu_*` kernels give a one-row

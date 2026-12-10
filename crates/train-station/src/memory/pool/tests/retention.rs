@@ -1,6 +1,5 @@
 use std::sync::Arc;
 use std::thread;
-use std::time::Instant;
 
 use super::super::siding::{READY_SLOTS, SLOTS_PER_OPPORTUNITY, retention_floor};
 use super::super::{AllocationRequest, MAINTENANCE_STRIDE, Pool};
@@ -250,7 +249,7 @@ fn burst_then_small_work_then_trim_then_regrowth() {
     assert_eq!(burst_cached, large_bytes);
 
     recycle(&pool, &small, 512);
-    let steady = timed_recycle(&pool, &small, 1000);
+    let steady = counted_recycle(&pool, &small, 1000);
     let small_cached = pool.cached_bytes();
     assert!(small_cached < burst_cached, "retained backing contracts");
     assert!(steady.hits > steady.misses, "steady reuse");
@@ -322,55 +321,6 @@ fn fixed_and_adaptive_share_order_and_record_churn() {
         adaptive.alt_misses,
         adaptive.alt_hits
     );
-
-    let report = format!(
-        "adaptive burst_cached={burst_a} small_cached={small_a} peak_installed={peak_ai} peak_charged={peak_ac} \
-         upstream={up_a} header_allocs={ha_a} header_destroys={hd_a} hits={hits_a} misses={miss_a} \
-         steady_hits={sh_a} steady_misses={sm_a} steady_ns={sn_a} opportunities={op_a} slots={sl_a} \
-         alt_hits={ah_a} alt_misses={am_a} alt_upstream={au_a} alt_ns={an_a}\n\
-         fixed burst_cached={burst_f} small_cached={small_f} peak_installed={peak_fi} peak_charged={peak_fc} \
-         upstream={up_f} header_allocs={ha_f} header_destroys={hd_f} hits={hits_f} misses={miss_f} \
-         steady_hits={sh_f} steady_misses={sm_f} steady_ns={sn_f} opportunities={op_f} slots={sl_f} \
-         alt_hits={ah_f} alt_misses={am_f} alt_upstream={au_f} alt_ns={an_f}\n",
-        burst_a = adaptive.burst_cached,
-        small_a = adaptive.small_cached,
-        peak_ai = adaptive.peak_installed,
-        peak_ac = adaptive.peak_charged,
-        up_a = adaptive.upstream,
-        ha_a = adaptive.header_allocs,
-        hd_a = adaptive.header_destroys,
-        hits_a = adaptive.hits,
-        miss_a = adaptive.misses,
-        sh_a = adaptive.steady_hits,
-        sm_a = adaptive.steady_misses,
-        sn_a = adaptive.steady_ns,
-        op_a = adaptive.opportunities,
-        sl_a = adaptive.slots,
-        ah_a = adaptive.alt_hits,
-        am_a = adaptive.alt_misses,
-        au_a = adaptive.alt_upstream,
-        an_a = adaptive.alt_ns,
-        burst_f = fixed.burst_cached,
-        small_f = fixed.small_cached,
-        peak_fi = fixed.peak_installed,
-        peak_fc = fixed.peak_charged,
-        up_f = fixed.upstream,
-        ha_f = fixed.header_allocs,
-        hd_f = fixed.header_destroys,
-        hits_f = fixed.hits,
-        miss_f = fixed.misses,
-        sh_f = fixed.steady_hits,
-        sm_f = fixed.steady_misses,
-        sn_f = fixed.steady_ns,
-        op_f = fixed.opportunities,
-        sl_f = fixed.slots,
-        ah_f = fixed.alt_hits,
-        am_f = fixed.alt_misses,
-        au_f = fixed.alt_upstream,
-        an_f = fixed.alt_ns,
-    );
-
-    std::fs::write("/tmp/ts96-retention.txt", &report).expect("timing note");
 }
 
 #[test]
@@ -437,22 +387,11 @@ fn concurrent_checkout_return_trim_and_limit_replacement() {
 struct Profile {
     burst_cached: usize,
     small_cached: usize,
-    peak_installed: usize,
-    peak_charged: usize,
-    upstream: u64,
-    header_allocs: u64,
     header_destroys: u64,
-    hits: u64,
-    misses: u64,
     steady_hits: u64,
     steady_misses: u64,
-    steady_ns: u128,
-    opportunities: u64,
-    slots: u64,
     alt_hits: u64,
     alt_misses: u64,
-    alt_upstream: u64,
-    alt_ns: u128,
     backing_limit: usize,
     cache_limit: usize,
 }
@@ -473,47 +412,33 @@ fn profile(freeze: bool) -> Profile {
     let burst_cached = pool.cached_bytes();
 
     recycle(&pool, &small, 512);
-    let steady = timed_recycle(&pool, &small, 1000);
+    let steady = counted_recycle(&pool, &small, 1000);
     let small_cached = pool.cached_bytes();
 
     let before = pool.diagnostics();
-    let started = Instant::now();
 
     for _ in 0..3 {
         recycle(&pool, &mid, 600);
         recycle(&pool, &small, 600);
     }
-    let alt_ns = started.elapsed().as_nanos();
     let after = pool.diagnostics();
 
     Profile {
         burst_cached,
         small_cached,
-        peak_installed: after.peak_installed,
-        peak_charged: after.peak_charged,
-        upstream: after.upstream,
-        header_allocs: after.header_allocs,
         header_destroys: after.header_destroys,
-        hits: after.hits,
-        misses: after.misses,
         steady_hits: steady.hits,
         steady_misses: steady.misses,
-        steady_ns: steady.nanos,
-        opportunities: after.maintenance_opportunities,
-        slots: after.slots_inspected,
         alt_hits: after.hits - before.hits,
         alt_misses: after.misses - before.misses,
-        alt_upstream: after.upstream - before.upstream,
-        alt_ns,
         backing_limit: pool.backing_limit(),
         cache_limit: pool.cache_limit(),
     }
 }
 
-struct Timed {
+struct Counted {
     hits: u64,
     misses: u64,
-    nanos: u128,
 }
 
 fn recycle(pool: &Arc<Pool>, request: &AllocationRequest, times: usize) {
@@ -522,16 +447,14 @@ fn recycle(pool: &Arc<Pool>, request: &AllocationRequest, times: usize) {
     }
 }
 
-fn timed_recycle(pool: &Arc<Pool>, request: &AllocationRequest, times: usize) -> Timed {
+fn counted_recycle(pool: &Arc<Pool>, request: &AllocationRequest, times: usize) -> Counted {
     let hits = pool.diagnostics().hits;
     let misses = pool.diagnostics().misses;
-    let started = Instant::now();
     recycle(pool, request, times);
 
-    Timed {
+    Counted {
         hits: pool.diagnostics().hits - hits,
         misses: pool.diagnostics().misses - misses,
-        nanos: started.elapsed().as_nanos(),
     }
 }
 

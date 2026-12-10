@@ -18,7 +18,7 @@ use crate::worker::{EncodedTensor, RecipeId};
 enum Observation {
     /// A value equal to the expectation (dtype, shape, bytes; a NaN equals any NaN).
     Agrees,
-    /// A value of another dtype: the recorded D7 promotion of a Bool beside `i8`/`i16`.
+    /// A value of another dtype: the recorded i16 promotion divergence of a Bool beside `i8`/`i16`.
     OtherDtype,
     /// The vector lane's NaN at a finite pair whose float quotient overflows:
     /// every differing element is a native NaN where the expectation is not.
@@ -268,7 +268,7 @@ fn the_native_comparison_rejects_a_wrong_expectation() {
     }
 }
 
-/// 417 rows agree exactly; 10 are the D7 `i16` promotion of a Bool beside `i8` (LibTorch keeps
+/// 417 rows agree exactly; 10 are the `i16` promotion divergence of a Bool beside `i8` (LibTorch keeps
 /// `i8`); 30 differ only by native NaN lanes at overflowing float quotients; 206 value rows
 /// have no native answer (`u16`/`u32`/`u64` and the 128-bit dtypes, with their mixed pairs); 209
 /// rows are rejected by both (a zero divisor, an invalid shape or no common dtype); no row disagrees.

@@ -320,10 +320,10 @@ fn fork_reuses_executor_and_one_budget() {
 
     use crate::runtime::{CpuExecutionOptions, CpuExecutor};
 
-    if std::env::var("TS_STEP75_FORK").as_deref() != Ok("1") {
+    if std::env::var("TS_CATALOG_FORK").as_deref() != Ok("1") {
         super::support::assert_exact_child_passes(
             "runtime::tests::catalog::fork_reuses_executor_and_one_budget",
-            ("TS_STEP75_FORK", "1"),
+            ("TS_CATALOG_FORK", "1"),
             None,
         );
         return;

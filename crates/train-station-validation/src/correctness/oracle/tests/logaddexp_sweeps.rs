@@ -1,7 +1,7 @@
 //! The `logaddexp` sweeps through the public Tensor API on every ISA, each batch scored by
 //! the real `score_forward` / `score_vjp` gates against the independent oracle.
 //!
-//! `TS97_SWEEP_SCALE=<n>` multiplies the sweep densities for closing evidence.
+//! `TS_LOGADDEXP_SWEEP_SCALE=<n>` multiplies the sweep densities.
 
 use super::super::score::ELEMENTWISE_VJP_MAX_ULP;
 use super::super::{OracleStatus, SignedZeroRule, score_forward, score_vjp, ulp_distance};
@@ -187,7 +187,7 @@ fn decimal_rows_hold_the_gates_on_every_isa() {
 }
 
 /// Root pairs for 1500 gaps from `1e-4` to `20` (log-spaced), each with representable neighbors
-/// of both operands: the cancellation band the 9 October review left unexamined.
+/// of both operands: the cancellation band of the naive formula.
 #[test]
 fn gap_sweep_around_the_zero_crossing_holds_the_gates_on_every_isa() {
     let gaps = 1500 * scale();
@@ -225,8 +225,8 @@ fn root_partner_search_holds_the_gates_on_every_isa() {
     gates.assert_holds(lanes, "root partner search");
 }
 
-/// Equal operands from `-ln 2 - 2^16` ULP to `-ln 2 + 2^16` ULP: the cancellation the 6 October
-/// review reported, with its 2094 ULP neighborhood.
+/// Equal operands from `-ln 2 - 2^16` ULP to `-ln 2 + 2^16` ULP: the cancellation of the naive
+/// formula, with its 2094 ULP neighborhood.
 #[test]
 fn equal_operands_around_minus_ln2_hold_the_gates_on_every_isa() {
     let center = (-std::f32::consts::LN_2).to_bits() as i64;

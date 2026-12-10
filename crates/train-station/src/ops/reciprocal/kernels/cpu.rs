@@ -46,7 +46,7 @@ impl BinaryBody for ReciprocalVjpBody {
         // Two divisions avoid squaring either a large input or a rounded reciprocal in the normal
         // range; where ATen's `-g * (r * r)` with `r = 1 / x` overflows to `inf` (below 1.8e-19:
         // a zero seed gives NaN) or flushes to zero/denormal (above 1e19), its product decides the
-        // class and the signed zero. R03.03c04: the divisions gave 0 for a zero seed at a tiny
+        // class and the signed zero. The divisions alone would give 0 for a zero seed at a tiny
         // input where ATen gives NaN.
         let accurate = gy.div(x).div(x).neg();
         let root = L::splat(1.0).div(x);

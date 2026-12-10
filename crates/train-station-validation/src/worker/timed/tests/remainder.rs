@@ -85,10 +85,10 @@ fn remainder_literals_reach_the_clock_with_their_typed_bytes() {
     }
 }
 
-/// The intake accepts the row and the candidate registry times it: the registry gained
-/// `remainder` with the core capability, which replaced the earlier refusal pin.
+/// The intake accepts the row and the candidate registry times it: the registry carries
+/// `remainder` through the core capability.
 #[test]
-fn the_candidate_times_the_remainder_rows_now_that_the_core_has_the_operation() {
+fn the_candidate_times_the_remainder_rows() {
     let registry = CandidateRegistry::seed().unwrap();
     for (dtype, width) in [("f32", 4), ("f64", 8)] {
         let forward = request(&fixture(dtype, width));

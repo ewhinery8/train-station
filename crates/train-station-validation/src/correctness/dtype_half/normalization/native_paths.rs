@@ -202,7 +202,7 @@ pub(crate) fn gradients(
     {
         return (
             CheckStatus::Fail,
-            Some("unobserved N10 layer-norm complete gradient publication".into()),
+            Some("unobserved layer-norm complete gradient publication".into()),
         );
     }
 

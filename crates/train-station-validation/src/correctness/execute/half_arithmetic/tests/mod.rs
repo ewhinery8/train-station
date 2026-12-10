@@ -80,7 +80,7 @@ fn half_arithmetic_forward_gate_rejects_an_f32_result_a_wrong_rounding_and_a_wro
         shape_faults += 1;
     }
 
-    // N10 added an empty `[2^30, 2^30, 0]` result for each operation and half dtype:
+    // Each operation and half dtype has an empty `[2^30, 2^30, 0]` result:
     // eight shape-only faults, with no elements to perturb or promoted result to reject.
     assert_eq!(
         (promoted_faults, converted_faults, shape_faults),

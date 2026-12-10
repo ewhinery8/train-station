@@ -1,7 +1,6 @@
 //! AVX-512F eight-lane F64 register as an element-generic [`LaneOps`] type.
 //!
-//! Compiled on every x86 build; executed only where the host has AVX-512F
-//! (hardware-validation backlog).
+//! Compiled on every x86 build; executed only where the host has AVX-512F.
 
 use crate::ops::shared::arch;
 

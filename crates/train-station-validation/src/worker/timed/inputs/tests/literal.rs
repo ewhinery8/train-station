@@ -335,7 +335,10 @@ fn leaf_update_packs_match_bits_across_bound_runtime_budgets() {
                     let previous = expected
                         .entry((large, skip_reset))
                         .or_insert_with(|| bits.clone());
-                    assert_eq!(*previous, bits, "H7 bound-budget reset/accumulation bits");
+                    assert_eq!(
+                        *previous, bits,
+                        "bound-budget reset and accumulation bits must agree"
+                    );
                     assert_eq!(runtime.memory_stats().requested_live_bytes(), initial);
                     drop(inputs);
                     assert_eq!(runtime.memory_stats().requested_live_bytes(), 0);

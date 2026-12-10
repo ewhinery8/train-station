@@ -1,10 +1,10 @@
-//! R03.03c06: `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` and their
+//! `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` and their
 //! underscore forms against LibTorch 2.14 at the public contract on F32. The tables are the F32 bit
-//! patterns of the native probe `r03-03c06-probe.cpp` over a 43-value special grid (infinities, NaN,
+//! patterns of the native probe over a 43-value special grid (infinities, NaN,
 //! both zeros, subnormals, the neighbors of +-1, out-of-domain arguments, the overflow and
 //! saturation arguments of the hyperbolic functions) at six seeds (finite, signed zero, infinite,
-//! NaN, negative and a large finite). A finite value or gradient must agree within a few ULP; zeros,
-//! infinities and NaN classes agree exactly, including the sign of a zero.
+//! NaN, negative and a large finite). A finite value or gradient must agree within a few ULP;
+//! zeros, infinities and NaN classes agree exactly, including the sign of a zero.
 //!
 //! Also here: the in-place forms equal the functional forms bit for bit, a tracked leaf is
 //! refused, and non-contiguous and empty inputs differentiate like the contiguous grid.

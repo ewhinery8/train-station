@@ -1,4 +1,4 @@
-//! `dtype=` argument fixtures, independent oracle and ledger rows (S17.33).
+//! `dtype=` argument fixtures, independent oracle and ledger rows.
 //!
 //! One pseudo-family per operation (`<operation>_with_dtype`) keeps the default-dtype cells of
 //! the operation untouched. The representative pairs are F32 to F64, I64 to F32 and F16 to F32;

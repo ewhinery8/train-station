@@ -1,7 +1,6 @@
 //! `norm` VJP against LibTorch 2.14 `linalg.vector_norm` at finite and nonfinite lanes,
-//! orders and seeds. Each row is `lanes order seed gradient-bits`, recorded from the
-//! installed LibTorch with the maintainers' `ts32-norm-vjp/norm_probe.cpp` probe (not in the
-//! repository).
+//! orders and seeds. Each row is `lanes order seed gradient-bits`, recorded from an
+//! installed LibTorch.
 //! `0` marks the undefined `p = 0` gradient, which accumulates as zero.
 
 use crate::ops::NormOptions;

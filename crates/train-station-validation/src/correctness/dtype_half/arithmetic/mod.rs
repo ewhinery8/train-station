@@ -88,7 +88,7 @@ impl Arithmetic {
     }
 }
 
-/// What the earlier operation does with the pair.
+/// What the incumbent F32 path does with the pair.
 #[derive(Clone, Debug)]
 pub enum Incumbent {
     /// The pair promotes to F32, combines there and returns this F32 tensor.

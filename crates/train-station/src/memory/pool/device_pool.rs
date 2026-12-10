@@ -1,8 +1,8 @@
 //! Foreign backing through the existing bounded pool and persistent headers.
 //!
-//! # Rounded/shared provider disposition (A4)
+//! # Rounded and shared provider backing
 //!
-//! [`Device`]'s v0.4 foreign-pool contract has one independently charged backing
+//! [`Device`]'s foreign-pool contract has one independently charged backing
 //! per successful backend allocation. `checkout_device_on` tries compatible
 //! completed backing before preparing a new request; `Pool::prepared` in
 //! `siding/mod.rs` chooses capacity/alignment from the existing cache classes.
@@ -20,11 +20,9 @@
 //! returning a 128-byte handle hiding that slab understates charge by 3,968 bytes.
 //! Neither is a supported way to bind 72 bytes requiring 4 KiB of backing.
 //!
-//! The first provider with such a concrete buffer consumer must extend planning
+//! A provider with such a concrete buffer consumer must extend planning
 //! at the miss boundary, before `reserve_backing` and any backing side effect.
-//! Keep this extension with the allocator design (section 7) and final-review
-//! finding A4 in the maintainers' design records. Its provider
-//! author owns requirements for logical span, usable capacity, billable extent,
+//! That provider owns requirements for logical span, usable capacity, billable extent,
 //! binding alignment, issuing context and memory type, with an exact default for
 //! existing providers. Shared-slab ownership must couple one reservation/charge
 //! to the whole slab until the last suballocation, cached owner and pending
@@ -33,15 +31,15 @@
 //! attribution, not a second backing charge; a separate ceiling needs its own
 //! explicit policy.
 //!
-//! Before enabling that consumer, `rounded_provider_reserves_before_allocate` in
-//! the `device_submission` target must prove: a cap below 4,096 causes zero backend
+//! Such a consumer needs `rounded_provider_reserves_before_allocate` in
+//! the `device_submission` target to prove: a cap below 4,096 causes zero backend
 //! allocations, neighboring bindings charge one slab, a failed second acquisition
 //! rolls back only its new reservation/resources, and warm direct hits issue no
-//! requirements query. Keep last-reader and confirmed-release coverage from A8/D9.
+//! requirements query. Last-reader and confirmed-release coverage must be kept.
 //! The existing `device_scratch_pressure_rolls_back_and_empty_kinds_do_not_allocate`
 //! case covers today's exact-provider rollback and allocation-free empty requests;
 //! it does not establish rounded/shared-provider support. No wider trait or new
-//! provider is selected by this disposition.
+//! provider is introduced here.
 
 use std::sync::Arc;
 
@@ -95,7 +93,7 @@ impl Pool {
 
         let maintain = self.stats.note_miss();
         // This is the complete billable request. Provider-specific rounding
-        // would require miss-path planning before this reservation (A4).
+        // would require miss-path planning before this reservation.
         let (bytes, alignment) = self.prepared(request);
         let mut backing = AllocationRequest {
             bytes,

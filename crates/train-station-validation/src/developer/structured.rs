@@ -207,7 +207,7 @@ pub fn definition(
 }
 
 /// New row timing keeps every projected output alive through completion/drop.
-/// Existing patterns keep their historical selected-output clocks.
+/// Existing patterns keep their selected-output clocks.
 pub(crate) fn timed_outputs(outputs: Vec<Tensor>, words: [u32; 4]) -> Vec<Tensor> {
     if is_row_fixture_pattern(words[0]) && words[2] != 0 {
         outputs

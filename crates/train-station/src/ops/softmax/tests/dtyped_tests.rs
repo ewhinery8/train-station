@@ -1,4 +1,4 @@
-//! New dtype forward/seeded-VJP contracts and actual registered configuration coverage.
+//! Dtype forward/seeded-VJP contracts and actual registered configuration coverage.
 
 use std::fmt::Debug;
 

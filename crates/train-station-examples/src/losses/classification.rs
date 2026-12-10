@@ -268,8 +268,8 @@ fn check_class_arguments(
 /// derivative with respect to `target` (`0` there) are finite even where `log_input` is `-inf`,
 /// `+inf` or NaN. PyTorch's `xlogy(target, target) - target * log_input` differs exactly there:
 /// its value is NaN (`0 * +-inf`, `0 * NaN`) and its derivative with respect to `target` is NaN
-/// (`xlogy`'s `grad * target / target` at `0 / 0`); the finite zero is the contract of the
-/// matrix row 11 guarantee. A negative target gives NaN in its element (`log` of a negative
+/// (`xlogy`'s `grad * target / target` at `0 / 0`); the finite zero is the contract of this
+/// function. A negative target gives NaN in its element (`log` of a negative
 /// number is NaN, as the `xlogy` of PyTorch's `kl_div` gives) and a NaN target propagates; neither
 /// is hidden and neither reaches another element. Shapes must broadcast.
 pub fn kl_div_elements(log_input: &Tensor, target: &Tensor) -> Result<Tensor, TensorError> {

@@ -1,6 +1,6 @@
-//! R03.03c06b: `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh` and `atanh` on
+//! `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh` and `atanh` on
 //! C64 and C128 against LibTorch 2.14 at the public contract. The tables are the bit words of the
-//! native probe `r03-03c06b-probe.cpp`: a grid of both zeros, `+-1`, `-2`, `0.5`, `800`, both
+//! native probe: a grid of both zeros, `+-1`, `-2`, `0.5`, `800`, both
 //! infinities and NaN in each component, the branch cuts and poles, the exponential-split and
 //! scaling edges of each width and finite pairs near each region boundary of the inverse
 //! functions, each pair run alone so LibTorch's scalar `std::` path decides it, with the value and

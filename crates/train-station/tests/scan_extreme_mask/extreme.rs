@@ -1,5 +1,5 @@
 //! `max`/`min` (ATen `amax`/`amin`) and `argmax`/`argmin`: NaN and signed-zero winners, ties, axes,
-//! empty extents, views, refusals and gradient routing. S17.00e follows the pinned
+//! empty extents, views, refusals and gradient routing. The gradient follows the
 //! `scale_grad_by_count` formula: divide by the equality count, then multiply by the mask.
 use train_station::{ErrorKind, Tensor};
 

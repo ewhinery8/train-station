@@ -5,11 +5,11 @@
 //! `O(N * M)` for a parent of `M` elements. [`Scatter`] is one exclusive parent-shaped buffer
 //! that each item adds into where it lives. For one item family this costs
 //! `O(M + sum of item sizes)`. With `K` switches between overlapping families, the
-//! incumbent's outside-region normalization adds up to `O(K * M)` visits.
+//! outside-region normalization adds up to `O(K * M)` visits.
 //!
-//! A test-only candidate normalizes just the previous exact region minus the arriving
+//! A test-only alternative normalizes just the previous exact region minus the arriving
 //! region. It visits at most the previous item's size per switch, with the same one-buffer
-//! storage. B1–B5 own completed-work timing and selection; production retains the incumbent.
+//! storage. Production uses the outside-region normalization.
 //!
 //! The result must equal the dense chain `slot = slot + onehot(item)` bit for bit. The
 //! two places a sum of zeros can differ are signed zero and arrival order:

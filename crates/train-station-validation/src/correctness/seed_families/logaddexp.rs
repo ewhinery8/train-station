@@ -2,7 +2,7 @@
 //!
 //! Two families share four layouts (`tail`, `seed`, `broadcast`, `stride`). `cancel` holds
 //! equal operands at `-ln 2` and its neighbors. `near_root` holds unequal operands whose sum
-//! is near zero: gaps from `1e-4` to `20`, plus the pairs the 9 October review measured at 448,
+//! is near zero: gaps from `1e-4` to `20`, plus the pairs where the naive formula is 448,
 //! 375 and 299 ULP off the 1 ULP contract.
 
 use super::{PairBody, pair_cases, spec};
@@ -104,7 +104,7 @@ fn near_root_operands() -> Operands {
         *row = root_pair(gap);
     }
 
-    // The 9 October review pairs: 448, 375 and 299 ULP from the true result.
+    // Pairs where the naive formula is 448, 375 and 299 ULP from the true result.
     tail[14] = (f32::from_bits(0xbc62_5145), f32::from_bits(0xc089_3fa8));
     tail[15] = (f32::from_bits(0xbe4f_7861), f32::from_bits(0xbfd9_1915));
     tail[16] = (f32::from_bits(0xbef2_10a7), f32::from_bits(0xbf79_e922));

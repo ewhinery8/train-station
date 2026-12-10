@@ -390,7 +390,7 @@ unsafe fn avx512_product() {
 }
 
 #[test]
-fn product_historical_overflow_and_low_word_fault_are_distinct() {
+fn product_overflow_and_low_word_fault_are_distinct() {
     let logarithm = log2_hi_lo(F32x1::splat(f32::from_bits(0x4000_0001)));
 
     for exponent in [f32::from_bits(0x7f7f_fffd), -f32::from_bits(0x7f7f_fffd)] {

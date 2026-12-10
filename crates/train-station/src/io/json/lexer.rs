@@ -341,7 +341,7 @@ impl<R: Read> Lexer<R> {
             .map_err(|_| self.number_error("expected a nonnegative integer"))
     }
 
-    /// Slice-backed format fields historically report a numeric error before lookahead.
+    /// Slice-backed format fields report a numeric error before lookahead.
     pub(in crate::io) fn unsigned_exact(&mut self) -> Result<u64, IoError> {
         if !matches!(self.peek()?, Some(b'-' | b'0'..=b'9')) {
             self.wrong_scalar()?;

@@ -1,4 +1,4 @@
-//! LibTorch 2.14 reference tables from the R03.03c01c native probe (`r03-03c01c-probe.cpp <dtype>`): the
+//! LibTorch 2.14 reference tables from a native probe (per dtype): the
 //! integer and Bool inputs and the F32 bit words of exp, exp2 and expm1 (`//` lines: output dtype).
 
 pub mod i8_table {

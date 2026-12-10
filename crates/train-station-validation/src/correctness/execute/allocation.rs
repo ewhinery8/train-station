@@ -72,7 +72,7 @@ fn rows(
 
     let evidence = format!(
         "{} independent_exact={exact} native={native_holds:?} invariant={invariant}; \
-         empty payload overwritten before read; contiguous output DIV S17.00e\n",
+         empty payload overwritten before read; contiguous output (layout divergence)\n",
         scenario.name(),
     )
     .into_bytes();

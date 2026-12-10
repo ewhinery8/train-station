@@ -1,4 +1,4 @@
-//! Row-band candidate versus I14, grant limits and owner-side collection.
+//! Row-band candidate versus the serial path, grant limits and owner-side collection.
 
 use std::sync::atomic::Ordering;
 

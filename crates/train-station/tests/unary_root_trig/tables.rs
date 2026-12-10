@@ -1,4 +1,4 @@
-//! LibTorch 2.14 reference tables from the R03.03c04 native probe (`r03-03c04-probe.cpp`):
+//! LibTorch 2.14 reference tables from a native probe:
 //! F32 bit patterns of the value and the seeded gradient of each operation over the grid.
 
 /// Grid inputs.

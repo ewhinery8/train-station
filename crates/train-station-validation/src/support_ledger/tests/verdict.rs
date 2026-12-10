@@ -76,7 +76,7 @@ fn complete_coverage_and_deferred_cuda_do_not_claim_executed_parity() {
         "does not execute them or certify delivered parity",
         "Native compatibility, independent accuracy, configuration invariance",
         "mutation/failure",
-        "R11",
+        "Distributed collectives are a future capability",
         "multi-rank execution is outside 0.4",
     ] {
         assert!(summary.contains(qualification), "{qualification}");

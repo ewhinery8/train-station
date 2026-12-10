@@ -1,5 +1,5 @@
 //! The independent expectations are internally consistent, reject their faults and match the
-//! `div_trunc` capability: the half result for a common-half pair (formerly refused) and the
+//! `div_trunc` capability: the half result for a common-half pair and the
 //! unchanged F32 promotion for an integer/Bool-half pair of one rank.
 
 #![allow(clippy::print_stdout)]
@@ -292,7 +292,7 @@ fn half_quotient_capability_returns_the_half_for_every_pair_including_the_switch
     assert_eq!((promoted, halves), EXPECTED_CAPABILITY);
 }
 
-/// Cells switched from the F32 promotion and half-result cells (formerly refused).
+/// Cell counts: integer/Bool-half pairs that return a half, and common-half pairs.
 const EXPECTED_CAPABILITY: (usize, usize) = (154, 204);
 
 #[test]

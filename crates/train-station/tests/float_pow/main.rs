@@ -1,6 +1,6 @@
-//! R03.03b05: `pow`, `pow_scalar` and `pow_` against LibTorch 2.14 (`pow.Tensor_Tensor`,
+//! `pow`, `pow_scalar` and `pow_` against LibTorch 2.14 (`pow.Tensor_Tensor`,
 //! `pow.Tensor_Scalar`, `pow_.Tensor`) at the public contract. The tables are the F32 bit
-//! patterns of the native probe `r03-03b05-probe.cpp` over the base x exponent special-value
+//! patterns of the native probe over the base x exponent special-value
 //! grid (the infinities, NaN, both zeros, negative bases at integer and non-integer exponents):
 //! the power, the base and exponent gradients at a finite, a zero, an infinite and a NaN seed,
 //! and each requested-slot demand. Also here are a result of rank nine, the empty shapes, the

@@ -1,4 +1,4 @@
-//! S17.29's ordered max-sum and packed normalization for F64 and widened half storage.
+//! Ordered max-sum and packed normalization for F64 and widened half storage.
 
 use std::ops::Add;
 

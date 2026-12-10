@@ -5,7 +5,7 @@
 //! expectation comes from the definitions (IEEE rounding by exact value arithmetic in `half` or
 //! by a language `as f32`, a NaN's fields written out), never from `cast`. Seed rounding and
 //! round trips are in `c64_seeds`; Bool and integer targets are in `c64_detached`. A tracked C64
-//! leaf accepts `slice`, `expand` and `transpose` (probed at selection), so no layout is a
+//! leaf accepts `slice`, `expand` and `transpose`, so no layout is a
 //! boundary.
 use train_station::{
     BF16_DTYPE, C64, C64_DTYPE, C128, C128_DTYPE, CastMode, CastOptions, Dtype, ErrorKind, F16,

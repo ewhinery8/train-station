@@ -1,5 +1,5 @@
-//! R03.03b04h: in-place `div_floor_` against LibTorch 2.14's `div_(other, "floor")` (native probe
-//! `r03-03b04h-probe.cpp`, 450 permission cells). A real float or integer target follows
+//! In-place `div_floor_` against LibTorch 2.14's `div_(other, "floor")` (native probe, 450
+//! permission cells). A real float or integer target follows
 //! `canCast`: the quotient floors in the promoted dtype and converts once into the target (a wider
 //! float rounds, a wider integer or Bool wraps); complex sources into those targets, float
 //! sources into integer targets, and every source into a Bool or complex target are refused. The

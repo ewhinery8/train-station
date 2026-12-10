@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn catalog_reads_export_manifests_without_role_or_fixture_artifacts() {
     let directory =
-        std::env::temp_dir().join(format!("b3-workload-metadata-only-{}", std::process::id()));
+        std::env::temp_dir().join(format!("workload-metadata-only-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
     std::fs::write(directory.join("summary.tsv"), "format\tb3-workload-export-v1\ndefault_rows\t89\nselected_rows\t2\nselected_kinds\t1\nnative_worker\t/missing-native\nnative_worker_sha256\tunused\n").unwrap();
     let mut manifest = format!("{HEADER}\n");
@@ -13,8 +13,8 @@ fn catalog_reads_export_manifests_without_role_or_fixture_artifacts() {
         }
     }
     std::fs::write(directory.join("requests.tsv"), manifest).unwrap();
-    std::fs::write(directory.join("package-d-summary.tsv"), "format\tb3-package-d-export-v1\nfrozen_rows\t19\nselected_rows\t1\nrequests\t1\nmemory_lifecycle\twarmup8;calls128;baseline-rss;repeat40;growth-cap8388608\n").unwrap();
-    std::fs::write(directory.join("package-d-requests.tsv"), concat!(
+    std::fs::write(directory.join("lifecycle-summary.tsv"), "format\tlifecycle-export-v1\nfrozen_rows\t19\nselected_rows\t1\nrequests\t1\nmemory_lifecycle\twarmup8;calls128;baseline-rss;repeat40;growth-cap8388608\n").unwrap();
+    std::fs::write(directory.join("lifecycle-requests.tsv"), concat!(
         "definition_id\trow\tkind\tseed\tworkers\tscope\treset\tlifecycle\tframe\tsha256\treference_f32\treference_f32_sha256\treference_f64_shadow\treference_f64_shadow_sha256\n",
         "workload-package-D\tmlp_gelu\tMlp\t101\t1\tupdate\tclear\tforward-cold\tmissing.bin\tunused\tmissing-f32.bin\tunused\tmissing-f64.bin\tunused\n",
     )).unwrap();
@@ -40,10 +40,8 @@ fn catalog_reads_export_manifests_without_role_or_fixture_artifacts() {
 
 #[test]
 fn source_manifest_accepts_workspace_paths_and_rejects_changed_hashes_or_escape() {
-    let directory = std::env::temp_dir().join(format!(
-        "b3-workload-source-manifest-{}",
-        std::process::id()
-    ));
+    let directory =
+        std::env::temp_dir().join(format!("workload-source-manifest-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
     let root = crate::support_ledger::workspace_root();
     let mut manifest = "source\tsha256\n".to_string();

@@ -1,4 +1,4 @@
-//! Frozen W03 two-layer forward graph with externally seeded parameter and input VJPs.
+//! Two-layer forward graph with externally seeded parameter and input VJPs.
 
 use train_station::{CPU_DEVICE, F32_DTYPE, Tensor};
 
@@ -10,12 +10,12 @@ pub(super) const OPCODE: u32 = 28;
 pub(super) fn apply(inputs: &[Tensor], words: &GraphWords) -> Result<Tensor, ValidationError> {
     if words.len() != 2 || words.get(0)? != OPCODE || words.get(1)? != 1 {
         return Err(ValidationError::setup(
-            "W03 requires opcode 28 and revision 1",
+            "two-layer graph requires opcode 28 and revision 1",
         ));
     }
     let [first_weight, first_bias, second_weight, second_bias, input] = inputs else {
         return Err(ValidationError::setup(
-            "W03 requires two weight/bias pairs and one input",
+            "two-layer graph requires two weight/bias pairs and one input",
         ));
     };
     if inputs.iter().any(|tensor| {
@@ -28,7 +28,7 @@ pub(super) fn apply(inputs: &[Tensor], words: &GraphWords) -> Result<Tensor, Val
         || input.rank() != 2
     {
         return Err(ValidationError::setup(
-            "W03 requires F32 CPU matrix weights/input and vector biases",
+            "two-layer graph requires F32 CPU matrix weights/input and vector biases",
         ));
     }
 

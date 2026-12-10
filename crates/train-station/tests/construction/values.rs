@@ -1,4 +1,4 @@
-//! R03.03f01: value constructors for every built-in dtype, shape class, special bit pattern
+//! Value constructors for every built-in dtype, shape class, special bit pattern
 //! and iterator shape; the rest of this target owns keys and random fills.
 use std::cell::Cell;
 use std::fmt::Debug;

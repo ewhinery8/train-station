@@ -1,4 +1,4 @@
-//! Analytic edge fixtures for the S17.33 representative conversion pairs.
+//! Analytic edge fixtures for the representative conversion pairs.
 
 use crate::dtype::{Dtype, F16};
 use crate::tensor::AxisOptions;

@@ -29,7 +29,7 @@ fn a_rank_zero_operand_wins_only_from_a_higher_category() {
     assert_eq!(name("u8", "i8", (false, true)), Some("u8"));
     assert_eq!(name("i8", "bool", (false, true)), Some("i8"));
 
-    // A Bool vector with an `i8` scalar is the recorded D7 divergence (LibTorch: `i8`).
+    // A Bool vector with an `i8` scalar is the recorded i16 promotion divergence (LibTorch: `i8`).
     assert_eq!(name("bool", "i8", (false, true)), Some("i16"));
     assert_eq!(name("bool", "i16", (false, true)), Some("i16"));
     assert_eq!(name("i32", "f32", (false, true)), Some("f32"));

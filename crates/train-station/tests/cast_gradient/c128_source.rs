@@ -5,7 +5,7 @@
 //! Every expectation comes from the definitions (exact widening written from the binary32 and
 //! binary64 fields, half decoding in `half`), never from `cast`. Seeds and round trips are in
 //! `c128_seeds`; Bool and integer targets are in `c128_detached`. A tracked C128 leaf accepts
-//! `slice`, `expand` and `transpose` (probed at selection), so no layout is a boundary.
+//! `slice`, `expand` and `transpose`, so no layout is a boundary.
 use train_station::{
     BF16_DTYPE, C64, C64_DTYPE, C128, C128_DTYPE, CastMode, CastOptions, Dtype, ErrorKind, F16,
     F16_DTYPE, F32_DTYPE, F64_DTYPE, SliceRange, Tensor,

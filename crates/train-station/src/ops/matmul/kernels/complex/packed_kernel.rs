@@ -230,7 +230,7 @@ fn configurations(query: ConfigurationQuery<'_>, isa: u8) -> ConfigurationSet {
             work,
         })
         .expect("fixed complex packed configuration");
-        // Promotion awaits the deferred paired performance pass; preserve incumbent selection.
+        // Packed schedules are selected only by an explicit configuration; automatic selection is unchanged.
         let _ = set.push(config.for_force());
     }
 

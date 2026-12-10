@@ -167,6 +167,6 @@ fn exp_family_lane_bits_do_not_depend_on_neighbours_or_width() {
         }
     }
 
-    // Retains the pre-R08.01f result bits across reconstruction changes.
+    // Pins the result bits across changes to the reconstruction.
     assert_eq!(digest, 0x6e91_4196_e707_a1f5, "n={}", values.len());
 }

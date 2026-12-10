@@ -1,6 +1,7 @@
-//! LibTorch 2.14 reference tables from the R03.03c04a native probe
-//! (`r03-03c04a-probe.cpp f16`): bit words, zero-extended to u64, of the value and
-//! the seeded gradient of sqrt, rsqrt, reciprocal, sin, cos and tan over the grid (integers: F32 words).
+//! LibTorch 2.14 reference tables from a native probe
+//! (f16): bit words, zero-extended to u64, of the value and
+//! the seeded gradient of sqrt, rsqrt, reciprocal, sin, cos and tan over the grid (integers: F32
+//! words).
 
 pub const VALUES: &[u64] = &[
     0x000000000000fc00, 0x000000000000fc00, 0x000000000000fc00, 0x000000000000fc00,

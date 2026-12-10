@@ -12,9 +12,8 @@ use crate::memory::{AllocationRequest, NumaLocation, Pool};
 use crate::runtime::Device;
 
 impl Pool {
-    /// Selects the class return-hint experiment in an isolated validation pool.
-    /// Disabled by default until B1–B5 compare completed warm and contended calls
-    /// with instrumentation off. Change only between workloads, then warm again.
+    /// Selects the class return-hint lookup in an isolated validation pool.
+    /// Disabled by default. Change only between workloads, then warm again.
     /// Ranked NUMA lookup still searches for an observed-local block; the hint
     /// orders equal-cost candidates without claiming physical placement.
     #[cfg(feature = "validation")]
@@ -37,10 +36,9 @@ impl Pool {
         (bowl.probe.fetch_add(1, Ordering::Relaxed), 1)
     }
 
-    /// Selects the bounded domain-restore experiment in an isolated validation pool.
-    /// Disabled by default pending B1–B5 completed-work comparisons with the
-    /// incumbent, including an all-host control. Hard limits and last-access
-    /// ordering remain authoritative. Change only between measured workloads.
+    /// Selects the bounded domain-restore mode in an isolated validation pool.
+    /// Disabled by default. Hard limits and last-access ordering remain
+    /// authoritative. Change only between measured workloads.
     #[cfg(feature = "validation")]
     #[doc(hidden)]
     pub fn set_preserve_incompatible_for_validation(&self, preserve: bool) {

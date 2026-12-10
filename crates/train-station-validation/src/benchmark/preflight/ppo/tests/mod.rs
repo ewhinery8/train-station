@@ -1,4 +1,4 @@
-//! W03 fixture controls and the frozen recipe's native-only conditioning check.
+//! Fixture controls and the recipe's native-only conditioning check.
 
 #[cfg(feature = "libtorch-reference")]
 pub(super) mod proof;
@@ -43,7 +43,7 @@ fn ppo64_recipe_changes_only_literal_values_and_preserves_the_incumbent_fixture(
             assert_eq!(
                 fixture(&shapes, tracking, (101, 1024)),
                 incumbent,
-                "the common B5 fixture must remain byte-identical"
+                "the common fixture must remain byte-identical"
             );
             let changed = fixture(&shapes, tracking, (102, 1025));
             assert_eq!(changed.tensors(), incumbent.tensors());

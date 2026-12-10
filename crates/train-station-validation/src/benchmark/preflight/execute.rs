@@ -157,7 +157,7 @@ impl Execution {
             }
 
             if let Some((slots, previous)) = &expected {
-                if !w05(&request) {
+                if !packet_oracle_request(&request) {
                     compare(&request, (slots, previous), (facts.slots(), values))?;
                 }
             } else {
@@ -215,7 +215,7 @@ impl Execution {
             &[python_identity.expect("three launchers include Python")],
         )?;
 
-        if w05(&request) {
+        if packet_oracle_request(&request) {
             std::fs::write(
                 directory.join("w05-oracle-source.sha256"),
                 crate::worker::file_sha256(&self.adapter.with_file_name("packet_oracle.py"))?,
@@ -243,7 +243,7 @@ impl Execution {
 
             if !output.status.success() {
                 return Err(invalid(
-                    "W05 staged compatibility and independent trajectory oracle failed",
+                    "staged packet compatibility and independent trajectory oracle failed",
                 ));
             }
         }
@@ -471,7 +471,7 @@ fn invalid(message: &str) -> ValidationError {
     ValidationError::setup(message)
 }
 
-pub(super) fn w05(request: &CaseRequest) -> bool {
+pub(super) fn packet_oracle_request(request: &CaseRequest) -> bool {
     request.operation_name() == "graph_probe"
         && request.attributes().get(..12) == Some(super::frozen::words(&[26, 1, 1]).as_slice())
 }

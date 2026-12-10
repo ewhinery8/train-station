@@ -1,10 +1,10 @@
-//! R03.03c01d: `log`, `log2`, `log10`, `log1p` and their underscore forms on F64, F16 and BF16, and the
+//! `log`, `log2`, `log10`, `log1p` and their underscore forms on F64, F16 and BF16, and the
 //! functional promotion of Bool and every integer to F32, against LibTorch 2.14 at the public
-//! contract. The tables are the bit words of the native probe `r03-03c01d-probe.cpp` over a
+//! contract. The tables are the bit words of the native probe over a
 //! 40-value grid (infinities, both NaN signs, both zeros, subnormals, the domain edges and the
-//! largest finite value of each format) at six seeds. A finite value or gradient agrees within a few ULP of its
-//! format (LibTorch's own logarithms are 1 ULP); zeros (with their sign), infinities and NaN
-//! agree exactly.
+//! largest finite value of each format) at six seeds. A finite value or gradient agrees within a
+//! few ULP of its format (LibTorch's own logarithms are 1 ULP); zeros (with their sign), infinities
+//! and NaN agree exactly.
 //!
 //! Also here: the in-place forms equal the functional forms, every prefix of the grid (each
 //! vector tail) and a transposed view equal the full grid bit for bit, the empty shape keeps its

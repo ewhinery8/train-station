@@ -88,7 +88,7 @@ fn replacing_an_answered_cell_with_future_gap_blocks_require_complete() {
     let complete = SupportLedger::assemble(&rows, facts.clone(), (&[], &root));
     assert!(complete.is_complete() && complete.parity_findings().is_empty());
 
-    // Regress this accepted S17.90 cell's sole supported evidence to FutureGap.
+    // Regress this accepted parity cell's sole supported evidence to FutureGap.
     // A second row beside valid supported evidence would not remove that evidence.
     rows[0] = LedgerRow::new_typed(
         ("bmm", 0, "path", "scenario", "c64"),

@@ -1,5 +1,5 @@
-//! D7 keeps the synchronous CUDA incumbent until paired timing and peak in-flight
-//! backing measurements justify dependency admission. Counters here distinguish
+//! The synchronous CUDA incumbent stays selected; dependency admission is not enabled.
+//! Counters here distinguish
 //! actual native waits from launch counts; they never select a schedule.
 use std::sync::Arc;
 

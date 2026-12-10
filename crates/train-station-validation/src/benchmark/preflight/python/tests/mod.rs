@@ -3,7 +3,7 @@ use super::{PROVENANCE_LIMITS, array, object, read_provenance};
 #[test]
 fn full_census_python_provenance_preserves_every_receipt_beyond_default_decoded_budget() {
     let path = std::env::temp_dir().join(format!(
-        "b3-full-python-provenance-{}.json",
+        "full-python-provenance-{}.json",
         std::process::id()
     ));
 
@@ -51,7 +51,7 @@ fn full_census_python_provenance_preserves_every_receipt_beyond_default_decoded_
 #[test]
 fn python_provenance_retains_input_decode_and_strict_json_limits() {
     let path = std::env::temp_dir().join(format!(
-        "b3-bounded-python-provenance-{}.json",
+        "bounded-python-provenance-{}.json",
         std::process::id()
     ));
 

@@ -13,7 +13,7 @@ use crate::runtime::{
 #[test]
 fn default_publication_race_shares_one_scheduler() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_V4B_PUBLICATION",
+        "TS_LIFECYCLE_PUBLICATION",
         "runtime::tests::executor_tests::lifecycle::default_publication_race_shares_one_scheduler",
     ) {
         return;
@@ -69,7 +69,7 @@ fn default_publication_race_shares_one_scheduler() {
 #[test]
 fn retained_default_owner_churn_reuses_workers_and_slots() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP75_CHURN",
+        "TS_LIFECYCLE_CHURN",
         "runtime::tests::executor_tests::lifecycle::retained_default_owner_churn_reuses_workers_and_slots",
     ) {
         return;
@@ -120,7 +120,7 @@ fn retained_default_owner_churn_reuses_workers_and_slots() {
 )]
 fn dropping_the_last_default_owner_restores_isolated_capacity() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_V4B_RELEASE",
+        "TS_LIFECYCLE_RELEASE",
         "runtime::tests::executor_tests::lifecycle::dropping_the_last_default_owner_restores_isolated_capacity",
     ) {
         return;
@@ -179,7 +179,7 @@ fn dropping_the_last_default_owner_restores_isolated_capacity() {
 #[test]
 fn isolated_and_client_restrictions_are_checked() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP75_ISOLATED",
+        "TS_LIFECYCLE_ISOLATED",
         "runtime::tests::executor_tests::lifecycle::isolated_and_client_restrictions_are_checked",
     ) {
         return;
@@ -266,7 +266,7 @@ fn isolated_and_client_restrictions_are_checked() {
 #[test]
 fn competing_owners_progress_without_flooding_or_over_budget() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP75_COMPETE",
+        "TS_LIFECYCLE_COMPETE",
         "runtime::tests::executor_tests::lifecycle::competing_owners_progress_without_flooding_or_over_budget",
     ) {
         return;

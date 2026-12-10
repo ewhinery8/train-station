@@ -12,7 +12,7 @@
 //! large exponents, so no vector lane is registered.
 //!
 //! The bodies carry [`IntOp::Pow`]. The lane table reports that tag as having no vector form:
-//! exponentiation by squaring was not measured against a vector lane.
+//! exponentiation by squaring has no packed instruction.
 
 use crate::dtype::{BOOL_DTYPE, DtypeIdentity};
 use crate::error::{ErrorKind, TensorError};

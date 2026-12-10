@@ -96,9 +96,9 @@ pub(super) fn runtime(
 }
 
 // A private process prevents other tests' process-wide admissions from shrinking
-// a deliberately forced team. The repository wrapper bounds the child as well.
+// a deliberately forced team.
 pub(super) fn isolate(exact: &str) -> bool {
-    const FLAG: &str = "TS_I15_STACK_CHILD";
+    const FLAG: &str = "TS_STACK_ROW_CHILD";
     if std::env::var(FLAG).as_deref() == Ok(exact) {
         return false;
     }

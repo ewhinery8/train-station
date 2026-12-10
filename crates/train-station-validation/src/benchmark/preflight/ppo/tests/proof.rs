@@ -1,5 +1,5 @@
-//! Authentic scalar W03 samples, the preserved B3a signed-zero vector VJP control and the
-//! frozen recipe's native-only conditioning, through the role workers.
+//! Authentic scalar PPO samples, the signed-zero vector VJP control and the recipe's
+//! native-only conditioning, through the role workers.
 
 use std::path::{Path, PathBuf};
 
@@ -30,7 +30,7 @@ fn ppo64_singleton_seeded_backward_matches_bits_and_strict_replays() {
 }
 
 fn run(requests: &[CaseRequest]) {
-    let output = std::env::temp_dir().join(format!("b3c-three-role-{}", std::process::id()));
+    let output = std::env::temp_dir().join(format!("ppo-three-role-{}", std::process::id()));
     let (candidate, reference, python) =
         crate::benchmark::preflight::tests::lifecycle_tests::roles();
     let options = PreflightRequest {
@@ -127,7 +127,7 @@ fn publications(
         ..
     } = outcome
     else {
-        panic!("W03 must complete its declared lifecycle")
+        panic!("the PPO recipe must complete its declared lifecycle")
     };
     let gradients: Vec<_> = facts
         .slots()
@@ -152,8 +152,8 @@ fn publications(
 
 #[test]
 fn ppo64_frozen_recipe_clears_native_conditioning_for_every_scalar_case() {
-    let native = crate::worker::test_worker("FR_NATIVE_WORKER", "train-station-reference");
-    let directory = std::env::temp_dir().join(format!("b3c-native-frozen-{}", std::process::id()));
+    let native = crate::worker::test_worker("TS_REFERENCE_WORKER", "train-station-reference");
+    let directory = std::env::temp_dir().join(format!("ppo-native-frozen-{}", std::process::id()));
     std::fs::create_dir(&directory).unwrap();
     freeze_sources(&directory);
     let launcher = Launcher::Native(&native);
@@ -186,7 +186,7 @@ fn ppo64_frozen_recipe_clears_native_conditioning_for_every_scalar_case() {
     finish_native(worker, &native, &directory);
     assert!(
         admissible,
-        "frozen W03 recipe fails native-only conditioning; see {}",
+        "the PPO recipe fails native-only conditioning; see {}",
         directory.display()
     );
 }

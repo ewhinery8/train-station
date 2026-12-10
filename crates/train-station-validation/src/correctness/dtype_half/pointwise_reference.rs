@@ -1,4 +1,4 @@
-//! S17.24 native precision relation. Candidate values retain the exact single-store oracle;
+//! Native precision relation. Candidate values retain the exact single-store oracle;
 //! ATen's derivative tensors round at each half primitive boundary.
 
 use super::{Scenario, compare_power, decode, encode};

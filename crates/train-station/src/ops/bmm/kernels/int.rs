@@ -1,5 +1,6 @@
 //! Integer `bmm`. Same blocked scalar body as integer `matmul`; no gradient.
-//! Two- and four-worker batch/column schedules are force-only until B4.
+//! Two- and four-worker batch/column schedules are selected only by an explicit
+//! configuration; the serial schedule is the default.
 
 use crate::error::TensorError;
 use crate::kernel::{

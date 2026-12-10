@@ -1,4 +1,4 @@
-//! Package D work and memory lifecycle intake from the native-conditioned row exporter.
+//! Work and memory lifecycle intake for the exported ML workload rows.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -35,28 +35,32 @@ struct Conditioned {
 
 pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), ValidationError> {
     let summary = summary(
-        &std::fs::read_to_string(directory.join("package-d-summary.tsv")).map_err(io_error)?,
+        &std::fs::read_to_string(directory.join("lifecycle-summary.tsv")).map_err(io_error)?,
     )?;
     let sources = std::fs::read_to_string(directory.join("sources.tsv")).map_err(io_error)?;
     if !sources.lines().skip(1).any(|line| {
         line.split_once('\t').is_some_and(|(name, _)| {
-            name == "crates/train-station-validation/tests/ml_workloads/package_d.rs"
+            name == "crates/train-station-validation/tests/ml_workloads/lifecycle_export.rs"
         })
     }) {
-        return Err(invalid("Package D source inventory omitted its exporter"));
+        return Err(invalid(
+            "workload lifecycle source inventory omitted its exporter",
+        ));
     }
     let ordinary = ordinary(directory)?;
     let selected: BTreeSet<_> = ordinary.keys().map(|(row, _)| row.clone()).collect();
     if selected.len() != summary.0 {
         return Err(invalid(
-            "Package D selected count differs from the conditioned source rows",
+            "workload lifecycle selected count differs from the conditioned source rows",
         ));
     }
     let text =
-        std::fs::read_to_string(directory.join("package-d-requests.tsv")).map_err(io_error)?;
+        std::fs::read_to_string(directory.join("lifecycle-requests.tsv")).map_err(io_error)?;
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
-        return Err(invalid("Package D request manifest header differs"));
+        return Err(invalid(
+            "workload lifecycle request manifest header differs",
+        ));
     }
     let mut cells = BTreeSet::new();
     for line in lines {
@@ -65,26 +69,26 @@ pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), Valid
             || fields[0] != "workload-package-D"
             || fields.iter().any(|field| field.is_empty())
         {
-            return Err(invalid("incomplete Package D manifest row"));
+            return Err(invalid("incomplete workload lifecycle manifest row"));
         }
         let workers = fields[4]
             .parse::<u32>()
-            .map_err(|_| invalid("Package D workers are malformed"))?;
+            .map_err(|_| invalid("workload lifecycle workers are malformed"))?;
         let Some(source) = ordinary.get(&(fields[1].into(), workers)) else {
             return Err(invalid(
-                "Package D has no matching conditioned row and worker cell",
+                "workload lifecycle has no matching conditioned row and worker cell",
             ));
         };
         if fields[2] != source.kind || fields[3] != source.seed {
             return Err(invalid(
-                "Package D kind or seed differs from conditioned row",
+                "workload lifecycle kind or seed differs from conditioned row",
             ));
         }
         let path = workloads::artifact(directory, fields[8], fields[9])?;
         let bytes = crate::report::bundle::read_bounded(&path, LIMITS.max_frame() as u64)?;
         let (kind, payload) = decode_frame_with(&bytes, LIMITS)?;
         if kind != MessageKind::Request {
-            return Err(invalid("Package D frame kind differs"));
+            return Err(invalid("workload lifecycle frame kind differs"));
         }
         let request = CaseRequest::decode(payload, LIMITS)?;
         let ticket = lifecycle(&request, &fields)?;
@@ -94,7 +98,9 @@ pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), Valid
             if std::fs::metadata(path).map_err(io_error)?.len()
                 != spec.scope_len(scope) as u64 * width
             {
-                return Err(invalid("Package D native or shadow packet is truncated"));
+                return Err(invalid(
+                    "workload lifecycle native or shadow packet is truncated",
+                ));
             }
         }
         let cell = Cell {
@@ -105,7 +111,7 @@ pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), Valid
             workers,
         };
         if !cells.insert(cell) {
-            return Err(invalid("duplicate Package D lifecycle cell"));
+            return Err(invalid("duplicate workload lifecycle cell"));
         }
         let request = staged(
             (request.case_id().into(), "graph_probe"),
@@ -120,11 +126,11 @@ pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), Valid
     }
     if cells.len() != summary.1 || cells != expected_cells(&selected) {
         return Err(invalid(
-            "Package D omitted or substituted a scope, reset, lifecycle or worker cell",
+            "workload lifecycle omitted or substituted a scope, reset, lifecycle or worker cell",
         ));
     }
     if selected.len() != 19 {
-        census.unresolved.insert("workload-package-D".into(), format!("partial conditioned Package D export: {}/19 frozen rows; full row export remains required", selected.len()));
+        census.unresolved.insert("workload-package-D".into(), format!("partial conditioned workload lifecycle export: {}/19 frozen rows; full row export remains required", selected.len()));
     }
     census.dispositions.insert("workload-package-D-memory-v1".into(), "owning prepared warm request: warmup8 and128 calls; the RSS baseline and forty-block growth-cap8388608 experiment remain with ml_workloads::timing::complete_update_live_workers_have_bounded_post_run_retention; a generic completed smoke does not prove RSS retention and no timing is collected here".into());
     Ok(())
@@ -132,13 +138,15 @@ pub(super) fn resolve(directory: &Path, census: &mut Census) -> Result<(), Valid
 
 pub(super) fn catalog(directory: &Path, census: &mut Census) -> Result<(), ValidationError> {
     let (selected, expected) = summary(
-        &std::fs::read_to_string(directory.join("package-d-summary.tsv")).map_err(io_error)?,
+        &std::fs::read_to_string(directory.join("lifecycle-summary.tsv")).map_err(io_error)?,
     )?;
     let text =
-        std::fs::read_to_string(directory.join("package-d-requests.tsv")).map_err(io_error)?;
+        std::fs::read_to_string(directory.join("lifecycle-requests.tsv")).map_err(io_error)?;
     let mut lines = text.lines();
     if lines.next() != Some(HEADER) {
-        return Err(invalid("Package D request manifest header differs"));
+        return Err(invalid(
+            "workload lifecycle request manifest header differs",
+        ));
     }
     let mut ids = BTreeSet::new();
     for line in lines {
@@ -147,11 +155,11 @@ pub(super) fn catalog(directory: &Path, census: &mut Census) -> Result<(), Valid
             || fields[0] != "workload-package-D"
             || fields.iter().any(|field| field.is_empty())
         {
-            return Err(invalid("incomplete Package D manifest row"));
+            return Err(invalid("incomplete workload lifecycle manifest row"));
         }
         let (id, ticket) = identity(&fields)?;
         if !ids.insert(id.clone()) {
-            return Err(invalid("duplicate Package D identity in manifest"));
+            return Err(invalid("duplicate workload lifecycle identity in manifest"));
         }
         let request =
             CaseRequest::new(id, ("graph_probe", "1.0.0"), (vec![], vec![])).with_timing(ticket);
@@ -159,13 +167,14 @@ pub(super) fn catalog(directory: &Path, census: &mut Census) -> Result<(), Valid
     }
     if ids.len() != expected {
         return Err(invalid(
-            "Package D manifest cell count differs from summary",
+            "workload lifecycle manifest cell count differs from summary",
         ));
     }
     if selected != 19 {
         census.unresolved.insert(
             "workload-package-D".into(),
-            "partial Package D fixture manifest; unexported identities are not inferred".into(),
+            "partial workload lifecycle fixture manifest; unexported identities are not inferred"
+                .into(),
         );
     }
     Ok(())
@@ -202,7 +211,9 @@ fn ordinary(directory: &Path) -> Result<BTreeMap<(String, u32), Conditioned>, Va
             .insert((fields[1].to_string(), workers), value)
             .is_some()
         {
-            return Err(invalid("duplicate conditioned Package D source cell"));
+            return Err(invalid(
+                "duplicate conditioned workload lifecycle source cell",
+            ));
         }
     }
     Ok(result)
@@ -212,10 +223,10 @@ fn summary(text: &str) -> Result<(usize, usize), ValidationError> {
     let mut fields = BTreeMap::new();
     for line in text.lines() {
         let Some((key, value)) = line.split_once('\t') else {
-            return Err(invalid("Package D summary field is malformed"));
+            return Err(invalid("workload lifecycle summary field is malformed"));
         };
         if fields.insert(key, value).is_some() {
-            return Err(invalid("duplicate Package D summary field"));
+            return Err(invalid("duplicate workload lifecycle summary field"));
         }
     }
     if fields.len() != 5
@@ -224,20 +235,20 @@ fn summary(text: &str) -> Result<(usize, usize), ValidationError> {
         || fields.get("memory_lifecycle") != Some(&MEMORY)
     {
         return Err(invalid(
-            "Package D summary schema or frozen memory lifecycle differs",
+            "workload lifecycle summary schema or frozen memory lifecycle differs",
         ));
     }
     let count = |name| {
         fields
             .get(name)
             .and_then(|value| value.parse::<usize>().ok())
-            .ok_or_else(|| invalid("Package D summary count is malformed"))
+            .ok_or_else(|| invalid("workload lifecycle summary count is malformed"))
     };
     let selected = count("selected_rows")?;
     let requests = count("requests")?;
     if selected > 19 || (selected == 19 && requests != 142) {
         return Err(invalid(
-            "Package D frozen row or full lifecycle cell count differs",
+            "workload lifecycle frozen row or full lifecycle cell count differs",
         ));
     }
     Ok((selected, requests))
@@ -254,7 +265,7 @@ fn lifecycle(request: &CaseRequest, fields: &[&str]) -> Result<TimingTicket, Val
         || request.timing() != Some(expected)
     {
         return Err(invalid(
-            "Package D request identity or immutable lifecycle differs",
+            "workload lifecycle request identity or immutable lifecycle differs",
         ));
     }
     Ok(expected)
@@ -263,14 +274,14 @@ fn lifecycle(request: &CaseRequest, fields: &[&str]) -> Result<TimingTicket, Val
 fn identity(fields: &[&str]) -> Result<(String, TimingTicket), ValidationError> {
     let workers = fields[4]
         .parse::<u32>()
-        .map_err(|_| invalid("Package D workers are malformed"))?;
+        .map_err(|_| invalid("workload lifecycle workers are malformed"))?;
     let seed = fields[3]
         .parse::<u64>()
-        .map_err(|_| invalid("Package D seed is malformed"))?;
+        .map_err(|_| invalid("workload lifecycle seed is malformed"))?;
     let outer = match fields[7] {
         "forward-cold" => TimingScope::ForwardCold,
         "forward-warm" | "memory-v1" => TimingScope::ForwardWarm,
-        _ => return Err(invalid("unknown Package D lifecycle")),
+        _ => return Err(invalid("unknown workload lifecycle")),
     };
     let expected = TimingTicket::new(
         outer,
@@ -281,7 +292,7 @@ fn identity(fields: &[&str]) -> Result<(String, TimingTicket), ValidationError> 
     .with_warmup(8);
     if ![1, 4].contains(&workers) || !(101..=106).contains(&seed) {
         return Err(invalid(
-            "Package D request identity or immutable lifecycle differs",
+            "workload lifecycle request identity or immutable lifecycle differs",
         ));
     }
     Ok((
@@ -302,25 +313,25 @@ fn bind(
         Request::decode(&crate::contract::GraphWords::decode(source.attributes())?)?
     else {
         return Err(invalid(
-            "Package D source is not a complete conditioned workload",
+            "workload lifecycle source is not a complete conditioned workload",
         ));
     };
     if spec.steps != 4 || spec.precision != Precision::F32 || request.fixture() != source.fixture()
     {
         return Err(invalid(
-            "Package D changed the conditioned fixture, precision or four-update specification",
+            "workload lifecycle changed the conditioned fixture, precision or four-update specification",
         ));
     }
     let scope = match fields[5] {
         "update" => Scope::Update,
         "forward" => Scope::Forward,
         "forward-backward" => Scope::ForwardBackward,
-        _ => return Err(invalid("unknown Package D inner scope")),
+        _ => return Err(invalid("unknown workload lifecycle inner scope")),
     };
     let accumulate = match fields[6] {
         "clear" => false,
         "accumulate" => true,
-        _ => return Err(invalid("unknown Package D gradient reset")),
+        _ => return Err(invalid("unknown workload lifecycle gradient reset")),
     };
     match &mut spec.workload {
         Workload::Mlp(mlp)
@@ -340,7 +351,7 @@ fn bind(
                 && scope == Scope::Update => {}
         _ => {
             return Err(invalid(
-                "Package D family, scope or gradient reset is unsupported",
+                "workload lifecycle family, scope or gradient reset is unsupported",
             ));
         }
     }
@@ -348,7 +359,7 @@ fn bind(
         || request.attributes() != words_to_bytes(&spec.to_scoped_words(scope)?)
     {
         return Err(invalid(
-            "Package D scope/reset attributes differ from conditioned source",
+            "workload lifecycle scope/reset attributes differ from conditioned source",
         ));
     }
     Ok((spec, scope))

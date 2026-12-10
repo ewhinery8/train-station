@@ -1,5 +1,5 @@
-//! R03.03b11: `logical_and`, `logical_or`, `logical_not`, `isnan`, `isinf` and `isfinite` against a
-//! native LibTorch 2.14 probe. `expected.txt` is the probe's output (see the R03.03b11 receipt):
+//! `logical_and`, `logical_or`, `logical_not`, `isnan`, `isinf` and `isfinite` against a
+//! native LibTorch 2.14 probe. `expected.txt` is the probe's output:
 //! a 14-value special grid on every dtype, the 36-cell complex component grid, every dtype pair of
 //! the two binary logical operations, the 1296-cell complex pair grid and the extents. ATen has no
 //! logical kernel for `u16`, `u32` and `u64` (its rows are `ERR`); this library reads them as truth

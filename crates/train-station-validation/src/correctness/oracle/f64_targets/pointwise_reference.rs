@@ -1,4 +1,4 @@
-//! S17.24 F64 logaddexp's native cancellation envelope. This is separate from
+//! F64 logaddexp's native cancellation envelope. This is separate from
 //! the candidate's unchanged output-relative certified accuracy target.
 
 use super::super::eval_broadcast::{broadcast_shape, for_each_broadcast};

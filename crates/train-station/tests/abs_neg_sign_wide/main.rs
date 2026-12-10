@@ -1,6 +1,6 @@
-//! R03.03c01a: `abs`, `neg`, `sign` and their underscore forms on F64, F16 and BF16 against
+//! `abs`, `neg`, `sign` and their underscore forms on F64, F16 and BF16 against
 //! LibTorch 2.14 at the public contract. The tables are the bit words of the native probe
-//! `r03-03c01a-probe.cpp` over a 32-value grid (infinities, both NaN signs, both zeros,
+//! over a 32-value grid (infinities, both NaN signs, both zeros,
 //! subnormals, the neighbors of 1 and -1, the largest finite values) at six seeds. Values and
 //! gradients must match bit for bit; a NaN matches any NaN.
 //!

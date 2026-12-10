@@ -2,7 +2,7 @@
 //!
 //! Every row was observed by the family's `libtorch-reference` probe test, which also re-proves
 //! that no other pair of the family is refused. The support-ledger parity rule consumes these
-//! tables (S17.05).
+//! tables.
 
 use crate::contract::libtorch_gaps::libtorch_answers;
 
@@ -186,18 +186,18 @@ pub(crate) const ELEMENTWISE_REFUSALS: &[Refusal] = &[
 
 /// Reduction, scan, softmax, projection and fused refusals observed by the
 /// `libtorch_acceptance_reductions` probe over its 31 operations and the 15 dtypes LibTorch
-/// represents. Convolution observations originally covered F32 only; the S17.48 probe source
-/// adds F64/F16/BF16 and the S17.50 source adds C64/C128, with runtime acceptance deferred.
+/// represents. Convolution observations cover F32; the probe source also covers
+/// F64/F16/BF16 and C64/C128, whose runtime acceptance is not yet an observed claim.
 /// Integer convolution uses ATen's `AT_DISPATCH_ALL_TYPES_AND2` slow path, so Bool and the wide
 /// unsigned integers are refused and the five standard integers answer. Rules as for
 /// `ELEMENTWISE_REFUSALS`; the integer `mean` pairs stay in
 /// `LIBTORCH_GAPS`, and an operation whose output carries no gradient (`output_has_gradient`) has
 /// no backward pass to observe (the shim answers an empty gradient set), so none is listed. Every other backward pass of a float
-/// or complex operand was answered, so the table holds forward refusals only. The S17.36 overload
+/// or complex operand was answered, so the table holds forward refusals only. The overload
 /// rows (`min_dim`, `max_dim`, `min_all`, `max_all`) restate the pinned v2.14.0 dispatch sets
 /// (`TensorCompareKernel.cpp`, `ReduceAllOpsKernel.cpp`: all standard types, Half, BFloat16 and
-/// Bool; no `uint16/32/64`, no complex); the probe source covers them and its execution is
-/// deferred to final verification, which re-proves or corrects each row.
+/// Bool; no `uint16/32/64`, no complex); the probe source covers them, and running it re-proves
+/// or corrects each row.
 pub(crate) const REDUCTION_REFUSALS: &[Refusal] = &[
     refused("min", "u16"),
     refused("min", "u32"),
@@ -357,9 +357,9 @@ pub(crate) const REDUCTION_REFUSALS: &[Refusal] = &[
 /// Structural, indexing, construction, cast and copy refusals observed by the
 /// `libtorch_acceptance_structural` probe over its 43 operations (`copy`, joins, views, indexing,
 /// masks, `where_cond`, `fill`, typed `arange`, the fixed-dtype constructors and 15 cast targets)
-/// and the 15 dtypes LibTorch represents. S17.64 extends the probe source to 45 operations with
-/// typed `ones`/`full`. S17.65 adds five allocation/like overloads in the probe source;
-/// execution of both extensions is deferred to final verification and is not an observed claim.
+/// and the 15 dtypes LibTorch represents. The probe source extends to 45 operations with
+/// typed `ones`/`full` and five allocation/like overloads; those extensions are not an observed
+/// claim until the probe is run.
 /// Rules as for `ELEMENTWISE_REFUSALS`. The only forward
 /// refusals beyond `LIBTORCH_GAPS` name an index dtype: `<operation>_index_dtype` rows read the dtype
 /// of the index operand of `gather`, `index_select`, `scatter` and `scatter_add` over an F32 value

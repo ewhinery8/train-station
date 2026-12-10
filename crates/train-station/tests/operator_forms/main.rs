@@ -1,4 +1,4 @@
-//! R03.03b15 to b17: every `std::ops` form on `Tensor` reaches its method. The 30 arithmetic
+//! Every `std::ops` form on `Tensor` reaches its method. The 30 arithmetic
 //! forms (`Add`, `Sub`, `Mul`, `Div`, `Rem`: four binary and two assignment forms each), the
 //! 30 integer-operator forms (`BitAnd`, `BitOr`, `BitXor`, `Shl`, `Shr`) and the four `Neg` and
 //! `Not` forms give the method's values and dtype on every dtype, or panic with the method's
@@ -327,7 +327,7 @@ fn negation_and_not_forms_reach_their_methods() {
     assert_eq!((!&ints).to_vec::<i32>().unwrap(), [-1, -6]);
     let floats = Tensor::from_slice(&[1.0f32]).unwrap();
     assert!(panic_message(|| drop(!&floats)).is_some());
-    // Integer negation wraps (R03.03c01b); a Bool is refused by the method itself, so the
+    // Integer negation wraps; a Bool is refused by the method itself, so the
     // operator panics with it.
     assert!(panic_message(|| drop(-&bools)).is_some());
     assert_eq!((-&ints).to_vec::<i32>().unwrap(), [0, -5]);

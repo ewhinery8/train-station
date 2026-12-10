@@ -1,4 +1,4 @@
-//! B5 W04/W05/W06 four-update AdamW recipes. Inputs and observations retain their identities.
+//! Four-update AdamW recipes. Inputs and observations retain their identities.
 
 use train_station::{F32_DTYPE, Tensor};
 use train_station_examples::optimizers::{AdamW, AdamWSettings};
@@ -26,7 +26,7 @@ impl Recipe {
             || words.get(3)? > 3
         {
             return Err(ValidationError::setup(
-                "B5 AdamW requires opcode 26, revision 1, variant and control",
+                "AdamW requires opcode 26, revision 1, variant and control",
             ));
         }
         Ok(Self {
@@ -89,7 +89,7 @@ fn settings() -> AdamWSettings {
 fn validate(inputs: &[Tensor], recipe: Recipe) -> Result<(), ValidationError> {
     if inputs.len() != PARAMETERS * (1 + UPDATES) {
         return Err(ValidationError::setup(
-            "B5 AdamW requires 12 parameters and four sets of 12 gradients",
+            "AdamW requires 12 parameters and four sets of 12 gradients",
         ));
     }
 
@@ -100,7 +100,7 @@ fn validate(inputs: &[Tensor], recipe: Recipe) -> Result<(), ValidationError> {
             || input.layout().byte_offset() != 0
         {
             return Err(ValidationError::setup(
-                "B5 AdamW input shape, dtype or layout differs",
+                "AdamW input shape, dtype or layout differs",
             ));
         }
         if ordinal >= PARAMETERS
@@ -112,7 +112,7 @@ fn validate(inputs: &[Tensor], recipe: Recipe) -> Result<(), ValidationError> {
                 .any(|value| value.to_bits() != 0)
         {
             return Err(ValidationError::setup(
-                "B5 AdamW present-zero gradient must contain positive zero",
+                "AdamW present-zero gradient must contain positive zero",
             ));
         }
     }

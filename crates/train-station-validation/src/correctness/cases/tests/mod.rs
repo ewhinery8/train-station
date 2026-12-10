@@ -772,7 +772,7 @@ fn assert_floor_division_seed_inventory(base: &[&SeedCase]) {
         .collect();
     assert_eq!(expected.len(), fixtures.len(), "unique fixture scenarios");
 
-    // f5ac503e added 85 extent rows to the original 735 fixtures:
+    // 85 extent rows join the 735 base fixtures:
     // 10 * (rank nine + four empty shapes + two refused broadcasts + zero divisor)
     // plus five signed MIN/-1 rows. Bool still has its separate dtype-refusal row.
     let mut added = BTreeSet::new();

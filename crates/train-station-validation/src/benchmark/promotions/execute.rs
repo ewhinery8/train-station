@@ -140,7 +140,7 @@ pub(super) fn run(arguments: &[String]) -> Result<(), ValidationError> {
 
     writeln!(
         std::io::stdout().lock(),
-        "B4 protocol: {} tensor requests; {} authentic role samples; no timings",
+        "promotion protocol: {} tensor requests; {} authentic role samples; no timings",
         selected.len(),
         selected.len() * 3
     )

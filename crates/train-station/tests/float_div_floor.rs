@@ -1,4 +1,4 @@
-//! R03.03b04g: the functional `div_floor` of F32 and F64 at the shape and class limits the
+//! The functional `div_floor` of F32 and F64 at the shape and class limits the
 //! mixed-dtype tests of `float_quotient.rs` and the kernel tests of `ops/div_floor` leave out.
 //! The quotient is ATen's `div_floor_floating` computed in the dtype (a zero divisor is the IEEE
 //! `a / b`, otherwise the quotient is rebuilt from the rounded remainder, corrected for the

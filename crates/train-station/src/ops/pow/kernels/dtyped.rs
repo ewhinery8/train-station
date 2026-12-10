@@ -1,7 +1,7 @@
-//! New real dtype arithmetic. Half adjoints compute in F32 at each ATen primitive boundary.
+//! Real dtype arithmetic for F64 and half. Half adjoints compute in F32 at each ATen primitive boundary.
 //!
 //! F64 general powers use the same scalar math on every lane, avoiding the amplified error
-//! of an already-rounded `exp(exponent * log(base))`. SIMD transcendental tuning is deferred.
+//! of an already-rounded `exp(exponent * log(base))`. No SIMD transcendental lane is registered.
 //! F64 tensor identities return one even for signaling NaNs: (0x7ff0000000000001, 0) and
 //! (1, 0x7ff0000000000001). LibTorch 2.14 AVX2 returns one in vector slots and NaN in
 //! scalar tails for these pairs. This named path-conflict divergence chooses the exact

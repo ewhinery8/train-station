@@ -10,7 +10,7 @@
 //! Exceptional inputs/seeds retain saved-result classes; the zero-base mask
 //! keeps finite seed signs and returns +0 for nonfinite seeds. Negative bases
 //! produce NaN without a libm logarithm. Generic boundary admission is tested
-//! separately; a still-straddling enclosure remains experimental, not certified.
+//! separately; a still-straddling enclosure remains uncertified.
 
 mod run;
 

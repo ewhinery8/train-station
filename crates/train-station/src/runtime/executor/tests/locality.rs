@@ -7,7 +7,7 @@ fn locality_preference_falls_back_and_tracks_the_actual_group() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_LOCALITY",
+        "TS_LOCALITY",
         "runtime::executor::tests::locality::locality_preference_falls_back_and_tracks_the_actual_group",
     ) {
         return;

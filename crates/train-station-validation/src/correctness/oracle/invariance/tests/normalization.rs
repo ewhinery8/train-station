@@ -11,7 +11,7 @@ use crate::worker::{
 };
 
 fn worker() -> IsolatedWorker {
-    let Some(path) = std::env::var_os("TS90_CANDIDATE_WORKER") else {
+    let Some(path) = std::env::var_os("TS_CANDIDATE_WORKER") else {
         return crate::correctness::oracle::invariance::tests::force_work::open_worker();
     };
 

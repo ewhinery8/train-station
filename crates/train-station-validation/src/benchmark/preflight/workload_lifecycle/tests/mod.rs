@@ -4,7 +4,7 @@ use super::{MEMORY, expected_cells, lifecycle, summary};
 use crate::worker::{CaseRequest, TimingScope, TimingTicket};
 
 #[test]
-fn package_d_summary_rejects_the_stale_count_changed_memory_contract_and_incomplete_schema() {
+fn lifecycle_summary_rejects_the_stale_count_changed_memory_contract_and_incomplete_schema() {
     let text = format!(
         "format\tb3-package-d-export-v1\nfrozen_rows\t19\nselected_rows\t19\nrequests\t142\nmemory_lifecycle\t{MEMORY}\n"
     );
@@ -20,7 +20,7 @@ fn package_d_summary_rejects_the_stale_count_changed_memory_contract_and_incompl
 }
 
 #[test]
-fn package_d_cells_distinguish_all_scopes_resets_workers_and_memory_receipts() {
+fn lifecycle_cells_distinguish_all_scopes_resets_workers_and_memory_receipts() {
     let mut names = BTreeSet::from(["mlp_gelu".into(), "mlp_accumulate_unequal".into()]);
     names.extend((0..17).map(|ordinal| format!("cnn_fixture{ordinal}")));
     let expected = expected_cells(&names);
@@ -42,7 +42,7 @@ fn package_d_cells_distinguish_all_scopes_resets_workers_and_memory_receipts() {
 }
 
 #[test]
-fn package_d_lifecycle_rejects_a_single_call_or_changed_cold_memory_boundary() {
+fn lifecycle_lifecycle_rejects_a_single_call_or_changed_cold_memory_boundary() {
     let fields = [
         "workload-package-D",
         "mlp_gelu",

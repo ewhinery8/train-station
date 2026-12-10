@@ -1,4 +1,4 @@
-//! K3: exact scalar-bound conversion and open sides in the force-only SIMD candidates.
+//! Exact scalar-bound conversion and open sides in the force-only SIMD candidates.
 
 use train_station::{
     BuiltinCpuProvider, CpuExecutionOptions, CpuFeatures, DispatchMode, Runtime, Tensor,

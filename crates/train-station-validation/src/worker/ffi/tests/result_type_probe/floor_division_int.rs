@@ -26,7 +26,7 @@ struct Counts {
     native_zero_refused: usize,
     independent_only: usize,
     wrapped_minimum: usize,
-    d7: usize,
+    i16_promotion: usize,
     gradients: usize,
     undefined: usize,
 }
@@ -218,7 +218,7 @@ fn floor_division_int_native_values_errors_wrapped_minimum_and_float_gradients()
             native_zero_refused: 96,
             independent_only: 128,
             wrapped_minimum: 16,
-            d7: 10,
+            i16_promotion: 10,
             gradients: 488,
             undefined: 340,
         }
@@ -257,7 +257,7 @@ fn observe(workers: u32) -> Counts {
                     row.name.contains("min_over_minus_one")
                         && matches!(row.native, Outcome::Value { .. }),
                 );
-                counts.d7 += usize::from(
+                counts.i16_promotion += usize::from(
                     matches!(&row.expected, Outcome::Value { dtype: expected, .. } if *expected != dtype),
                 );
                 counts.values += 1;

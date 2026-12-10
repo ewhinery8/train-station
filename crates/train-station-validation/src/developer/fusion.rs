@@ -335,9 +335,9 @@ pub fn physical_request(operation: &str, attributes: &[u8]) -> Option<(bool, boo
 /// Path 0 is eager Tensor calls, 1 is `Fusion::apply` and 2 is compiled application with the
 /// default interpreted tiles. Path 4 is the same compiled application as path 2 on a runtime
 /// that also registers the example generator; path 6 is compiled application with the in-crate
-/// native emitter (mode 0 only). Paths 3 and 5 are retired (they named the removed build-time
-/// provider) and stay unassigned so the other path words keep their meaning. Paths 7 to 11 are
-/// the CUDA arms (mode 3 only: three distinct operands), see `developer::cuda`.
+/// native emitter (mode 0 only). Paths 3 and 5 are unassigned so the other path words keep
+/// their meaning. Paths 7 to 11 are the CUDA arms (mode 3 only: three distinct operands), see
+/// `developer::cuda`.
 #[inline]
 pub fn compiled_request(operation: &str, attributes: &[u8]) -> Option<(u32, u32)> {
     (operation == "graph_probe" && attributes.len() == 12 && attributes[..4] == [9, 0, 0, 0]).then(

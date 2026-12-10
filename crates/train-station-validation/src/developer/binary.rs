@@ -160,7 +160,7 @@ fn prepared<T>(input: &Tensor, body: impl FnOnce(&Prepared) -> T) -> Result<T, V
         }
 
         let directory = std::env::temp_dir();
-        let stem = format!("ts101-probe-{}-{}", std::process::id(), cache.len());
+        let stem = format!("archive-probe-{}-{}", std::process::id(), cache.len());
         let plain = ArchiveOptions::default();
         let digests = ArchiveOptions::default().with_digests(true);
         let names: Vec<String> = (0..ENTRIES).map(|index| format!("w{index:02}")).collect();

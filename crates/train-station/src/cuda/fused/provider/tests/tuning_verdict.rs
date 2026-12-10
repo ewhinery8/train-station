@@ -18,7 +18,7 @@ use crate::cuda::fused::provider::tests::tuning::{
 };
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the measured winner and times.
+#[allow(clippy::print_stderr)] // Prints the measured winner and times.
 fn prepare_runs_fenced_trials_on_the_gpu_and_production_uses_the_measured_schedule() {
     let policy = policy();
     let rig = build(FusedOptions::new().with_timing(true), (policy, 64), |_| {});

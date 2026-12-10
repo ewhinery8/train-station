@@ -227,7 +227,7 @@ def generated(header: Header) -> StageMetadata:
     if name == "graph_probe":
         words = struct.unpack("<" + "I" * (len(header.attributes) // 4), header.attributes)
         if words not in ((6, 0), (6, 2), (8, 1, 1), (9, 0, 1), (9, 0, 2)):
-            raise ValueError("generated graph requires its exact historical recipe owner")
+            raise ValueError("generated graph requires its exact recipe owner")
     left, right = ticket.input_shapes
     dtype = (
         "f64"

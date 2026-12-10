@@ -310,7 +310,7 @@ pub(crate) fn bind_demand(
 // Eligibility permits deferral; direct adjoint helpers can still realize their inputs.
 // Before extending this list, prove purity, cotangent observation, first-failure and
 // transactional publication, output consumption, and the separate higher-order path.
-// A replicated completed-backward and peak-storage win is also required (X8; B1–B5).
+// A measured completed-backward and peak-storage saving is also required.
 #[inline]
 pub(super) fn can_defer<O: super::Differentiation>() -> bool {
     let identity = std::any::TypeId::of::<O>();

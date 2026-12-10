@@ -1,4 +1,4 @@
-//! C64/C128 add/sub/mul consumers and configuration invariance (R03.03b01d, R10.01am/an).
+//! C64/C128 add/sub/mul consumers and configuration invariance.
 //! Updates follow LibTorch 2.14's `canCast`: every source except Bool `sub_` is accepted;
 //! promotion precedes the final cast. Functional calls follow the category rule. Failed calls
 //! preserve aliases and gradient state; VJP controls live in `complex_add_sub_mul_vjp.rs`.

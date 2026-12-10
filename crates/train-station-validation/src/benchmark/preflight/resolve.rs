@@ -45,10 +45,14 @@ pub(super) fn resolve_into(
     resolve_child(&mut census, "adamw", adamw);
     resolve_child(
         &mut census,
-        "frozen-b5-and-iteration",
+        "frozen-recipes-and-iteration",
         super::frozen::resolve,
     );
-    resolve_child(&mut census, "historical-ts77", super::historical::resolve);
+    resolve_child(
+        &mut census,
+        "historical-ts77",
+        super::tuning_manifest::resolve,
+    );
     resolve_child(&mut census, "ppo64", super::ppo::resolve);
     resolve_child(
         &mut census,

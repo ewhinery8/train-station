@@ -313,7 +313,7 @@ fn every_libtorch_gap_really_raises_and_its_neighbors_do_not() {
 /// through the shim's recipes that hand the operands to ATen unchecked. Each assertion is a claim
 /// about LibTorch.
 #[test]
-fn libtorch_behavior_behind_the_package_p1_inventory() {
+fn libtorch_behavior_behind_the_integer_divergences() {
     // Bool plus Bool and Bool times Bool stay Bool (the workspace gives U8).
     for recipe in [RecipeId::Add, RecipeId::Mul] {
         let (code, values) = run_typed(

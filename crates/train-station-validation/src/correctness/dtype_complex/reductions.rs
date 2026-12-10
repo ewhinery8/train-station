@@ -355,7 +355,7 @@ fn scenario(family: &str, narrow: bool, row: Row) -> Scenario {
     }
 
     if family == "product" && row.name == "subnormal" {
-        // G0 retains the selected nonzero singleton result/input VJP, not the ideal
+        // The expected gradient is the selected nonzero singleton result/input VJP, not the ideal
         // excluded-factor polynomial. The native-width reciprocal scale overflows here.
         gradients[0] = singleton_quotient_gradient(row.values[0], seeds[0], narrow);
     }

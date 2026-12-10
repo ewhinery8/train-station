@@ -10,7 +10,7 @@ use super::super::{sum_to, sum_to_div, sum_to_div_right, sum_to_mul, sum_to_neg}
 #[cfg(feature = "parallel")]
 fn two_and_three_destinations_span_more_than_once() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP80_MAP_SPANS",
+        "TS_MAP_SPANS",
         "gradtrack::tests::sum_to_map::two_and_three_destinations_span_more_than_once",
     ) {
         return;
@@ -51,7 +51,7 @@ fn two_and_three_destinations_span_more_than_once() {
 #[cfg(feature = "parallel")]
 fn mapped_broadcast_matches_identity_sum() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP80_MAP_BROADCAST",
+        "TS_MAP_BROADCAST",
         "gradtrack::tests::sum_to_map::mapped_broadcast_matches_identity_sum",
     ) {
         return;

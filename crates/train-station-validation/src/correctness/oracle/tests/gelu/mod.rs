@@ -3,7 +3,7 @@
 //! form, and the negative tail, the wrong-zero thresholds and the derivative's zero
 //! crossing swept through the public Tensor API on every ISA.
 //!
-//! `TS28_SWEEP_STRIDE=1` runs the dense tail sweep at full density for closing evidence.
+//! `TS_GELU_SWEEP_STRIDE=1` runs the dense tail sweep at full density.
 
 mod decimal_rows;
 mod f64_decimal;

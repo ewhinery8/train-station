@@ -2,7 +2,7 @@
 //!
 //! Logarithms use 64 terms of 2*atanh((m-1)/(m+1)), |ratio| <= 1/3, with a
 //! double-double quotient and exponent reconstruction. The tail is below 2^-205.
-//! As in the S17.11b logarithm reference, the accumulated relative error is below
+//! As in the logarithm reference, the accumulated relative error is below
 //! 2^-72 (near one the subtraction is exact). Multiplication by the exponent is
 //! bounded before it can overflow; the exponential argument has magnitude < 800.
 //! Thus propagated absolute argument error is below 800*2^-72 < 2^-62.

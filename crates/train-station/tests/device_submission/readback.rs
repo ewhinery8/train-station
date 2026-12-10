@@ -1,5 +1,5 @@
-//! M8's incumbent cost census. The bounded-offset candidate is unselected until
-//! B3 measures completed readbacks; these assertions deliberately record the
+//! The incumbent readback cost census. The bounded-offset candidate is unselected until
+//! completed readbacks are measured; these assertions deliberately record the
 //! current layout-preserving prefix, including bytes outside logical demand.
 
 use std::sync::Arc;

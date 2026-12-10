@@ -1,4 +1,4 @@
-//! R03.03b03c: F16 and BF16 `div_trunc` and `div_trunc_` at the shape, class, state and schedule
+//! F16 and BF16 `div_trunc` and `div_trunc_` at the shape, class, state and schedule
 //! limits the tier, layout and gradient tests of `half_execution/` and
 //! `half_dtypes/` leave out. ATen truncates a half quotient in one of two ways selected by
 //! the divisor's layout: a single-element divisor computes `narrow(trunc(f32 a / f32 b))`, any

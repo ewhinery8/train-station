@@ -146,7 +146,7 @@ fn integer_compare_is_exact_beyond_float_precision() -> Result<(), TensorError> 
 }
 
 /// ATen's `promoteTypes` has no `i64` with `u64` (nor `u16`, `u32`), so no comparison forms the
-/// pair (R03.03b09; `tests/compare_ops`). Two `u64` operands still compare exactly.
+/// pair (see `tests/compare_ops`). Two `u64` operands still compare exactly.
 #[test]
 fn signed_against_wide_unsigned_is_refused_as_aten_does() -> Result<(), TensorError> {
     let signed = Tensor::from_slice(&[-1i64, i64::MAX, i64::MAX, 0])?;
@@ -284,7 +284,7 @@ fn in_place_integer_updates_keep_their_dtype() -> Result<(), TensorError> {
     assert_eq!(wide.to_vec::<i64>()?, [11, 22]);
 
     let mut narrow = Tensor::from_slice(&[1i32, 2])?;
-    // R03.03b01e: `canCast` admits a wider integer, which wraps into the target.
+    // `canCast` admits a wider integer, which wraps into the target.
     narrow.add_(&Tensor::from_slice(&[10i64, 20])?)?;
     assert_eq!(
         narrow.dtype().identity(),
@@ -396,7 +396,7 @@ fn a_rank_zero_operand_does_not_outrank_a_dimensioned_one_inside_a_category()
     assert_eq!(ints.to_vec::<i32>()?, [6, 7]);
 
     let mut scalar_target = Tensor::scalar(1.0f32)?;
-    // R03.03b01b: the dtype is no longer the refusal (`canCast` permits F64 into F32), the
+    // The dtype is not the refusal (`canCast` permits F64 into F32), the
     // dimensioned operand would expand the rank-zero target, which is the shape error.
     let error = scalar_target
         .add_(&wide)

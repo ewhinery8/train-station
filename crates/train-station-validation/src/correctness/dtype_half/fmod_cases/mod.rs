@@ -1,8 +1,7 @@
 //! The independent half `fmod` fixtures as `fmod` ledger obligations and seed cases.
 //!
-//! Every fixture has a forward case. Since the shared single-rounding half switch every fixture
-//! returns a
-//! half, also the integer/Bool-half pairs that formerly promoted to F32, judged like the half
+//! Every fixture has a forward case. Every fixture returns a
+//! half, including the integer/Bool-half pairs, judged like the half
 //! `div_trunc` cells. A fixture with plain operands has one VJP case per seed and per
 //! supported requested-input subset. The dividend gradient is the seed, the divisor gradient
 //! is `-seed * div_trunc(dividend, divisor)`, each in the operand's dtype. Full-demand IDs stay

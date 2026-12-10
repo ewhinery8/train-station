@@ -1,4 +1,4 @@
-pub(super) mod n10_scalar;
+pub(super) mod scalar_sum;
 
 #[test]
 fn cast_forcing_keeps_typed_seed_identity_and_excludes_ineligible_pairs() {

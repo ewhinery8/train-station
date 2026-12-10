@@ -1,4 +1,4 @@
-//! Edge and failure-state audit of composition rows 1-2 (affine/feedforward, convolution): the
+//! Edge and failure states of the affine, feedforward and convolution blocks: the
 //! branches the f64 reference tests do not reach. Each failure test checks that the error
 //! names its kind, that no gradient or parameter changed, and that the same store then runs.
 mod support;

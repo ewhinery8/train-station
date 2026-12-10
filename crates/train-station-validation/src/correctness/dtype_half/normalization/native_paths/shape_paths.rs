@@ -1,10 +1,10 @@
-//! Eight frozen N10 cases expose native half affine-buffer position dependence.
+//! Eight cases expose native half affine-buffer position dependence.
 //!
 //! PyTorch 2.14 layer_norm_kernel.cpp publishes each row addition back to a half
 //! buffer. Matched input/seed row permutations change that native parameter VJP
 //! while the independent canonical F32 sum and candidate remain bitwise equal.
 //! DEFAULT/AVX2 and one/four-thread probes pin the complete original vectors below.
-//! The 19 November numerical policy preserves the invariant canonical result;
+//! The numerical policy preserves the invariant canonical result;
 //! permuted fixtures and unrelated normalization cells are outside this relation.
 
 use super::{ComparisonOutcome, EncodedTensor, Fixture, Scenario, failure};
@@ -173,7 +173,7 @@ pub(super) fn parameter_comparison(
         || actual.bytes() != canonical
         || native.bytes() != observed
     {
-        return failure("unobserved N10 layer-norm affine position publication");
+        return failure("unobserved layer-norm affine position publication");
     }
 
     super::compare_power(

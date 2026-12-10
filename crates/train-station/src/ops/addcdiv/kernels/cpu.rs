@@ -4,7 +4,7 @@
 //! write, against a quotient temporary and a second pass). The division dominates the fused
 //! arithmetic. Packed same-dtype real floats use the host SIMD lane; every other layout,
 //! including a broadcast `t2` and every tail, uses the scalar walk. AVX-512 is compiled and
-//! host-gated. Its timing is hardware-deferred.
+//! host-gated.
 
 use crate::dtype::{DtypeIdentity, NumericKind};
 use crate::error::{ErrorKind, TensorError};

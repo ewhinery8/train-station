@@ -1,4 +1,4 @@
-//! R03.03f07: `cast`/`cast_with` pair, identity and failure contracts, and the snapshot
+//! `cast`/`cast_with` pair, identity and failure contracts, and the snapshot
 //! updates `copy_` and `fill_` (every refusal, view, special bit, alias and gradient case).
 use train_station::{
     BF16_DTYPE, BOOL_DTYPE, Bool, BuiltinCpuProvider, C64, C64_DTYPE, C128_DTYPE, CastMode,

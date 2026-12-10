@@ -127,9 +127,9 @@ class PreparedAdamW final : public StatefulRecipe {
         if (attributes.size() != 16 || read_u32(attributes, 1) != 1 ||
             read_u32(attributes, 2) > 2 || read_u32(attributes, 3) > 3) {
             throw std::invalid_argument(
-                "B5 AdamW requires opcode 26, revision 1, variant and control");
+                "AdamW requires opcode 26, revision 1, variant and control");
         }
-        require_n(inputs, 60, "B5 AdamW parameters and gradients");
+        require_n(inputs, 60, "AdamW parameters and gradients");
         variant = read_u32(attributes, 2);
         control = read_u32(attributes, 3);
         active = (control & 1) != 0 ? 11u : 12u;
@@ -138,7 +138,7 @@ class PreparedAdamW final : public StatefulRecipe {
             if (input.scalar_type() != at::kFloat || !input.device().is_cpu() ||
                 input.sizes().vec() != adamw_shape(ordinal % 12) || !input.is_contiguous() ||
                 input.storage_offset() != 0) {
-                throw std::invalid_argument("B5 AdamW input shape, dtype or layout differs");
+                throw std::invalid_argument("AdamW input shape, dtype or layout differs");
             }
             if (ordinal >= 12 && ordinal % 12 == 10 && (control & 2) != 0) {
                 auto const* values = input.const_data_ptr<float>();
@@ -147,7 +147,7 @@ class PreparedAdamW final : public StatefulRecipe {
                     std::memcpy(&word, values + index, 4);
                     if (word != 0) {
                         throw std::invalid_argument(
-                            "B5 AdamW present-zero gradient must contain positive zero");
+                            "AdamW present-zero gradient must contain positive zero");
                     }
                 }
             }
@@ -247,9 +247,9 @@ at::Tensor frozen_adamw_probe(std::vector<at::Tensor> const& inputs,
                               std::vector<uint8_t> const& attributes) {
     if (attributes.size() != 16 || read_u32(attributes, 1) != 1 || read_u32(attributes, 2) > 2 ||
         read_u32(attributes, 3) > 3) {
-        throw std::invalid_argument("B5 AdamW requires opcode 26, revision 1, variant and control");
+        throw std::invalid_argument("AdamW requires opcode 26, revision 1, variant and control");
     }
-    require_n(inputs, 60, "B5 AdamW parameters and gradients");
+    require_n(inputs, 60, "AdamW parameters and gradients");
     auto const variant = read_u32(attributes, 2);
     auto const control = read_u32(attributes, 3);
     auto const active = (control & 1) != 0 ? 11u : 12u;
@@ -258,7 +258,7 @@ at::Tensor frozen_adamw_probe(std::vector<at::Tensor> const& inputs,
         if (input.scalar_type() != at::kFloat || !input.device().is_cpu() ||
             input.sizes().vec() != adamw_shape(ordinal % 12) || !input.is_contiguous() ||
             input.storage_offset() != 0) {
-            throw std::invalid_argument("B5 AdamW input shape, dtype or layout differs");
+            throw std::invalid_argument("AdamW input shape, dtype or layout differs");
         }
         if (ordinal >= 12 && ordinal % 12 == 10 && (control & 2) != 0) {
             auto const* values = input.const_data_ptr<float>();
@@ -267,7 +267,7 @@ at::Tensor frozen_adamw_probe(std::vector<at::Tensor> const& inputs,
                 std::memcpy(&word, values + index, 4);
                 if (word != 0) {
                     throw std::invalid_argument(
-                        "B5 AdamW present-zero gradient must contain positive zero");
+                        "AdamW present-zero gradient must contain positive zero");
                 }
             }
         }

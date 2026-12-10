@@ -1,4 +1,4 @@
-//! Accumulation and storage boundaries shared by the new softmax dtype cells.
+//! Accumulation and storage boundaries shared by the F64 and half softmax dtype cells.
 
 use std::ops::{Div, Mul, Sub};
 

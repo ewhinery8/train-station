@@ -313,7 +313,7 @@ fn reconfiguring_inside_a_scope_is_refused_and_a_held_grant_keeps_its_team() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_RECONFIGURE",
+        "TS_RECONFIGURE",
         "runtime::tests::tests_reconfigure::reconfiguring_inside_a_scope_is_refused_and_a_held_grant_keeps_its_team",
     ) {
         return;

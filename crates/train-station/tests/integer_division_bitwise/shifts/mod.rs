@@ -333,7 +333,7 @@ fn shift_left_promotes_a_pair_of_integer_dtypes_to_the_table_dtype() {
     let result = flags
         .shift_left(&Tensor::from_slice(&[7i8, 7, -1]).unwrap())
         .unwrap();
-    // The catalog table promotes Bool with `i8` to `i16` (the recorded divergence D7 from LibTorch,
+    // The catalog table promotes Bool with `i8` to `i16` (a declared divergence from LibTorch,
     // which gives `i8`), as for the bitwise family.
     assert_eq!(result.dtype().identity(), I16_DTYPE.identity());
     assert_eq!(result.to_vec::<i16>().unwrap(), [0, 128, 0]);

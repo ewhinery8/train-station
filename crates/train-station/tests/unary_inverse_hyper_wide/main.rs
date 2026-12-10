@@ -1,7 +1,7 @@
-//! R03.03c06a: `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` and their
+//! `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh` and their
 //! underscore forms on F64, F16 and BF16, and the functional promotion of Bool and every integer to
 //! F32, against LibTorch 2.14 at the public contract. The tables are the bit words of the native
-//! probe `r03-03c06a-probe.cpp` over a 64-value grid (infinities, both NaN signs, both zeros,
+//! probe over a 64-value grid (infinities, both NaN signs, both zeros,
 //! subnormals, the neighbors of +-1, the overflow and saturation arguments of the hyperbolic
 //! functions and the largest finite values) at six seeds. A finite value or gradient agrees within
 //! a few ULP of its format; zeros (with their sign), infinities and NaN agree exactly.
@@ -11,7 +11,7 @@
 //! integers are converted to F32 and refuse the in-place form, the F64 values follow the host's
 //! functions over sweeps, and the F64 gradients follow their closed forms.
 //!
-//! Two retained differences on F64 gradients (accuracy over parity, as the F32 audit of c06): where
+//! Two retained differences on F64 gradients (accuracy over parity, as for F32): where
 //! `x * x` overflows (`|x| >= 1e154`) `atan`, `asinh` and `acosh` return the exact `seed / x^2` or
 //! `seed / |x|` where ATen's `1 / (x * x + 1)` is zero or NaN, and the `tanh` gradient keeps the
 //! factor `(1 - y) (1 + y)` where ATen's rounded `1 - y * y` loses up to a hundred ULP; each is

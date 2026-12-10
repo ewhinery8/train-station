@@ -1,7 +1,7 @@
 #![cfg(feature = "cuda")]
-//! Real-device public-provider acceptance. Run serially under the resource guard.
+//! Real-device public-provider acceptance. Run serially.
 mod fused_support;
-mod q3_device;
+mod offset_readback;
 mod tall_matmul;
 mod unsupported_domains;
 use fused_support::values;

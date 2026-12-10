@@ -1,4 +1,4 @@
-//! Edge and failure-state audit of composition row 3 (pooling): real `-inf` against the `-inf`
+//! Edge and failure states of pooling: real `-inf` against the `-inf`
 //! border, wrong ranks, oversized windows and empty axes, and global pooling.
 mod support;
 

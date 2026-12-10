@@ -1,4 +1,4 @@
-//! Frozen B3f public-operation recipes; no experiment variant is selected here.
+//! Public-operation recipes; no experiment variant is selected here.
 
 use train_station::CpuThreading;
 
@@ -96,7 +96,7 @@ pub(super) fn resolve(census: &mut Census) -> Result<(), ValidationError> {
         ),
         (
             "workload-inline-layer",
-            "real public attribute capture and two-input Add control resolved; W01/W09 dependencies retained; allocation counters and timing remain separate owner evidence",
+            "real public attribute capture and two-input Add control resolved; dependencies retained; allocation counters and timing remain separate owner evidence",
         ),
     ] {
         census
@@ -183,7 +183,7 @@ pub(super) fn smoke_requests() -> Result<Vec<crate::worker::CaseRequest>, Valida
         let policy = (scope, (CpuThreading::CallerOnly, 1));
 
         requests.push(request(
-            ("b3f-epilogue", "one-layer".into()),
+            ("practical-epilogue", "one-layer".into()),
             (&[31, 1], &[vec![1, 64], vec![64, 64], vec![64]]),
             policy,
         )?);
@@ -191,7 +191,10 @@ pub(super) fn smoke_requests() -> Result<Vec<crate::worker::CaseRequest>, Valida
         for operation in 0..2 {
             for consumer in 0..2 {
                 requests.push(request(
-                    ("b3f-rotating", format!("op{operation}-consumer{consumer}")),
+                    (
+                        "practical-rotating",
+                        format!("op{operation}-consumer{consumer}"),
+                    ),
                     (
                         &[32, 1, operation, consumer, 16, 6, 1 << 30],
                         &std::array::from_fn::<_, 6, _>(|_| vec![16]),
@@ -203,7 +206,7 @@ pub(super) fn smoke_requests() -> Result<Vec<crate::worker::CaseRequest>, Valida
 
         for mode in 0..4 {
             requests.push(request(
-                ("b3f-destination", format!("mode{mode}")),
+                ("practical-destination", format!("mode{mode}")),
                 (&[33, 1, mode, 16], &[vec![16], vec![16]]),
                 policy,
             )?);
@@ -211,7 +214,7 @@ pub(super) fn smoke_requests() -> Result<Vec<crate::worker::CaseRequest>, Valida
 
         for mode in 0..5 {
             requests.push(request(
-                ("b3f-attributes", format!("mode{mode}")),
+                ("practical-attributes", format!("mode{mode}")),
                 (&[34, 1, mode], &attribute_shapes(mode, false)),
                 policy,
             )?);

@@ -11,13 +11,11 @@ mod device_bindings;
 mod execute;
 pub(super) mod experiment;
 mod frozen;
-mod historical;
 mod iteration;
 pub(super) mod launch;
 mod lifecycle;
 mod lifecycle_oracle;
 mod matrix;
-mod package_d;
 mod ppo;
 mod practical;
 mod process_cold;
@@ -27,6 +25,8 @@ mod resolve;
 mod selection;
 #[cfg(test)]
 mod tests;
+mod tuning_manifest;
+mod workload_lifecycle;
 pub use selection::{CatalogRequest, ExactCell, list};
 
 /// The frozen benchmark definitions shipped with the crate.
@@ -153,7 +153,7 @@ pub fn run(request: PreflightRequest) -> Result<(), ValidationError> {
     }
 
     Err(ValidationError::setup(format!(
-        "B3 is not dispatchable: {} unresolved prerequisites; see {}/summary.json and definitions.tsv",
+        "preflight is not dispatchable: {} unresolved prerequisites; see {}/summary.json and definitions.tsv",
         census.unresolved.len(),
         request.output.display()
     )))

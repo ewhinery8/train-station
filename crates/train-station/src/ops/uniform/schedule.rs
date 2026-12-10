@@ -1,8 +1,8 @@
 //! AVX2 kernels for the counter-keyed samplers.
 //!
 //! The scalar kernel remains the one constructor installation registers under
-//! `*_cpu`. K6 removes `uniform_cpu_sse`, `normal_cpu_sse` and `randint_cpu_sse`
-//! at `splitmix-substreams-v1`: those identities ran the scalar generator.
+//! `*_cpu`. `uniform_cpu_sse`, `normal_cpu_sse` and `randint_cpu_sse` are not
+//! registered at `splitmix-substreams-v1`: those identities ran the scalar generator.
 //! The scalar and AVX2 identities and sample bits are unchanged.
 //! AVX2 writes four counter-keyed samples per register
 //! and finishes a partial block in the same scalar generator. AVX-512 is not

@@ -44,7 +44,7 @@ pub(super) fn matmul_benchmark_cases() -> Result<Vec<SeedCase>, ValidationError>
 }
 
 fn matmul_benchmark_values(count: usize, mut state: u32) -> Vec<f32> {
-    // The historical timing recipe uses ones. Mixed-sign dyadics expose indexing and
+    // Timing recipes use ones. Mixed-sign dyadics expose indexing and
     // packing errors while keeping even the longest dot's exact partial sums in F32.
     (0..count)
         .map(|_| {

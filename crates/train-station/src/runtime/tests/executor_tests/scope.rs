@@ -25,7 +25,7 @@ pub(super) fn production(client: ClientId, requested: usize) -> AdmissionRequest
 
 #[cfg(feature = "parallel")]
 pub(super) fn child(flag: &str, exact: &str) -> bool {
-    crate::runtime::tests::support::run_in_child(("TS_STEP75_CHILD", flag), exact)
+    crate::runtime::tests::support::run_in_child(("TS_SCOPE_CHILD", flag), exact)
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn caught_worker_panic_preserves_all_ranks_on_reuse() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_PANIC_REUSE",
+        "TS_SCOPE_PANIC_REUSE",
         "runtime::tests::executor_tests::scope::caught_worker_panic_preserves_all_ranks_on_reuse",
     ) {
         return;

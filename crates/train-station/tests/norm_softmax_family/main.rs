@@ -1,5 +1,5 @@
 //! `norm`, `logsumexp`, `softmax` and `log_softmax` on F32 against a committed LibTorch 2.14 probe
-//! (`r03-03d09-probe.cpp`, tables in `table.rs`): nonfinite and large-magnitude rows, axes, keepdim,
+//! (tables in `table.rs`): nonfinite and large-magnitude rows, axes, keepdim,
 //! empty extents, views and seeded gradients, with each difference from ATen pinned where it is
 //! retained.
 use train_station::{

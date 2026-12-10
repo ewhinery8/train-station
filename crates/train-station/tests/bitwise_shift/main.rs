@@ -1,8 +1,8 @@
-//! R03.03b13: `bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_not`, `shift_left` and
+//! `bitwise_and`, `bitwise_or`, `bitwise_xor`, `bitwise_not`, `shift_left` and
 //! `shift_right` (ATen `bitwise_left_shift` and `bitwise_right_shift`) and their in-place forms
-//! against a native LibTorch 2.14 probe. `expected.txt` is the probe's output (see the R03.03b13
-//! receipt): a 21-value grid on every dtype, every dtype pair on a 6 x 6 grid with rank-zero
-//! operands, the shift-count grid at every integer dtype, extents and the in-place dtype rule.
+//! against a native LibTorch 2.14 probe. `expected.txt` is the probe's output: a 21-value grid on
+//! every dtype, every dtype pair on a 6 x 6 grid with rank-zero operands, the shift-count grid at
+//! every integer dtype, extents and the in-place dtype rule.
 #![allow(clippy::min_ident_chars)]
 use std::collections::BTreeMap;
 
@@ -267,7 +267,7 @@ pub(crate) fn along_reference((op, dtype): (&str, &str), lefts: &[i64], rights: 
     format!("{name}:{count}x:{}", join(cells))
 }
 
-/// The catalog promotes Bool beside `i8` to `i16` (declared divergence D7 of plan 39, Bool as the
+/// The catalog promotes Bool beside `i8` to `i16` (a declared divergence: Bool is the
 /// unsigned byte) where ATen gives `i8`; the cell is compared after narrowing to `i8`.
 fn narrow_bool_i8(
     result: Result<Tensor, TensorError>,

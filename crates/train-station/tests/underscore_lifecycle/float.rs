@@ -1,4 +1,4 @@
-//! The F32 float underscore methods: b's `add_` family, c's unary wrappers, ternary updates
+//! The F32 float underscore methods: the `add_` family, the unary wrappers, ternary updates
 //! and scalar assignments. Each method runs the same lifecycle checks
 //! against the out-of-place method of the same name, which supplies the value and the
 //! derivative.
@@ -50,7 +50,7 @@ macro_rules! binary {
 
 fn cases() -> Vec<Case> {
     vec![
-        // b: float-capable arithmetic (the bitwise and shift forms are integer only).
+        // Float-capable arithmetic (the bitwise and shift forms are integer only).
         binary!("add_", DOMAIN, add_, add),
         binary!("sub_", DOMAIN, sub_, sub),
         binary!("mul_", DOMAIN, mul_, mul),
@@ -59,13 +59,12 @@ fn cases() -> Vec<Case> {
         binary!("remainder_", WIDE, remainder_, remainder),
         binary!("pow_", DOMAIN, pow_, pow),
         binary!("atan2_", MIXED, atan2_, atan2),
-        // Outside the R03.01h count of 54.
         binary!("div_floor_", WIDE, div_floor_, div_floor),
         binary!("fmod_", WIDE, fmod_, fmod),
         unary!("clamp_min_", MIXED, clamp_min_, clamp_min, 0.0f32),
         unary!("clamp_max_", MIXED, clamp_max_, clamp_max, 0.5f32),
         unary!("square_", MIXED, square_, square),
-        // c: unary wrappers and options.
+        // Unary wrappers and options.
         unary!("abs_", MIXED, abs_, abs),
         unary!("neg_", MIXED, neg_, neg),
         unary!("sign_", MIXED, sign_, sign),

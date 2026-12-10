@@ -93,7 +93,7 @@ fn reduce_then_grow_completes() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_REDUCE_GROW",
+        "TS_TEAMS_REDUCE_GROW",
         "runtime::tests::executor_tests::teams::reduce_then_grow_completes",
     ) {
         return;
@@ -170,7 +170,7 @@ fn restricted_constructor_does_not_freeze_process_cap() {
 #[cfg(feature = "parallel")]
 fn disjoint_teams_run_together() {
     if isolate_quiet_process(
-        "TS_STEP75_DISJOINT",
+        "TS_TEAMS_DISJOINT",
         "runtime::tests::executor_tests::teams::disjoint_teams_run_together",
     ) {
         return;

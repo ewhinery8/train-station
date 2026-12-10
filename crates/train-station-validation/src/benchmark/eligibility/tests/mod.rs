@@ -494,7 +494,7 @@ fn write_class_fixture(root: &PathBuf, mixed_status: &str) {
 }
 
 pub(super) fn fixture_root(label: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("ts53-elig-{label}-{}", std::process::id()))
+    std::env::temp_dir().join(format!("eligibility-{label}-{}", std::process::id()))
 }
 
 fn fault_gate(fault: &str) -> Gate {

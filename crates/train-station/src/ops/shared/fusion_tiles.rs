@@ -1,4 +1,4 @@
-//! Registered block adapters reuse the native step86 bodies and ISA drivers.
+//! Registered block adapters reuse the native unary tile bodies and ISA drivers.
 //!
 //! Attribute unary kernels (`clamp`, `leaky_relu`, `gelu`) publish a tile through
 //! `unary_attr_fused_kernels`. The snapshot selects the same F32 body the

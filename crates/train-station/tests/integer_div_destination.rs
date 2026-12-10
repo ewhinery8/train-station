@@ -1,5 +1,5 @@
-//! R03.03b02d: in-place `div_` on an integer or Bool target against LibTorch 2.14 (native probe
-//! `r03-03b02d-probe.cpp`, 132 cells). True division always yields a float, which `canCast`
+//! In-place `div_` on an integer or Bool target against LibTorch 2.14 (native probe, 132
+//! cells). True division always yields a float, which `canCast`
 //! refuses to write into an integer or Bool tensor, so every source is refused before any
 //! quotient is evaluated, and a source that does not broadcast to the target's shape reports the
 //! shape first (`Int[2].div_(Float[3])` is a size mismatch, `Int[2].div_(Int[2])` the cast). The

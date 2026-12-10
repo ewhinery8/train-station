@@ -1,4 +1,4 @@
-//! The three-edge-case floor of R03 as far as the generated ledger can state it: every
+//! The three-edge-case floor as far as the generated ledger can state it: every
 //! row-backed operation carries at least three distinct required scenarios.
 //!
 //! A scenario name is a distinct shape, value, alias or lifecycle class, never a parameter of

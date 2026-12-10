@@ -38,7 +38,7 @@ fn missing_selected_worker_cannot_publish_success() {
 #[cfg(feature = "parallel")]
 fn spawn_failure_rolls_back() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP75_SPAWN",
+        "TS_PINS_SPAWN",
         "runtime::tests::executor_tests::pins::spawn_failure_rolls_back",
     ) {
         return;
@@ -61,7 +61,7 @@ fn spawn_failure_rolls_back() {
 #[cfg(feature = "parallel")]
 fn required_pin_failure_does_not_admit() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_STEP75_PINFAIL",
+        "TS_PINS_FAIL",
         "runtime::tests::executor_tests::pins::required_pin_failure_does_not_admit",
     ) {
         return;
@@ -143,7 +143,7 @@ fn scratch_launch_failure_and_worker_panic_drain_before_rollback() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_SCRATCH",
+        "TS_PINS_SCRATCH",
         "runtime::tests::executor_tests::pins::scratch_launch_failure_and_worker_panic_drain_before_rollback",
     ) {
         return;

@@ -26,7 +26,7 @@ DTYPE_CODES = {name: code for code, name in CODE_NAMES.items()}
 
 
 def prepared_literal(request: OperationRequest) -> OperationRequest:
-    """The historical Package D fixture uses the current prepared workload owner."""
+    """Bind a literal warm workload request to the prepared workload owner."""
     ticket = request.ticket
     if (
         request.stages

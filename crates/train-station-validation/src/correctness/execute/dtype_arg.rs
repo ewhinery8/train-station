@@ -1,4 +1,4 @@
-//! `dtype=` argument parity, independent oracle and forced dtype-kernel invariance (S17.33).
+//! `dtype=` argument parity, independent oracle and forced dtype-kernel invariance.
 
 use crate::ValidationError;
 use crate::correctness::cases::SeedCase;

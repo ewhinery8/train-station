@@ -7,7 +7,7 @@ use crate::contract::{OperationContract, ValidationOperation, single_output};
 /// Causal, explicit-scale and grouped-query flags, an F32 dropout probability,
 /// mask kind (none/Bool/F32), and exact F64 scale.
 ///
-/// Word 0 keeps the historical low bits: causal is bit 0 and an explicit scale
+/// Word 0 low bits: causal is bit 0 and an explicit scale
 /// is bit 1. Bit 2 is `enable_gqa`. Bits 3..31 must stay clear. Bits 32..63 are
 /// the IEEE-754 binary32 `dropout_p` (zero is p = 0). Existing 24-byte payloads
 /// whose first word is 0..=3 therefore still mean dropout 0 and grouped query off.

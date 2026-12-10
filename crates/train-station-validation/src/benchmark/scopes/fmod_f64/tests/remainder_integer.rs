@@ -224,8 +224,8 @@ fn every_row_encodes_typed_operands_within_the_literal_wire() {
     }
 }
 
-/// The rows join no full run until the candidate has the capability, and none of the frozen
-/// control sets: the `fmod_int` identities of `schedule` are untouched.
+/// The rows join no full run and no control set: the `fmod_int` identities of `schedule` are
+/// untouched.
 #[test]
 fn the_full_schedule_and_the_regression_controls_do_not_request_integer_remainder() {
     let hardware = train_station::HardwareProfile::detect();

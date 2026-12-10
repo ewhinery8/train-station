@@ -1,8 +1,8 @@
-//! R03.03c15: the cross-family unary gaps no single c row pinned, over all 34 c-family
+//! Cross-family unary behavior over 34
 //! operations (`abs`, `neg`, `sign`, `square`, the exponential, logarithm, root, trigonometric,
 //! inverse and hyperbolic, error-function and activation operations, and `clamp`).
 //!
-//! * The unsigned 16, 32 and 64-bit integers follow the native probe `r03-03c15-probe.cpp`
+//! * The unsigned 16, 32 and 64-bit integers follow the native probe
 //!   (LibTorch 2.14): 25 operations convert them to F32 functionally and refuse the in-place form;
 //!   `abs`, `neg`, `sign`, `square`, `relu`, `silu`, `leaky_relu` and `gelu` refuse them.
 //!   Scalar `clamp` preserves all integer dtypes as a superset of the native domain.
@@ -183,7 +183,7 @@ macro_rules! unsigned_checks {
     }};
 }
 
-/// LibTorch 2.14 (`r03-03c15-probe-output.txt`): 25 operations convert u16, u32 and u64 to F32
+/// LibTorch 2.14: 25 operations convert u16, u32 and u64 to F32
 /// and refuse the in-place form; eight refuse both forms. Clamp preserves integer dtype.
 #[test]
 fn unsigned_integers_follow_libtorch() {

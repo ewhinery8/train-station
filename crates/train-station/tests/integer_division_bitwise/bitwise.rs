@@ -105,8 +105,8 @@ fn a_failed_in_place_update_leaves_the_target_unchanged_and_a_shift_never_fails(
         .unwrap();
     assert_eq!(shifted.to_vec::<i16>().unwrap(), [-1, 0, 0]);
     // The in-place result may not change the dtype to a float or expand the target; a wider
-    // integer divisor is accepted and its quotient wraps into the target (ATen's `canCast`,
-    // R03.03b03d, `integer_div_trunc_destination`).
+    // integer divisor is accepted and its quotient wraps into the target (ATen's `canCast`;
+    // see `integer_div_trunc_destination`).
     assert_eq!(
         target
             .div_trunc_(&Tensor::from_slice(&[1.0f32; 3]).unwrap())

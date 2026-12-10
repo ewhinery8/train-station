@@ -1,4 +1,4 @@
-//! LibTorch 2.14 integer tables from the R03.03c01b native probe (`r03-03c01b-probe.cpp <dtype>`):
+//! LibTorch 2.14 integer tables from a native probe (per dtype):
 //! the input values and the value of abs, neg, sign and square, widened to i64. A refused
 //! operation is absent from the tables.
 

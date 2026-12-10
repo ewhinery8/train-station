@@ -1,5 +1,5 @@
 //! Detached allocation helpers: raw empty payloads are never compared or exported.
-//! S17.00e keeps contiguous output rather than PyTorch's default preserve-format layout.
+//! Output stays contiguous rather than PyTorch's default preserve-format layout.
 
 use train_station::{FillScalar, Tensor, TensorOptions};
 

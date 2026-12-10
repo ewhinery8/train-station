@@ -308,7 +308,7 @@ pub(super) fn scenario(op: Op, name: &str, left: Operand, right: Operand) -> Sce
         );
 
         // A zero divisor is an error in LibTorch's recipe too (its reference is checked); a
-        // truncating `MIN / -1` or an invalid shift count is the workspace's own rule (D5, D3).
+        // truncating `MIN / -1` or an invalid shift count is the workspace's own rule.
         let torch_error = all_zero
             && op.divides()
             && [first, second]
@@ -321,7 +321,7 @@ pub(super) fn scenario(op: Op, name: &str, left: Operand, right: Operand) -> Sce
     }
 
     // The result dtype differs from LibTorch's only for a Bool vector with an `i8` or a Bool with
-    // an `i16` that promotes by the table to `i16` (D7: LibTorch gives the signed dtype). A
+    // an `i16` that promotes by the table to `i16` (LibTorch gives the signed dtype: the i16 promotion divergence). A
     // divergent row is not compared with LibTorch.
     let bool_involved = first.class == Class::Bool || second.class == Class::Bool;
     let both_bool = first.class == Class::Bool && second.class == Class::Bool;

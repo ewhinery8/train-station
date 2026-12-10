@@ -143,7 +143,7 @@ fn log_family_lane_bits_do_not_depend_on_neighbours_or_width() {
         }
     }
 
-    // Pins the scalar results to the forms restored by R08.02e; lane equality alone
+    // Pins the scalar results to a fixed digest; lane equality alone
     // cannot detect a shared change to exponent reduction.
     assert_eq!(digest, 0xb7e8_18ba_cb3f_30f1, "n={}", values.len());
 }

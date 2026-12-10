@@ -127,7 +127,7 @@ fn forced_prototypes(cases: &[SeedCase]) -> Vec<SeedCase> {
         .collect()
 }
 
-fn n10_scalar_sum_delegates_to_sum(case: &SeedCase) -> bool {
+fn scalar_sum_delegates_to_sum(case: &SeedCase) -> bool {
     let dtype = match case.scenario.as_str() {
         "half_f16_n10_reduce_scalar" => "f16",
         "half_bf16_n10_reduce_scalar" => "bf16",
@@ -208,7 +208,7 @@ fn forced_paths(
     operation: &str,
     prototype: &SeedCase,
 ) -> Result<Vec<RegisteredPath>, ValidationError> {
-    if n10_scalar_sum_delegates_to_sum(prototype) {
+    if scalar_sum_delegates_to_sum(prototype) {
         // The public all-axis SumDims method dispatches Sum for these scalar
         // fixtures, so force the actual owner while keeping every baseline check.
         return training_paths::paths("sum", &prototype.fixture, &[]);

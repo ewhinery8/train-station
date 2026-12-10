@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn caller_panic_drains_worker_slots_before_returning() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_REVIEW_SLOT_DRAIN",
+        "TS_SLOT_DRAIN",
         "runtime::executor::workers::tests::caller_panic_drains_worker_slots_before_returning",
     ) {
         return;

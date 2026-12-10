@@ -111,7 +111,7 @@ fn a_fused_region_agrees_with_the_eager_call() {
     });
 }
 
-/// Audited contract: an explicit fusion node is the typed operation, whose `Promotion::Pairwise`
+/// Contract: an explicit fusion node is the typed operation, whose `Promotion::Pairwise`
 /// converts a mixed pair to the promoted dtype before inference, so a single-element second
 /// operand reaches `mul` and `div` rounded to the half. Only the `Tensor::{mul, div}` methods read
 /// its original value (ATen's half kernels), so the node equals the call over the converted

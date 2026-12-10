@@ -1,7 +1,7 @@
 //! Force-only half Div pilot. Production body-call counts and exact allocation tails are probed
 //! by the core lib's `ops::div::packed_tests::packed_half_actual_body_and_exact_tail_spans`.
-//! B1–B5 compare these schedules with `strided-direct-serial` on the same completed workload;
-//! include conversion cost, tiny/tail/offset cases and ordinary/subnormal/exceptional values.
+//! The schedules are compared with `strided-direct-serial` on the same completed workload,
+//! including conversion cost, tiny/tail/offset cases and ordinary/subnormal/exceptional values.
 
 use train_station::{
     BuiltinCpuProvider, CpuExecutionOptions, CpuFeatures, DispatchMode, IsaLane, Runtime,

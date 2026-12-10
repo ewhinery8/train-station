@@ -4,7 +4,7 @@
 //! output. A scalar weight is arithmetic: 2 reads + 1 write, against a subtract temporary and a
 //! second pass. A tensor weight is 3 reads + 1 write. Packed same-dtype real floats use the host
 //! SIMD lane; every other layout, including a broadcast and every tail, uses the scalar walk.
-//! AVX-512 is compiled and host-gated. Its timing is hardware-deferred.
+//! AVX-512 is compiled and host-gated.
 
 use crate::dtype::{DtypeIdentity, NumericKind};
 use crate::error::{ErrorKind, TensorError};

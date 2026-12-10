@@ -1,4 +1,4 @@
-//! R03.03b01c: F16 and BF16 `add`, `sub` and `mul` consumers the validation harness does not
+//! F16 and BF16 `add`, `sub` and `mul` consumers the validation harness does not
 //! observe: the in-place forms round the promoted result once and keep the handle, its aliases
 //! and the gradient state, a gradient request names exactly the slots that need one, one leaf
 //! used on both sides accumulates both partials in the half, and a worker budget of one or four

@@ -1,6 +1,6 @@
-//! R03.03c01c: `exp`, `exp2`, `expm1` and their underscore forms on F64, F16 and BF16, and the
+//! `exp`, `exp2`, `expm1` and their underscore forms on F64, F16 and BF16, and the
 //! functional promotion of Bool and every integer to F32, against LibTorch 2.14 at the public
-//! contract. The tables are the bit words of the native probe `r03-03c01c-probe.cpp` over a
+//! contract. The tables are the bit words of the native probe over a
 //! 42-value grid (infinities, both NaN signs, both zeros, subnormals, the overflow and underflow
 //! edges of each format) at six seeds. A finite value or gradient agrees within a few ULP of its
 //! format (LibTorch's own exponentials are 1 ULP); zeros (with their sign), infinities and NaN

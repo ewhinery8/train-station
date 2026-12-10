@@ -350,7 +350,7 @@ pub(in crate::benchmark) fn receipt(
         let hits = text
             .lines()
             .filter_map(|line| {
-                line.strip_prefix("B3G_TUNING origin=synthetic-analytical fixture_hits=")
+                line.strip_prefix("TUNING origin=synthetic-analytical fixture_hits=")
             })
             .try_fold(0u64, |total, value| {
                 value.parse::<u64>().map(|hits| total.saturating_add(hits))
@@ -377,10 +377,7 @@ pub(in crate::benchmark) fn receipt(
 
     let mut total = [0u64; 4];
 
-    for line in text
-        .lines()
-        .filter_map(|line| line.strip_prefix("B3G_STAGES "))
-    {
+    for line in text.lines().filter_map(|line| line.strip_prefix("STAGES ")) {
         let fields: Vec<_> = line.split_whitespace().collect();
 
         if fields.len() != 4 {

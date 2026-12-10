@@ -9,13 +9,11 @@ train-station/tests/provider_configuration/parallel_support.rs | std::env::curre
 train-station/src/runtime/tests/support.rs | "taskset"
 train-station/src/runtime/tests/support.rs | &exe
 train-station-validation/tests/v5.rs | env!("CARGO_BIN_EXE_train-station-validate")
-train-station-validation/tests/training_certificates/main.rs | program
 train-station-validation/src/correctness/artifacts/mod.rs | "git"
 train-station-validation/src/benchmark/promotions/execute.rs | &request.python
 train-station-validation/src/correctness/dtype_half/normalization/tests/runtime/raw_probe.rs | path
 train-station-validation/src/benchmark/memory.rs | executable
 train-station-validation/src/worker/process/tests/finish_tests.rs | "/bin/sh"
-train-station-validation/src/correctness/dtype_half/attention/tests/runtime.rs | path
 train-station-validation/src/worker/process.rs | executable
 train-station-validation/src/worker/process/tests/mod.rs | which_sleep()
 train-station-validation/src/correctness/cast_gradient_typed/tests/tests_native.rs | root.join("target/debug").join(binary)

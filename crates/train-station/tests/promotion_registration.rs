@@ -147,7 +147,7 @@ fn matmul_has_no_promotion_and_in_place_never_changes_the_target_dtype() -> Resu
         .expect_err("mixed matmul");
     assert_eq!(error.kind(), ErrorKind::Dtype);
 
-    // R03.03b01b: an F32 target takes an F64 source as ATen's `canCast` does (computed in F64,
+    // An F32 target takes an F64 source as ATen's `canCast` does (computed in F64,
     // rounded once) and keeps its dtype; a complex source stays refused and changes nothing.
     let mut target = narrow.clone();
     target.add_(&wide)?;

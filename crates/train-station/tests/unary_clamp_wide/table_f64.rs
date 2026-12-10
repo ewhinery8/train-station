@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c12b native probe
-//! (`r03-03c12b-probe.cpp f64`): bit words, zero-extended to u64, of the clamp value
+//! LibTorch 2.14 reference tables from a native probe
+//! (f64): bit words, zero-extended to u64, of the clamp value
 //! and seeded gradients of every input over every bound pair.
 
 pub const INPUTS: &[u64] = &[

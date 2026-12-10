@@ -116,7 +116,7 @@ pub(super) fn uncertain(product: f64, error: f64) -> bool {
 }
 
 /// The shipped nearest-double constant is bracketed by its two neighbors;
-/// the independent rational ln(2) bound is recorded in the experiment evidence.
+/// an independent rational ln(2) bound lies between them.
 #[inline]
 fn logarithm_two() -> Interval {
     Interval {
@@ -226,8 +226,8 @@ fn admit(product: Interval, approximation: f32) -> Evaluation {
     if ordinary && lower.to_bits().abs_diff(upper.to_bits()) <= 2 {
         return Evaluation::Admitted(approximation.clamp(lower, upper));
     }
-    // No native/legacy fallback or certification of a straddling class band.
-    // This deterministic experimental value is visible as Unresolved to tests.
+    // No native fallback or certification of a straddling class band.
+    // This deterministic uncertified value is visible as Unresolved to tests.
     Evaluation::Unresolved(approximation)
 }
 

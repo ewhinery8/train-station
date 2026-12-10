@@ -1,4 +1,4 @@
-//! R03.03b04f01b02a: the gradient, generation and forced-kernel contracts of in-place `fmod_` on
+//! The gradient, generation and forced-kernel contracts of in-place `fmod_` on
 //! a real float target (F32, F64, F16 and BF16) beside `inplace_fmod_destination.rs`: a failed
 //! update keeps the graph, a widening update keeps each gradient in its own dtype, saved values
 //! keep their generation, and every demand and seed (signed, special, saturating) differentiates

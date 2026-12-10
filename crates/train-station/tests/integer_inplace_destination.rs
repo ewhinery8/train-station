@@ -1,5 +1,5 @@
-//! R03.03b01e: in-place `add_`, `sub_` and `mul_` on an integer or Bool target against LibTorch
-//! 2.14's `canCast` rule (native probe `r03-03b01e-probe.cpp`, 396 cells): an integer target
+//! In-place `add_`, `sub_` and `mul_` on an integer or Bool target against LibTorch
+//! 2.14's `canCast` rule (native probe, 396 cells): an integer target
 //! accepts every integer and Bool source, narrowing wraps (two's complement) into the target, a
 //! Bool target accepts only a Bool source (the logical or and and), `sub_` refuses a Bool source,
 //! and a float or complex source is refused. The handle never expands, never changes dtype, and

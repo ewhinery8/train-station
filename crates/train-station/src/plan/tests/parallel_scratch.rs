@@ -14,7 +14,7 @@ use crate::{
 
 fn isolate(name: &str) -> bool {
     crate::runtime::tests::support::run_in_child(
-        ("TS55_SCRATCH_CASE", name),
+        ("TS_SCRATCH_CASE", name),
         &format!("plan::tests::parallel_scratch::{name}"),
     )
 }

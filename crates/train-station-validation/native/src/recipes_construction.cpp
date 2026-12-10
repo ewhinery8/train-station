@@ -236,7 +236,7 @@ at::Tensor run_allocation_recipe(RecipeId recipe_id, std::vector<at::Tensor> con
             throw std::invalid_argument("allocation template disagrees with attributes");
         }
         const auto& source = inputs[0];
-        // S17.00e keeps contiguous outputs; preserve_format is an accepted layout DIV.
+        // Outputs stay contiguous; preserve_format is an accepted layout divergence.
         switch (recipe_id) {
         case RecipeId::EmptyLike:
             output = at::empty_like(source, {}, at::MemoryFormat::Contiguous);

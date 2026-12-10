@@ -4,7 +4,12 @@
 Usage:
   timing_harness.py run JOB [JOB ...]      time the named jobs (alternating Rust, PyTorch)
   timing_harness.py startup                time `import torch`, `python -c pass`, a trivial Rust binary
+                                           (a rustc hello world compiled to $TIMING_SCRATCH/hello)
   timing_harness.py jobs                   list the job names
+
+Run from any directory after `cargo build --release -p train-station-examples --bins`; the
+PyTorch side uses the repository `.venv`. Scratch files go to $TIMING_SCRATCH
+(default /tmp/timing-scratch).
 
 Wall-clock of the whole process, `time.perf_counter` around `subprocess.run`, stdout and stderr
 to a file. Results are appended to results.jsonl (one line per run) and batches.jsonl (one line

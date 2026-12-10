@@ -354,7 +354,7 @@ fn launch_rejection_and_post_enqueue_failure_are_terminal_and_never_replayed() {
 }
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the driver-reported resources.
+#[allow(clippy::print_stderr)] // Prints the driver-reported resources.
 fn entries_use_no_local_memory_and_a_bounded_register_file() {
     let rig = single_rig();
     rig.runtime.enter(|| {
@@ -491,7 +491,7 @@ fn run_mul_add(
 }
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the measured contraction.
+#[allow(clippy::print_stderr)] // Prints the measured contraction.
 fn contraction_control_the_rounded_form_matches_two_roundings_and_a_fused_form_does_not() {
     let context = crate::cuda::context::Context::new(0, "contraction-control").unwrap();
     let count = 1024;

@@ -1,4 +1,4 @@
-//! Q1 timing recipe for B1/B3: F32 `relu(input @ weights + bias)`, width 128,
+//! Timing recipe: F32 `relu(input @ weights + bias)`, width 128,
 //! alternating weight columns +2/-2 and bias +1. Input row `r` contains `r`;
 //! inference reads the shared window starting at row 1, then a private copy
 //! with its first element incremented. One batch-4 warmup precedes batches

@@ -2,10 +2,10 @@
 //! cases.
 //!
 //! Each fixture keeps its own obligation so an F16/BF16 cell is supported only by the exact
-//! case that discharged it. Since the shared single-rounding half switch every cell returns the
-//! independent single-rounding half, also the integer/Bool-half pairs that formerly promoted to
-//! F32; the native conversion equals it except at the BF16 I64/U64 exact integer midpoints. The
-//! incumbent in each fixture is the pre-switch pin and no longer classifies a cell.
+//! case that discharged it. Every cell returns the
+//! independent single-rounding half, including the integer/Bool-half pairs; the native
+//! conversion equals it except at the BF16 I64/U64 exact integer midpoints. The
+//! incumbent in each fixture is the F32-promoted pin and does not classify a cell.
 
 use std::sync::OnceLock;
 

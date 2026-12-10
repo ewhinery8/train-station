@@ -33,11 +33,11 @@ fn div_trunc_backward_f64_seed_wire_rejects_the_old_f32_width() {
 }
 
 #[test]
-fn div_trunc_backward_expectations_keep_detached_historical_and_corrected_distinct() {
+fn div_trunc_backward_expectations_keep_detached_promoted_and_corrected_distinct() {
     let rows = half_rows();
     let mut promoted = 0;
     for row in &rows {
-        for build in [BackwardBuild::Detached, BackwardBuild::PreSwitch] {
+        for build in [BackwardBuild::Detached, BackwardBuild::Promoted] {
             assert_eq!(row.outcome(build), BackwardOutcome::Refused);
             assert_ne!(
                 row.outcome(build),
@@ -55,11 +55,11 @@ fn div_trunc_backward_expectations_keep_detached_historical_and_corrected_distin
                 }
             );
         }
-        if let Some(output) = &row.historical {
+        if let Some(output) = &row.promoted {
             promoted += 1;
-            assert_eq!(row.forward(BackwardBuild::PreSwitch), ("f32", output));
+            assert_eq!(row.forward(BackwardBuild::Promoted), ("f32", output));
             assert_ne!(
-                row.forward(BackwardBuild::PreSwitch),
+                row.forward(BackwardBuild::Promoted),
                 row.forward(BackwardBuild::Detached)
             );
         }

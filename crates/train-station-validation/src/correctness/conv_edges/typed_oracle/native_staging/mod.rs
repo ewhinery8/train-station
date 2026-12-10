@@ -1,4 +1,4 @@
-//! Source-bound native publication expectations under the S17.48 numerical contract.
+//! Source-bound native publication expectations under the numerical contract.
 
 use super::{Targets, gradients_accept, scatter};
 use crate::correctness::SeedCase;

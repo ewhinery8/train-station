@@ -13,7 +13,7 @@ use crate::correctness::oracle::{
 };
 
 fn stride() -> usize {
-    sweep_knob("TS28_SWEEP_STRIDE", 11)
+    sweep_knob("TS_GELU_SWEEP_STRIDE", 11)
 }
 
 fn forward(runtime: &Runtime, kind: Kind, inputs: &[f32]) -> Vec<f32> {

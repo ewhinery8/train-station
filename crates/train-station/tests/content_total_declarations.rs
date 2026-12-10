@@ -1,9 +1,9 @@
-//! R03.04: the failure declarations of the registered operations after the c to i corrections.
+//! The failure declarations of the registered operations.
 //!
 //! `ContentTotal` means a tensor's contents never decide whether an operation fails. Two checks
 //! hold that claim without a LibTorch run:
 //!
-//! * the catalog's `ContentFallible` set is exactly the audited table, and every total
+//! * the catalog's `ContentFallible` set is exactly the expected table, and every total
 //!   operation is a fusion-eligible one (a barrier is derived from the declaration);
 //! * for every dtype of the 17 and every total elementwise operation the typed method has the
 //!   same outcome (success, or the same error kind) on benign values and on the extremes of the
@@ -15,7 +15,7 @@ use train_station::{
     TensorError, default_runtime,
 };
 
-/// The operations whose declared failure is `ContentFallible`, with why (audited 2026-12-03).
+/// The operations whose declared failure is `ContentFallible`, with why.
 /// Everything else registered must be `ContentTotal`.
 const FALLIBLE: &[&str] = &[
     "cast",             // a value outside the target integer range

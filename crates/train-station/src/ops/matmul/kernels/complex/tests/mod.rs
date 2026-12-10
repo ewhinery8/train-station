@@ -371,7 +371,7 @@ fn packed_nonfinite_components_are_bitwise_invariant_across_full_vectors_and_tai
 }
 
 #[test]
-fn unmeasured_packed_schedules_preserve_automatic_selection_and_the_portable_fallback() {
+fn packed_schedules_preserve_automatic_selection_and_the_portable_fallback() {
     for features in [CpuFeatures::ALL, CpuFeatures::NONE] {
         let runtime = Runtime::builder()
             .install(BuiltinCpuProvider)

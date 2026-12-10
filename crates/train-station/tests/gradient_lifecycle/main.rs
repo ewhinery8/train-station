@@ -1,4 +1,4 @@
-//! R03.03h01: the gradient lifecycle facade.
+//! The gradient lifecycle facade.
 //!
 //! `backward` and `backward_with` (seed shape and dtype, retained graph, failure state),
 //! `grad`, `zero_grad` and `gradients` (absent versus zero, accumulation, detached

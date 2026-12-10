@@ -1,6 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c12e native probe
-//! (`r03-03c12e-exact-probe.cpp`): the exact Scalar kinds of clamp, clamp_min and
-//! clamp_max.
+//! LibTorch 2.14 reference tables from a native probe:
+//! the exact Scalar kinds of clamp, clamp_min and clamp_max.
 
 pub const BOUNDS: &[i64] = &[
     i64::MIN, -9007199254740993, -9007199254740992, 0,

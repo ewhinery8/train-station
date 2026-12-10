@@ -8,7 +8,7 @@
 //! the candidate's worker count.
 //!
 //! Needs explicit worker binaries so the candidate stays free of LibTorch:
-//! `TS98_CANDIDATE_WORKER` (built without `libtorch-reference`), `TS98_REFERENCE_WORKER`
+//! `TS_CANDIDATE_WORKER` (built without `libtorch-reference`), `TS_REFERENCE_WORKER`
 //! (defaults to Cargo's test binary) and `TRAIN_STATION_REFERENCE_NATIVE_DIR`.
 #![allow(clippy::print_stdout)] // the verdict table is the evidence
 
@@ -31,10 +31,10 @@ mod group_norm;
 mod gru;
 mod kl;
 mod lifecycle;
+mod lifecycle_export;
 mod lstm;
 mod mlp;
 mod option_rows;
-mod package_d;
 mod plants;
 mod regression;
 mod rnn;
@@ -75,13 +75,13 @@ pub struct Harness {
 }
 
 pub fn candidate_path() -> PathBuf {
-    std::env::var_os("TS98_CANDIDATE_WORKER")
+    std::env::var_os("TS_CANDIDATE_WORKER")
         .map(PathBuf::from)
-        .expect("set TS98_CANDIDATE_WORKER to a candidate built without libtorch-reference")
+        .expect("set TS_CANDIDATE_WORKER to a candidate built without libtorch-reference")
 }
 
 pub fn reference_path() -> PathBuf {
-    std::env::var_os("TS98_REFERENCE_WORKER")
+    std::env::var_os("TS_REFERENCE_WORKER")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_train-station-reference")))
 }

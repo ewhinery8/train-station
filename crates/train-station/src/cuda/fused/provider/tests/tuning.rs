@@ -381,7 +381,7 @@ fn explicit_calls_and_automatic_calls_below_either_gate_launch_no_trials() {
 }
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the event and fenced times.
+#[allow(clippy::print_stderr)] // Prints the event and fenced times.
 fn event_timing_is_evidence_only_free_when_off_and_bounded_by_the_fenced_call_when_on() {
     let off = rig(policy());
     off.runtime.enter(|| {

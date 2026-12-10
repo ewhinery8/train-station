@@ -245,7 +245,7 @@ impl MaskedDtypeScenario {
 
     #[inline]
     pub fn gradient(&self) -> bool {
-        // Density scenarios are forward-only: adjoints reuse these kernels in S17.82.
+        // Density scenarios are forward-only: adjoints reuse these kernels.
         self.percent.is_none()
             && matches!(self.dtype, "f32" | "f64" | "f16" | "bf16" | "c64" | "c128")
     }

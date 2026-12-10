@@ -1136,7 +1136,7 @@ fn attention_output_is_f32_and_the_bool_mask_operand_is_not_an_output_claim() {
         .scaled_dot_product_attention_with(&key, &value, Some(&mask), options)
         .expect("attention with a Bool mask");
 
-    // S17.54 lists the four real floating results. This Bool-mask call stays F32.
+    // The ledger lists the four real floating results. This Bool-mask call stays F32.
     assert_eq!(*domain, ["f32", "f64", "f16", "bf16"]);
     assert_eq!(output.dtype().name(), "f32");
 

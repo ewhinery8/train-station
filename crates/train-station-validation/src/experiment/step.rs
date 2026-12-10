@@ -35,7 +35,7 @@ pub(crate) fn with_stages<T>(body: impl FnOnce() -> T) -> T {
 
     writeln!(
         std::io::stderr().lock(),
-        "B3G_STAGES forward={forward} loss={loss} backward={backward} update={update}"
+        "STAGES forward={forward} loss={loss} backward={backward} update={update}"
     )
     .expect("stage diagnostic receipt must be writable");
 

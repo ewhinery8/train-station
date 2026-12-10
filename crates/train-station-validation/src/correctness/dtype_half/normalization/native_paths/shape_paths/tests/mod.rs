@@ -40,7 +40,7 @@ fn check(
 }
 
 #[test]
-fn n10_affine_position_conflicts_keep_every_slot_and_complete_native_word_gates() {
+fn affine_position_conflicts_keep_every_slot_and_complete_native_word_gates() {
     let cases = crate::correctness::dtype_half::cases("layer_norm").unwrap();
     let scenarios = selected();
     assert_eq!(scenarios.len(), 8);
@@ -184,7 +184,7 @@ fn changed_recipe(fixture: &Fixture) -> Fixture {
 }
 
 #[test]
-fn n10_affine_position_relation_binds_original_fixture_seed_attributes_and_typed_path() {
+fn affine_position_relation_binds_original_fixture_seed_attributes_and_typed_path() {
     let cases = crate::correctness::dtype_half::cases("layer_norm").unwrap();
     for mut scenario in selected() {
         let case = cases

@@ -180,7 +180,7 @@ def decode_checked(
 
 
 def decode_output(encoded: bytes, case_id: str) -> Operand:
-    """The original B2 single F32 forward-output contract."""
+    """The single F32 forward-output contract."""
     outputs, gradients, workers = decode_checked(encoded, case_id)
     if len(outputs) != 1 or gradients:
         raise ValueError("expected one completed forward output")

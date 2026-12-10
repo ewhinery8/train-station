@@ -1,4 +1,4 @@
-//! R03.03g01: metadata getters, the reshape family, `permute`/`transpose`/`expand` and
+//! Metadata getters, the reshape family, `permute`/`transpose`/`expand` and
 //! `narrow`/`slice`/`select`/`unfold`: values and gradients against coordinate references,
 //! argument bounds, strict reshape, empty and heap-rank shapes, and storage aliasing.
 //!

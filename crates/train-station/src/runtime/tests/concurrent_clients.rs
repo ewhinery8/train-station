@@ -1,4 +1,4 @@
-//! Concurrent, nested and shrinking-capacity clients on one shared executor (R06.05).
+//! Concurrent, nested and shrinking-capacity clients on one shared executor.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;

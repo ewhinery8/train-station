@@ -1,5 +1,5 @@
 //! Frozen finite rounded-division backward fixtures and build-specific expectations.
-//! No clock or process is executed here. Current and historical candidates stay detached.
+//! No clock or process is executed here. Detached and promoted candidates refuse backward.
 
 use train_station_validation::worker::{
     CaseRequest, EncodedTensor, RunKind, TimingScope, TimingTicket,
@@ -25,7 +25,7 @@ mod fault_tests;
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(super) enum BackwardBuild {
     Detached,
-    PreSwitch,
+    Promoted,
     Corrected,
     Native,
 }
@@ -56,7 +56,7 @@ pub(super) struct Backward {
     pub(super) seed: EncodedTensor,
     pub(super) gradients: [Option<EncodedTensor>; 2],
     pub(super) operand_dtypes: [String; 2],
-    pub(super) historical: Option<EncodedTensor>,
+    pub(super) promoted: Option<EncodedTensor>,
     published_bytes: u64,
 }
 
@@ -67,10 +67,10 @@ impl Backward {
         self.published_bytes
     }
 
-    /// Historical promotion affects the forward output but never supplies a backward sample.
+    /// F32 promotion changes the forward output but never supplies a backward sample.
     #[inline]
     pub(super) fn forward(&self, build: BackwardBuild) -> (&str, &EncodedTensor) {
-        if let (BackwardBuild::PreSwitch, Some(output)) = (build, &self.historical) {
+        if let (BackwardBuild::Promoted, Some(output)) = (build, &self.promoted) {
             ("f32", output)
         } else {
             (&self.output_dtype, &self.output)
@@ -80,7 +80,7 @@ impl Backward {
     #[inline]
     pub(super) const fn outcome(&self, build: BackwardBuild) -> BackwardOutcome {
         match build {
-            BackwardBuild::Detached | BackwardBuild::PreSwitch => BackwardOutcome::Refused,
+            BackwardBuild::Detached | BackwardBuild::Promoted => BackwardOutcome::Refused,
             BackwardBuild::Corrected | BackwardBuild::Native => BackwardOutcome::Published {
                 bytes: self.published_bytes,
             },
@@ -178,7 +178,7 @@ fn broadcast(shapes: &[Vec<usize>; 2]) -> Vec<usize> {
 fn complete(
     request: CaseRequest,
     (output_dtype, output): (&str, EncodedTensor),
-    historical: Option<EncodedTensor>,
+    promoted: Option<EncodedTensor>,
 ) -> Backward {
     let fixture = Fixture::decode(request.fixture()).unwrap();
     let tracking = request.timing().unwrap().tracking();
@@ -254,7 +254,7 @@ fn complete(
         seed,
         gradients,
         operand_dtypes,
-        historical,
+        promoted,
         published_bytes,
     }
 }
@@ -272,7 +272,7 @@ fn half_row(spec: &Spec, (count, workers, tracking): (usize, u32, u8)) -> Backwa
     let data = [operand(spec, 0, count), operand(spec, 1, count)];
     let values = [data[0].1.clone(), data[1].1.clone()];
     let output = half_expectation(spec.half, &values, spec.rounding());
-    let historical = match super::incumbent_expectation(spec, &values) {
+    let promoted = match super::incumbent_expectation(spec, &values) {
         train_station_validation::correctness::half_quotient::Incumbent::Float32(output) => {
             Some(output)
         }
@@ -316,7 +316,7 @@ fn half_row(spec: &Spec, (count, workers, tracking): (usize, u32, u8)) -> Backwa
                 ticket_shape(spec.operands[1], count),
             ),
     );
-    complete(request, (spec.half, output), historical)
+    complete(request, (spec.half, output), promoted)
 }
 
 pub(super) fn half_rows() -> Vec<Backward> {

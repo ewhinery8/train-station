@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c01e native probe
-//! (`r03-03c01e-probe.cpp c128`, one element per call): bit words, zero-extended to u64 (complex values
+//! LibTorch 2.14 reference tables from a native probe
+//! (c128, one element per call): bit words, zero-extended to u64 (complex values
 //! interleave real and imaginary), of the value and the seeded gradient of abs, neg, exp,
 //! exp2, expm1, log, log2, log10 and log1p over the grid.
 

@@ -144,7 +144,7 @@ pub(super) fn resident_bytes(worker: &IsolatedWorker) -> u64 {
 fn complete_update_live_workers_have_bounded_post_run_retention() {
     for row in rows::rows()
         .into_iter()
-        .filter(|row| super::package_d::selected(row.name))
+        .filter(|row| super::lifecycle_export::selected(row.name))
     {
         for role in [WorkerRole::Candidate, WorkerRole::Reference] {
             let path = if role == WorkerRole::Candidate {

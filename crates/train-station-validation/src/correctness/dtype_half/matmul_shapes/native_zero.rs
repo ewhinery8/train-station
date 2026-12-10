@@ -1,4 +1,4 @@
-//! Frozen N10 vector/singleton-matrix native conflict, observed at one/four threads in both halves.
+//! Vector/singleton-matrix native conflict, observed at one/four threads in both halves.
 //! ATen's mv VJP uses ger/outer/mul and writes -0; its equivalent singleton mm writes +0.
 //! Keep Matmul's declared invariant FMA(+0) chain and compare each complete observed native form.
 //! The adjacent raw-word probe retains both complete paths; this is a scoped standing-policy

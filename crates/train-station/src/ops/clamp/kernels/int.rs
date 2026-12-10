@@ -212,7 +212,7 @@ unsafe impl crate::kernel::Kernel for ClampIntCpuPortableKernel {
 
 macro_rules! candidate {
     ($kernel:ident, $isa:ident, $vector:literal, $body:ty) => {
-        /// Force-only integer clamp SIMD candidate; promotion belongs to B4.
+        /// Integer clamp SIMD kernel, selected only by an explicit configuration.
         #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
         pub struct $kernel;
 

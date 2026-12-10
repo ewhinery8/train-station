@@ -56,7 +56,7 @@ fn assert_last_owner_joins(executor: Arc<CpuExecutor>, run_work: bool) {
 fn shared_and_isolated_last_owners_join_before_state_retirement() {
     if !cfg!(miri)
         && crate::runtime::tests::support::isolate_quiet_process(
-            "TS_T5B_LAST_OWNER",
+            "TS_LAST_OWNER",
             "runtime::executor::worker::tests::shared_and_isolated_last_owners_join_before_state_retirement",
         )
     {
@@ -80,7 +80,7 @@ fn shared_and_isolated_last_owners_join_before_state_retirement() {
 fn default_last_owner_joins_and_the_weak_cache_expires() {
     if !cfg!(miri)
         && crate::runtime::tests::support::isolate_quiet_process(
-            "TS_T5B_DEFAULT_OWNER",
+            "TS_DEFAULT_OWNER",
             "runtime::executor::worker::tests::default_last_owner_joins_and_the_weak_cache_expires",
         )
     {

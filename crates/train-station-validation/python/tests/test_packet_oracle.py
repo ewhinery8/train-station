@@ -1,4 +1,4 @@
-"""W05 permits declared F32 state rounding while structure and supplied bytes stay exact."""
+"""AdamW permits declared F32 state rounding while structure and supplied bytes stay exact."""
 
 import math
 import struct
@@ -47,7 +47,7 @@ class AdamWPacketOracleTests(unittest.TestCase):
         cls.request = parse_request(fixture(1))
         cls.packet = zero_packet()
 
-    def test_w05_preserves_existing_f32_budget_and_independent_state_check(self) -> None:
+    def test_adamw_preserves_existing_f32_budget_and_independent_state_check(self) -> None:
         result = check(self.request, (self.packet,) * 3)
         self.assertGreater(result["compatibility_values"], 0)
         self.assertGreater(result["independent_values"], 0)

@@ -1,14 +1,14 @@
-//! R03.03c01: `abs`, `sign`, `neg`, `square`, `exp`, `exp2`, `expm1`, `log`, `log2`, `log10`,
+//! `abs`, `sign`, `neg`, `square`, `exp`, `exp2`, `expm1`, `log`, `log2`, `log10`,
 //! `log1p` and their underscore forms against LibTorch 2.14 at the public contract on F32. The
-//! tables are the F32 bit patterns of the native probe `r03-03c01-probe.cpp` over a 31-value
+//! tables are the F32 bit patterns of the native probe over a 31-value
 //! special-value grid (infinities, NaN, both zeros, subnormals, the overflow and underflow edges
 //! of the exponentials, the neighbors of 1 and -1) at six seeds (finite, signed zero, infinite,
 //! NaN, negative and a large finite). A finite value or gradient must agree within a few ULP;
 //! zeros, infinities and NaN classes agree exactly, including the sign of a zero.
 //!
 //! Also here: the in-place forms equal the functional forms bit for bit, every other dtype of the
-//! ten F32-only operations is refused without touching the target (LibTorch accepts them; the
-//! recorded domain gap of R03.03c01c to c01e), a tracked leaf is refused, and non-contiguous and
+//! ten F32-only operations is refused without touching the target (LibTorch accepts them; a
+//! known domain gap), a tracked leaf is refused, and non-contiguous and
 //! empty inputs differentiate like the contiguous grid.
 #![allow(clippy::min_ident_chars)]
 mod int_promote;

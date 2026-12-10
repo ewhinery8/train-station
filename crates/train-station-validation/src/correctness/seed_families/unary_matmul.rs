@@ -41,7 +41,7 @@ pub(in crate::correctness) fn tanh_variant(mut case: SeedCase) -> SeedCase {
     case
 }
 
-/// Negative-tail inputs for GELU: the review's `-6..-10`, the wrong-zero thresholds
+/// Negative-tail inputs for GELU: `-6..-10`, the wrong-zero thresholds
 /// (Tanh near `-7.2`, Erf near `-8.375`), the first points past each 1 / 2 ULP limit of the
 /// cancelled form, and the f32 underflow edge of both attributes.
 const GELU_TAIL: [f32; 24] = [

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read results.jsonl and write the CSV and the markdown tables for the timing document."""
+"""Read $TIMING_SCRATCH/results.jsonl; rewrite docs/tutorials/timing_comparison.csv and write the
+markdown tables for the timing document to $TIMING_SCRATCH/tables.md."""
 
 import csv
 import json

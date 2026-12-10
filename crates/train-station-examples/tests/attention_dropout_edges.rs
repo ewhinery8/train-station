@@ -1,4 +1,4 @@
-//! Edge and failure-state audit of composition rows 7-8 (attention, dropout): head
+//! Edge and failure states of attention and dropout: head
 //! divisibility, batch, rank, mask dtype and shape classes, rectangular causal masks, empty
 //! axes, and the rate, mode, key and dtype branches of dropout. A failed call must name its
 //! kind, publish no gradient and leave every parameter as it was.

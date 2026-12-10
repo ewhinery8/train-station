@@ -3,7 +3,7 @@
 //! This extends dtype admission without changing the owner-local normalization schedule.
 //! Dispatch remains outside the element loop; no checkout, copy, or synchronization is added.
 //! Each add reads two encodings and writes one (3 * dtype width logical bytes, arithmetic).
-//! Half formats retain their existing F32 add and per-contribution narrowing. B1–B5 own timing.
+//! Half formats use an F32 add with per-contribution narrowing.
 
 use crate::dtype::{Bf16, C64, C128, Element, F16, F32Storage};
 use crate::ops::shared::lane_ops::canonical_add;

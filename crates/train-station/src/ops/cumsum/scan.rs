@@ -43,7 +43,7 @@ impl Accumulator for f32 {
     }
 }
 
-/// Storage and accumulator contract for the newly supported scan dtypes.
+/// Storage and accumulator contract for the supported scan dtypes.
 pub(crate) trait ScanElement: LaneElement {
     type Acc: Accumulator;
     const ZERO: Self;

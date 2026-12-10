@@ -1,4 +1,4 @@
-//! The retained S17.90 obligations have independent runtime witnesses and sensitive judges.
+//! The parity row obligations have independent runtime witnesses and sensitive judges.
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -68,7 +68,7 @@ fn candidate(scenario: &Scenario) -> WorkerOutcome {
             .leaves
             .iter()
             .map(|leaf| {
-                let leaf = leaf.as_ref().expect("every S17.90 input is requested");
+                let leaf = leaf.as_ref().expect("every parity row input is requested");
                 let gradient = leaf.grad().expect("requested seeded gradient");
                 assert_eq!(gradient.dtype(), leaf.dtype());
                 GradSlot::Defined(encoded(&gradient))
@@ -192,7 +192,7 @@ fn answered_cells_match_independent_values_and_seeded_gradients_and_reject_fault
                 for scenario in scenarios(family) {
                     writeln!(
                         std::io::stderr().lock(),
-                        "S17.90 candidate {} {} order{} {}",
+                        "parity row candidate {} {} order{} {}",
                         scenario.family,
                         scenario.dtype,
                         u32::from(scenario.gradient),

@@ -1,7 +1,7 @@
 //! The C128-source table, oracle and judge against the library run in process on the same
 //! fixtures, wire bytes and attributes the candidate worker receives, the complex F64 leaf and
-//! gradient lane, the executor routing and the C128 table's place after the five earlier shipped
-//! ones.
+//! gradient lane, the executor routing and the C128 table's place after the five preceding
+//! tables.
 use std::collections::BTreeSet;
 
 use train_station::{C128, ErrorKind};

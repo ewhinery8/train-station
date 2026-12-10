@@ -1,4 +1,4 @@
-//! Serial Stack candidate controls; timing and promotion belong to B1/B3.
+//! Serial Stack candidate controls.
 
 use train_station::{BuiltinCpuProvider, CpuExecutionOptions, Runtime, TensorIteratorExt};
 

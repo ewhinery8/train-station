@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c04b native probe
-//! (`r03-03c04b-probe.cpp c64`, one element per call): bit words, zero-extended to u64 (complex values
+//! LibTorch 2.14 reference tables from a native probe
+//! (c64, one element per call): bit words, zero-extended to u64 (complex values
 //! interleave real and imaginary), of the value and the seeded gradient of sqrt, rsqrt,
 //! reciprocal, sin, cos and tan over the grid.
 

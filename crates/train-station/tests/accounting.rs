@@ -2,7 +2,7 @@
 
 //! Measured allocation counts and peak live bytes of JSON export and import.
 //! The binary's only global allocator counts every request on every thread.
-// The measurement rows are the evidence output; the global allocator shim has four arguments.
+// The measurement rows are printed to stdout; the global allocator shim has four arguments.
 #![allow(clippy::too_many_arguments, clippy::print_stdout)]
 mod binary_support;
 use std::io::{self, Write};

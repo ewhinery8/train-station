@@ -1,6 +1,6 @@
-//! R03.03c12e: scalar `clamp`, `clamp_min` and `clamp_max` (and in-place forms) on `u8`, `i8`,
+//! Scalar `clamp`, `clamp_min` and `clamp_max` (and in-place forms) on `u8`, `i8`,
 //! `i16`, `i32`, `i64` and Bool against LibTorch 2.14. The tables are the values of the native
-//! probe `r03-03c12e-probe.cpp` (ATen's own CPU kernels; oneDNN disabled): fifteen whole bounds
+//! probe (ATen's own CPU kernels; oneDNN disabled): fifteen whole bounds
 //! (every pair for `clamp`, each alone for the one-sided forms) over the inputs at each dtype's
 //! edges, the refusal of a bound outside the dtype's range, Bool giving I64, and the float bounds
 //! (fractional, infinite, NaN) that promote the result to F32. The probe's whole bounds are

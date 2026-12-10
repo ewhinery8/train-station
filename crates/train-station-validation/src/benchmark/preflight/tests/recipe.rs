@@ -1,4 +1,4 @@
-//! B3f mechanism proofs; under `libtorch-reference` the three role workers run them and persist
+//! Mechanism proofs; under `libtorch-reference` the three role workers run them and persist
 //! strict replay receipts.
 
 use std::collections::BTreeSet;
@@ -150,12 +150,12 @@ fn functional_item_three_roles_complete_six_retained_requests_and_strictly_repla
         })
         .collect();
 
-    lifecycle_tests::run(&requests, "b3-functional-item");
+    lifecycle_tests::run(&requests, "functional-item");
 }
 
 #[test]
 #[cfg(feature = "libtorch-reference")]
-fn historical_graph_three_roles_complete_five_frozen_mechanisms_and_strictly_replay() {
+fn fusion_graph_three_roles_complete_five_mechanisms_and_strictly_replay() {
     let mut requests = Vec::new();
 
     for recipe in [
@@ -175,7 +175,7 @@ fn historical_graph_three_roles_complete_five_frozen_mechanisms_and_strictly_rep
             staged(
                 (
                     format!(
-                        "b3-historical-graph-{}-{}-{}",
+                        "fusion-graph-{}-{}-{}",
                         recipe[0],
                         recipe[1],
                         recipe.get(2).copied().unwrap_or(0)
@@ -194,7 +194,7 @@ fn historical_graph_three_roles_complete_five_frozen_mechanisms_and_strictly_rep
         );
     }
 
-    lifecycle_tests::run(&requests, "b3-historical-graph");
+    lifecycle_tests::run(&requests, "fusion-graph");
 }
 
 #[test]
@@ -222,7 +222,7 @@ fn practical_smokes_bind_each_frozen_mechanism_and_both_forward_lifecycles() {
 #[test]
 #[cfg(feature = "libtorch-reference")]
 fn practical_three_roles_complete_each_mechanism_and_strictly_replay() {
-    lifecycle_tests::run(&practical::smoke_requests().unwrap(), "b3f-practical");
+    lifecycle_tests::run(&practical::smoke_requests().unwrap(), "practical");
 }
 
 #[test]
@@ -236,7 +236,7 @@ fn construction_three_roles_complete_owned_import_builder_and_fills_and_strictly
         }
     }
 
-    lifecycle_tests::run(&requests, "b3f-construction");
+    lifecycle_tests::run(&requests, "construction");
 }
 
 #[test]
@@ -255,10 +255,7 @@ fn fusion_binding_three_roles_complete_seeded_and_forward_controls_and_strictly_
 
             requests.push(
                 staged(
-                    (
-                        format!("b3f-fusion{fusion}-{}", scope.as_str()),
-                        "graph_probe",
-                    ),
+                    (format!("fusion{fusion}-{}", scope.as_str()), "graph_probe"),
                     Stage::new(
                         words(&[24, 1, 16, fusion]),
                         values_fixture(&[vec![16]], ("f32", u8::from(backward)), false),
@@ -271,7 +268,7 @@ fn fusion_binding_three_roles_complete_seeded_and_forward_controls_and_strictly_
         }
     }
 
-    lifecycle_tests::run(&requests, "b3f-fusion");
+    lifecycle_tests::run(&requests, "fusion");
 }
 
 #[test]
@@ -317,12 +314,12 @@ fn warm_workload_three_roles_complete_twelve_prepared_families_and_strictly_repl
     }
 
     assert_eq!(requests.len(), 12);
-    lifecycle_tests::run(&requests, "b3f-warm-workloads");
+    lifecycle_tests::run(&requests, "warm-workloads");
 }
 
 #[test]
 #[cfg(feature = "libtorch-reference")]
-fn package_d_conditioned_export_resolves_all_frozen_work_and_memory_cells() {
+fn workload_lifecycle_export_resolves_all_frozen_work_and_memory_cells() {
     let Some(directory) = lifecycle_tests::workload_fixtures() else {
         return;
     };
@@ -331,7 +328,7 @@ fn package_d_conditioned_export_resolves_all_frozen_work_and_memory_cells() {
     super::super::workloads::sources(&directory).unwrap();
 
     let mut census = super::super::census::Census::default();
-    super::super::package_d::resolve(&directory, &mut census).unwrap();
+    super::super::workload_lifecycle::resolve(&directory, &mut census).unwrap();
     assert!(!census.unresolved.contains_key("workload-package-D"));
 
     let rows: Vec<_> = census

@@ -4,7 +4,7 @@ use train_station::{ErrorKind, I8_DTYPE, I32_DTYPE, Tensor};
 #[test]
 fn shift_left_in_place_keeps_its_dtype_and_a_failed_call_changes_nothing() {
     // The handle keeps its dtype (ATen's `canCast`): a wider integer count computes in the wider
-    // dtype and the result wraps into the target (R03.03b13), as does a rank-zero count of any
+    // dtype and the result wraps into the target, as does a rank-zero count of any
     // integer dtype; a float count is refused with the handle unchanged.
     let mut target = Tensor::from_slice(&[1i8, 2, 3]).unwrap();
     let wide = Tensor::from_slice(&[1i32, 2, 3]).unwrap();
@@ -37,7 +37,7 @@ fn shift_left_in_place_keeps_its_dtype_and_a_failed_call_changes_nothing() {
 
 #[test]
 fn shift_right_in_place_keeps_its_dtype_and_a_failed_call_changes_nothing() {
-    // As the left shift: a wider integer count updates in place (R03.03b13), a float count is
+    // As the left shift: a wider integer count updates in place, a float count is
     // refused with the handle unchanged, and a rank-zero count of any integer dtype updates.
     let mut target = Tensor::from_slice(&[4i8, 8, -12]).unwrap();
     let wide = Tensor::from_slice(&[1i32, 2, 3]).unwrap();

@@ -221,7 +221,7 @@ fn unicode_spaced_and_long_paths_save_select_and_load_and_an_open_reader_keeps_i
 
     // Unix keeps the replaced inode alive for an open reader, so its checked loads still see
     // the old snapshot while a fresh open sees the new file. Windows share-mode behavior is
-    // native-Windows evidence (R10.02h), not asserted here.
+    // not asserted here.
     #[cfg(unix)]
     {
         let path = root.join("plain").join("snapshot.safetensors");

@@ -279,7 +279,7 @@ fn read_topology(cpus: &[u32]) -> (Box<[CorePlacement]>, Option<u32>, Option<u32
         return (Box::new([]), None, None, false, false);
     }
 
-    // WSL and missing hybrid PMU lists leave classes unknown (D8).
+    // WSL and missing hybrid PMU lists leave classes unknown.
     let class_map = read_core_classes();
     let fallback_class = cpuid_core_class();
     let mut cores = Vec::with_capacity(cpus.len());

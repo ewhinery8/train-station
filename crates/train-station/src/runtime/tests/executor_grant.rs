@@ -113,7 +113,7 @@ fn smaller_client_budget_binds_a_serial_schedule() {
 #[cfg(feature = "parallel")]
 fn exact_subset_covers_ranks_and_keeps_sibling_bounds() {
     if isolate_quiet_process(
-        "TS_STEP75_SUBSET",
+        "TS_GRANT_SUBSET",
         "runtime::tests::executor_grant::exact_subset_covers_ranks_and_keeps_sibling_bounds",
     ) {
         return;
@@ -203,7 +203,7 @@ fn exact_subset_covers_ranks_and_keeps_sibling_bounds() {
 #[cfg(feature = "parallel")]
 fn restricted_numeric_bodies_run_on_cpu_zero() {
     if isolate_quiet_process(
-        "TS_STEP75_AFFINITY",
+        "TS_GRANT_AFFINITY",
         "runtime::tests::executor_grant::restricted_numeric_bodies_run_on_cpu_zero",
     ) {
         return;

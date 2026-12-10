@@ -5,7 +5,7 @@
 //! judge (non-finite oracle values, signed zeros) use the same `ulp_distance`
 //! metric against the 2 ULP VJP limit. Every ISA must match the scalar bits.
 //!
-//! `TS89_SWEEP_STRIDE=1` runs the tail sweeps at full density for closing evidence.
+//! `TS_TRIG_VJP_SWEEP_STRIDE=1` runs the tail sweeps at full density.
 
 mod atan2;
 mod unary;

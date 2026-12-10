@@ -24,7 +24,7 @@ impl TrialSlot {
     pub(crate) fn cap() -> usize {
         // Lib tests share one process: only an isolated child sees the real cap.
         #[cfg(test)]
-        if std::env::var_os("TS_STEP75").is_none() {
+        if std::env::var_os("TS_EXECUTOR_CHILD").is_none() {
             return usize::MAX / 2;
         }
         (CpuExecutor::process_capacity() / 4).max(1)

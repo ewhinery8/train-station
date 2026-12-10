@@ -1,4 +1,4 @@
-//! W05 permits its public primitive rounding; packet structure and supplied gradients stay exact.
+//! AdamW permits its public primitive rounding; packet structure and supplied gradients stay exact.
 
 use super::{CheckStatus, ComparisonPolicy, compare_values, encoded, shape};
 

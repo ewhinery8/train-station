@@ -71,7 +71,7 @@ fn exponent_tangent_zero_sign_and_finite_zero_seed_are_exact() {
         }
     }
 
-    // Historical native/TS wrong-sign zero, separate from finite ULP scoring.
+    // Wrong-sign zero of the native computation, separate from finite ULP scoring.
     assert_eq!(
         admitted((2.0, f32::from_bits(0xc314_ffff), -0.25)).to_bits(),
         0x8000_0000

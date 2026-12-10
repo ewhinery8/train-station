@@ -1,6 +1,6 @@
 //! AVX-512F F64 register tiles: 14 rows × 16 columns (28 accumulators + 2 B + 1 broadcast =
 //! 31 of 32 registers). Compiled on every x86 build; executed only where the host has
-//! AVX-512F with FMA (hardware-validation backlog).
+//! AVX-512F with FMA.
 //!
 //! Every shape up to 14×16, partial tiles and live strides included, is one monomorphized
 //! tile; column tails use `k`-masked loads and stores, so no lane outside the tile is read.

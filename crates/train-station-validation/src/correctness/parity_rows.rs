@@ -1,4 +1,4 @@
-//! Supported-domain rows for the cells S17.90 closes. The family name is the operation, so the
+//! Supported-domain rows for the parity cells. The family name is the operation, so the
 //! row attaches to that operation's grid cell.
 
 use super::{CheckKind, LedgerRow, ObligationKind, ReferenceNote};

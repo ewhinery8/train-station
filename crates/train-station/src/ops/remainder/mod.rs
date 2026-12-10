@@ -59,8 +59,8 @@ pub use kernels::{
 /// [`FailureBehavior::ContentFallible`].
 ///
 /// The vector lane of ATen answers NaN where the finite quotient overflows; this operation does
-/// not copy that lane, and every finite pair has the scalar answer (the P3f exception, as for
-/// `fmod`).
+/// not copy that lane, and every finite pair has the scalar answer, as for
+/// `fmod`.
 ///
 /// In-place [`Tensor::remainder_`] is snapshot rebind, not storage mutation.
 ///

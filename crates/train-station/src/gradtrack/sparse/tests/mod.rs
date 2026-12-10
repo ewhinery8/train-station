@@ -1,17 +1,15 @@
-//! I6 candidate: remove only idempotent zero additions, preserving seeded add order.
+//! Alternative normalization: remove only idempotent zero additions, preserving seeded add order.
 //!
-//! The candidate visits the previous item rather than the parent complement. Membership
-//! division/branches can lose on tiny or dense items; production keeps the immediate
-//! incumbent until B1–B5 compare completed backward, including those controls. Counters
-//! measure normalization visits, not elapsed time or DRAM traffic. Both paths retain one
-//! parent-sized checkout; no extra item buffers or persistent metadata ship.
+//! The alternative visits the previous item rather than the parent complement. Membership
+//! division/branches can lose on tiny or dense items, so production keeps the
+//! outside-region normalization. Counters measure normalization visits, not elapsed time or
+//! DRAM traffic. Both paths retain one parent-sized checkout; no extra item buffers or
+//! persistent metadata are used.
 //!
-//! Arithmetic: on a switch from P to Q in an M-cell parent, the candidate makes |P|
-//! membership checks and normalizes |P minus Q| cells, versus M - |Q| incumbent cells.
-//! Each normalization reads and writes one encoded value (2 * dtype width logical bytes).
-//! The loop stays portable and owner-local. Hardware throughput and crossover are unmeasured;
-//! accept a default only after matched timing of alternating, same-family and tiny dense
-//! backward establishes a win without a repeatable incumbent loss.
+//! Arithmetic: on a switch from P to Q in an M-cell parent, the alternative makes |P|
+//! membership checks and normalizes |P minus Q| cells, versus M - |Q| cells for the
+//! production path. Each normalization reads and writes one encoded value (2 * dtype
+//! width logical bytes). The loop stays portable and owner-local.
 
 pub(super) mod iteration;
 

@@ -1,4 +1,4 @@
-//! Generated from `r03-03d09-probe-output.txt` (LibTorch 2.14): F32 results as IEEE bit patterns.
+//! Generated from a LibTorch 2.14 probe: F32 results as IEEE bit patterns.
 
 pub(crate) const PROBE: &[(&str, &[u32])] = &[
     ("norm mix p0", &[0x40400000]),

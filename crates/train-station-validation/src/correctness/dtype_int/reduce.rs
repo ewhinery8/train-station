@@ -255,7 +255,7 @@ pub(super) fn family(family: &str) -> Vec<Scenario> {
     }
 
     if family == "mean_int" {
-        // DIV (S17.00e): modular integer mean publishes F32. The pinned refusal applies
+        // Divergence: modular integer mean publishes F32. The pinned refusal applies
         // to value and axis-error fixtures alike; a supported error row would otherwise
         // mask the ReferenceGap of the whole dtype cell in the generated ledger.
         for row in &mut rows {

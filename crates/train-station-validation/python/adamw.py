@@ -1,4 +1,4 @@
-"""B5's heterogeneous AdamW public separate/in-place reference lifecycles."""
+"""Heterogeneous AdamW public separate/in-place reference lifecycles."""
 
 import math
 import struct
@@ -44,10 +44,10 @@ def coefficients(step: int) -> tuple[float, ...]:
 class PreparedAdamW:
     def __init__(self, words: tuple[int, ...], inputs: list["torch.Tensor"], torch: ModuleType):
         if len(words) != 4 or words[:2] != (26, 1) or words[2] > 2 or words[3] > 3:
-            raise ValueError("B5 AdamW requires opcode 26, revision 1, variant and control")
+            raise ValueError("AdamW requires opcode 26, revision 1, variant and control")
         _, _, variant, control = words
         if len(inputs) != 60:
-            raise ValueError("B5 AdamW requires 12 parameters and four sets of 12 gradients")
+            raise ValueError("AdamW requires 12 parameters and four sets of 12 gradients")
         for ordinal, input in enumerate(inputs):
             if (
                 input.dtype != torch.float32
@@ -56,14 +56,14 @@ class PreparedAdamW:
                 or not input.is_contiguous()
                 or input.storage_offset()
             ):
-                raise ValueError("B5 AdamW input shape/dtype/layout mismatch")
+                raise ValueError("AdamW input shape/dtype/layout mismatch")
             if (
                 ordinal >= 12
                 and ordinal % 12 == 10
                 and control & 2
                 and input.view(torch.int32).ne(0).any().item()
             ):
-                raise ValueError("B5 AdamW present-zero gradient must contain positive zero")
+                raise ValueError("AdamW present-zero gradient must contain positive zero")
         self._torch, self._inputs = torch, inputs
         self._variant, self._control = variant, control
         self._parameters = [input.clone() for input in inputs[:12]]

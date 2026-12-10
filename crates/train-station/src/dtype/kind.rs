@@ -280,7 +280,7 @@ const fn integer_identities<const N: usize>(first: usize) -> [DtypeIdentity; N] 
     identities
 }
 
-/// The kind a distinct pair promotes to (Astra section 5), or `None` when an explicit cast is needed.
+/// The kind a distinct pair promotes to, or `None` when an explicit cast is needed.
 ///
 /// Bool takes part as U8. Either F64 gives F64, else either F32 gives F32, else an integer or Bool
 /// with an `F16` or `Bf16` gives that half and the two halves give F32. Integers of one
@@ -289,7 +289,7 @@ const fn integer_identities<const N: usize>(first: usize) -> [DtypeIdentity; N] 
 /// kind itself; Bool plus Bool giving Bool is arithmetic inference, not catalog promotion. The
 /// table ignores rank; `Catalog::result_dtype` applies ATen's rule that a rank-zero operand does
 /// not outrank a dimensioned one inside a category. Bool is the unsigned byte here, as the pair
-/// of Bool and `i8` giving `i16` (a declared divergence, plan 39 D7).
+/// of Bool and `i8` giving `i16` (a declared divergence).
 pub(crate) const fn promote(first: NumericKind, second: NumericKind) -> Option<NumericKind> {
     use NumericKind::{F32, F64};
 

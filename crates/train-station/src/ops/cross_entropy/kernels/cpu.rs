@@ -187,8 +187,8 @@ unsafe impl Kernel for CrossEntropyKernel {
         if legacy || self.0.is_none() {
             return candidates;
         }
-        // Preserve the existing force-by-kernel scalar behavior. The new vector body
-        // requires its named schedule until the performance owner promotes it.
+        // Keep the scalar behavior for a forced kernel. The vector body runs only when its
+        // named schedule is requested.
         let mut result = elementwise_candidates(ElementwiseSpec {
             isa: IsaLane::Scalar,
             span: LiveSpan::Packed,

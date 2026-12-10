@@ -1,5 +1,5 @@
-//! R03.03c12e: the exact Scalar kinds of `clamp`, `clamp_min` and `clamp_max` against LibTorch
-//! 2.14 (tables from the native probe `r03-03c12e-exact-probe.cpp`, oneDNN disabled): a 64-bit
+//! The exact Scalar kinds of `clamp`, `clamp_min` and `clamp_max` against LibTorch
+//! 2.14 (tables from the native probe, oneDNN disabled): a 64-bit
 //! integer Scalar beyond 2^53 stays exact on I64 and is converted directly (not through a double)
 //! for F32, and a whole-valued floating Scalar, or a mixed pair, promotes an integer or Bool tensor
 //! to F32 like any floating Scalar.

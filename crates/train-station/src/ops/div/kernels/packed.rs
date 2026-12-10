@@ -1,5 +1,5 @@
-//! Force-only packed half Div schedules. The scalar incumbent remains automatic until B1–B5
-//! compare completed calls, including the existing half adapters' F32 conversions.
+//! Packed half Div schedules, selected only by an explicit configuration. Automatic selection
+//! keeps the scalar schedule, including the existing half adapters' F32 conversions.
 
 use crate::dtype::{BF16_DTYPE, Bf16, F16, F16_DTYPE};
 use crate::error::TensorError;

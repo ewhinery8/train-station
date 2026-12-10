@@ -393,7 +393,7 @@ pub(in crate::correctness) fn scenarios(family: &str) -> Vec<ViewScenario> {
         }
 
         if family == "unfold" && matches!(dtype, "f16" | "bf16") {
-            // Preserve the former single-round counterexample: the stable pinned
+            // Single-round counterexample: the stable pinned
             // scalar_t += contract rounds each ascending-window addition to half.
             scenarios.push(ViewScenario {
                 name: format!("{PREFIX}{dtype}_round_once_conflict"),

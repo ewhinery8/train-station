@@ -103,7 +103,7 @@ pub(super) enum Evaluation {
 }
 
 impl Evaluation {
-    /// Unresolved values remain experimental; admission tests block acceptance.
+    /// Unresolved values remain uncertified; admission tests block acceptance.
     #[inline]
     pub(super) fn value(self) -> f32 {
         match self {

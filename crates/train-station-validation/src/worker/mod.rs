@@ -44,7 +44,7 @@ mod wire;
 
 pub use doctor::file_sha256;
 
-/// Binds a literal Package D warm request to its prepared immutable stage.
+/// Binds a literal warm workload request to its prepared immutable stage.
 ///
 /// # Errors
 /// Rejects requests outside the existing four-update F32 workload timing contract.

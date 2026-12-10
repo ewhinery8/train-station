@@ -1,4 +1,4 @@
-//! High-precision composition for the new dtype cells. Half saves and adjoints
+//! High-precision composition for the F64 and half dtype cells. Half saves and adjoints
 //! stay in F32 until the final output or leaf-gradient conversion.
 
 use crate::operation::shape::attention_shape_buffer;

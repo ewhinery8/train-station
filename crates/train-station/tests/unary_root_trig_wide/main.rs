@@ -1,10 +1,10 @@
-//! R03.03c04a: `sqrt`, `rsqrt`, `reciprocal`, `sin`, `cos`, `tan` and their underscore forms on F64, F16
-//! and BF16, and the functional promotion of Bool and every integer to F32, against LibTorch 2.14 at
-//! the public contract. The tables are the bit words of the native probe `r03-03c04a-probe.cpp`
-//! over a 64-value grid (infinities, both NaN signs, both zeros, subnormals, multiples of pi, the
-//! tan poles, arguments up to the largest finite value and the overflow edges of each format) at six
-//! seeds. A finite value or gradient agrees within a few ULP of its format; zeros (with their sign),
-//! infinities and NaN agree exactly.
+//! `sqrt`, `rsqrt`, `reciprocal`, `sin`, `cos`, `tan` and their underscore forms on F64, F16
+//! and BF16, and the functional promotion of Bool and every integer to F32, against LibTorch 2.14
+//! at the public contract. The tables are the bit words of the native probe over a 64-value grid
+//! (infinities, both NaN signs, both zeros, subnormals, multiples of pi, the tan poles, arguments
+//! up to the largest finite value and the overflow edges of each format) at six seeds. A finite
+//! value or gradient agrees within a few ULP of its format; zeros (with their sign), infinities and
+//! NaN agree exactly.
 //!
 //! Also here: the in-place forms equal the functional forms, every prefix of the grid (each
 //! vector tail) and a transposed view equal the full grid bit for bit, the empty shape keeps its

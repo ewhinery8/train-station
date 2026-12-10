@@ -217,9 +217,9 @@ fn an_empty_source_publishes_an_empty_f16_gradient() {
     }
 }
 
-/// An F16 leaf accepts `slice`, `expand` and `transpose` while tracked (probed at selection:
-/// unlike an F64 leaf, whose slice is refused by the F32-only adjoint, the half adjoint exists),
-/// so the offset case slices the tracked leaf itself and the rest of the leaf gets zero.
+/// An F16 leaf accepts `slice`, `expand` and `transpose` while tracked (unlike an F64 leaf, whose
+/// slice is refused by the F32-only adjoint, the half adjoint exists), so the offset case slices
+/// the tracked leaf itself and the rest of the leaf gets zero.
 #[test]
 fn offset_expanded_and_transposed_sources_scatter_the_gradient_to_their_leaf() {
     for target in TARGETS {

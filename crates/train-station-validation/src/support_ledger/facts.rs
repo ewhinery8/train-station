@@ -1,9 +1,9 @@
 //! Registry facts read through the public catalog API, independent of the ledger.
 //!
-//! Eager constant and S17.65 allocation/like APIs are not registered operations or kernels. Their
+//! Eager constant and allocation/like APIs are not registered operations or kernels. Their
 //! typed construction rows form ledger-only entries, with no constructor derivative claim.
-//! Numeric cast keeps its existing 17 source cells and six differentiable source cells;
-//! S17.68 adds two kernel registrations, without inventing new dtype obligations.
+//! Numeric cast has 17 source cells and six differentiable source cells; two further kernel
+//! registrations add no new dtype obligations.
 
 use train_station::{DeviceDomain, DtypeDomain};
 

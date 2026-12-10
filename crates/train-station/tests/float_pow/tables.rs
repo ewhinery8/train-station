@@ -1,5 +1,5 @@
-//! LibTorch 2.14 `pow` reference tables from the R03.03b05 native probe (`r03-03b05-probe.cpp`,
-//! output `r03-03b05-probe-output.txt`): F32 bit patterns for the base x exponent special-value grid.
+//! LibTorch 2.14 `pow` reference tables from a native probe:
+//! F32 bit patterns for the base x exponent special-value grid.
 
 pub const BASES: &[u32] = &[
     0xff800000, 0xc0000000, 0xbf800000, 0xbf000000, 0x80000000, 0x00000000, 0x3f000000, 0x3f800000,

@@ -1,7 +1,5 @@
-//! O6: exact F32 tail rounding, independently of LibTorch's overflowing F32 exponential.
-//!
-//! S17.15 (`da43f882`) already repaired the shared forward body; S17.81 (`31944358`)
-//! retains wide seeded slopes. These fixtures prevent premature intermediate narrowing.
+//! Exact F32 tail rounding, independently of LibTorch's overflowing F32 exponential. The
+//! shared forward body and the wide seeded slopes must not narrow an intermediate value early.
 
 use train_station::{BuiltinCpuProvider, CpuFeatures, DispatchMode, Runtime, Tensor};
 

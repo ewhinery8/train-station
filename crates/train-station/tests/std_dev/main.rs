@@ -1,7 +1,7 @@
-//! `std` forward and gradient on the public API (R03.02f08): the value is the F32 square root of
+//! `std` forward and gradient on the public API: the value is the F32 square root of
 //! the variance, so it inherits the `n <= correction` divisor-zero domain, and the gradient is
 //! ATen's `std_backward`: `var_backward` applied to `seed / (2 * std)`, zero where `std == 0`. The
-//! literal rows are native LibTorch 2.14 observations (`r03-02f08-std-probe.txt`). The forward
+//! literal rows are native LibTorch 2.14 observations. The forward
 //! tests are here; gradients are in `gradient` and `layouts`.
 mod gradient;
 mod layouts;

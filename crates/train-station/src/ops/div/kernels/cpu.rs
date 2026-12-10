@@ -37,7 +37,8 @@ fn divide<L: LaneOps>(left: L, right: L) -> L {
     left.div(right)
 }
 
-// Keep the shared half driver's incumbent schedules. Only Div adds the force-only pilot.
+// Keep the shared half driver's schedules. Only Div adds packed half schedules that need an
+// explicit configuration.
 macro_rules! div_kernel {
     ($kernel:ident, $isa:expr) => {
         /// CPU true division over F32, F16 and BF16 storage.

@@ -1,17 +1,16 @@
-//! R03.03b02b: in-place `div_` on a real float target (F32 and F64, and the permission matrix of
-//! the half targets) against LibTorch 2.14's `canCast` rule (native probe
-//! `r03-03b02b-probe.cpp`): the quotient is computed in the promoted dtype and rounds once into
-//! the target, so a wider real float or any integer or Bool source is accepted and a complex
-//! source is refused. The handle never expands, never changes dtype, keeps its value when the
-//! call fails, and a zero divisor publishes the IEEE quotient. An integer or Bool target keeps
-//! its refusal (its timing is the integer row of `div_`).
+//! In-place `div_` on a real float target (F32 and F64, and the permission matrix of
+//! the half targets) against LibTorch 2.14's `canCast` rule (native probe): the quotient is
+//! computed in the promoted dtype and rounds once into the target, so a wider real float or any
+//! integer or Bool source is accepted and a complex source is refused. The handle never expands,
+//! never changes dtype, keeps its value when the call fails, and a zero divisor publishes the IEEE
+//! quotient. An integer or Bool target keeps its refusal (its timing is the integer row of `div_`).
 #![allow(clippy::min_ident_chars)]
 use train_station::{
     BF16_DTYPE, BOOL_DTYPE, C64_DTYPE, C128_DTYPE, Dtype, ErrorKind, F16_DTYPE, F32_DTYPE,
     F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, Tensor, TensorError, U8_DTYPE, no_grad,
 };
 
-/// The probe covers the half targets too: they follow the same rule (b02c owns their other rows).
+/// The probe covers the half targets too: they follow the same rule.
 const TARGETS: [&Dtype; 4] = [&F32_DTYPE, &F64_DTYPE, &F16_DTYPE, &BF16_DTYPE];
 const SOURCES: [&Dtype; 12] = [
     &F32_DTYPE,

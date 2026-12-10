@@ -1,4 +1,4 @@
-//! S17.81 saved-input F32 slope accuracy, separate from compatibility with native autograd.
+//! Saved-input F32 slope accuracy, separate from compatibility with native autograd.
 
 use train_station::{BackwardOptions, Tensor};
 

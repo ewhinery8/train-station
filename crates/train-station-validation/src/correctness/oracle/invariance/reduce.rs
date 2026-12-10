@@ -5,8 +5,8 @@
 //! and the issued bytes of the output the operation publishes (Bool for the masks, I64 for the
 //! index reductions). The output layout and dtype come from the operation's own result, never
 //! from a copy of its shape rule here. A fixture whose operation fails lists nothing (the
-//! baseline case already reported that failure); attributes that do not decode keep the
-//! historical last-axis, drop-axis default of callers that carry no options.
+//! baseline case already reported that failure); attributes that do not decode default
+//! to the last axis, dropping it, like callers that carry no options.
 
 use train_station::{
     CPU_DEVICE, ConfigurationQuery, KernelSignature, Numerics, ReduceOptions, Tensor, TensorSpec,

@@ -3,7 +3,7 @@ use crate::gradtrack::dark_territory;
 use crate::tensor::Tensor;
 use crate::{enable_grad, is_grad_enabled, no_grad, set_grad_enabled};
 
-// Reuse the O3 backend without exposing test machinery in the library API.
+// Reuse the device-submission test backend without exposing test machinery in the library API.
 #[allow(dead_code)]
 mod device_support {
     use crate as train_station;

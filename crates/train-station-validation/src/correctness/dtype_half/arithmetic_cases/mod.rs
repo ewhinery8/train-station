@@ -1,9 +1,8 @@
 //! The independent half `add`/`sub`/`mul`/`div` fixtures as ledger obligations and seed cases.
 //!
-//! Every fixture has a forward case. Since the shared single-rounding half switch every accepted
-//! fixture
-//! returns the independent single-rounding half, also the integer/Bool-half pairs that formerly
-//! promoted to F32; the native conversion equals it except at the BF16 I64/U64 exact integer
+//! Every fixture has a forward case. Every accepted
+//! fixture returns the independent single-rounding half, including the integer/Bool-half
+//! pairs; the native conversion equals it except at the BF16 I64/U64 exact integer
 //! midpoints, and the native ABI does not carry I128/U128. A refused fixture (a Bool subtraction)
 //! is an expected-error case that both the core and LibTorch answer with a dtype error. A fixture
 //! also has one seeded VJP case per seed, with every floating operand

@@ -9,7 +9,7 @@ use crate::correctness::oracle::int_cast::numeric;
 use crate::correctness::oracle::int_exact::Wide;
 
 /// Pairs of dtypes that promote to an integer dtype (Astra section 5). `bool` with `i8` or
-/// `i16` is the recorded divergence from LibTorch (D7).
+/// `i16` is the recorded divergence from LibTorch (the i16 promotion divergence).
 const PROMOTING: [(&str, &str); 17] = [
     ("i32", "i64"),
     ("i8", "u8"),
@@ -33,7 +33,7 @@ const PROMOTING: [(&str, &str); 17] = [
 /// A dimensioned operand and a rank-zero one of another integer dtype (ATen's `result_type`: the
 /// rank-zero operand does not outrank the dimensioned one inside the integer category, so the
 /// dimensioned dtype wins and the scalar wraps into it). `bool` as the vector with an `i8` scalar
-/// promotes by the table to `i16` (D7: LibTorch gives `i8`); `u128` and `i128` have no LibTorch
+/// promotes by the table to `i16` (the i16 promotion divergence: LibTorch gives `i8`); `u128` and `i128` have no LibTorch
 /// dtype.
 const RANK_ZERO: [(&str, &str); 14] = [
     ("i32", "i64"),

@@ -1,11 +1,10 @@
 //! The `logaddexp` evidence: the independent oracle against 160-digit Decimal rows, the
-//! real score gates against the 9 October arithmetic on unequal pairs near the zero crossing,
+//! real score gates against the naive arithmetic on unequal pairs near the zero crossing,
 //! and sweeps through the public Tensor API on every ISA.
 //!
-//! The rows come from the maintainers' `ts97-logaddexp/make_fixtures.py` evidence script
-//! (not in the repository; pure Python `decimal`; no libm, no shared code with the oracle or
-//! the kernel).
-//! `TS97_SWEEP_SCALE=<n>` multiplies the sweep densities for closing evidence.
+//! The rows are generated with pure Python `decimal`: no libm, no shared code with the oracle
+//! or the kernel.
+//! `TS_LOGADDEXP_SWEEP_SCALE=<n>` multiplies the sweep densities.
 
 use train_station::{BackwardOptions, Runtime, Tensor};
 
@@ -22,7 +21,7 @@ pub(in super::super) const SEARCH_LOWER: u32 = 0x8000_0001;
 pub(in super::super) const SEARCH_UPPER: u32 = 0xbf33_3333;
 
 pub(in super::super) fn scale() -> usize {
-    sweep_knob("TS97_SWEEP_SCALE", 1)
+    sweep_knob("TS_LOGADDEXP_SWEEP_SCALE", 1)
 }
 
 pub(in super::super) fn forward(runtime: &Runtime, left: &[f32], right: &[f32]) -> Vec<f32> {
@@ -121,8 +120,8 @@ fn oracle_rounds_to_the_decimal_rows_and_names_one_f32() {
     }
 }
 
-/// The 9 October evaluation: one f64 `larger + ln_1p(exp(-gap))` rounded to f32.
-fn nine_october(left: f32, right: f32) -> f32 {
+/// The naive evaluation: one f64 `larger + ln_1p(exp(-gap))` rounded to f32.
+fn naive_forward(left: f32, right: f32) -> f32 {
     let (left, right) = (f64::from(left), f64::from(right));
     (left.max(right) + (-(left - right).abs()).exp().ln_1p()) as f32
 }
@@ -130,8 +129,8 @@ fn nine_october(left: f32, right: f32) -> f32 {
 /// Unequal operands near the zero crossing: the cancelled formula is hundreds of ULPs off, the
 /// real `score_forward` gate rejects it, and it accepts the Decimal value with 0 ULP.
 #[test]
-fn nine_october_arithmetic_fails_the_real_forward_gate_on_unequal_pairs() {
-    let review = [
+fn naive_arithmetic_fails_the_real_forward_gate_on_unequal_pairs() {
+    let pairs = [
         (0xbc62_5145u32, 0xc089_3fa8u32, 0xa881_91c0u32),
         (0xbe4f_7861, 0xbfd9_1915, 0x2ac7_8177),
         (0xbef2_10a7, 0xbf79_e922, 0xab88_d2d5),
@@ -139,7 +138,7 @@ fn nine_october_arithmetic_fails_the_real_forward_gate_on_unequal_pairs() {
 
     let mut worst = 0;
 
-    for (left, right, truth) in review {
+    for (left, right, truth) in pairs {
         let inputs = [vec![f32::from_bits(left)], vec![f32::from_bits(right)]];
         let shapes = [vec![1], vec![1]];
 
@@ -154,7 +153,7 @@ fn nine_october_arithmetic_fails_the_real_forward_gate_on_unequal_pairs() {
         assert_eq!(neighbor.status(), OracleStatus::Pass);
         assert_eq!(neighbor.max_ulp(), Some(1));
 
-        let mutant = score(nine_october(inputs[0][0], inputs[1][0]));
+        let mutant = score(naive_forward(inputs[0][0], inputs[1][0]));
         assert_eq!(
             mutant.status(),
             OracleStatus::Fail,
@@ -168,7 +167,7 @@ fn nine_october_arithmetic_fails_the_real_forward_gate_on_unequal_pairs() {
         worst = worst.max(mutant.max_ulp().unwrap_or(0));
     }
 
-    assert!(worst >= 448, "the review's worst pair reaches {worst} ULP");
+    assert!(worst >= 448, "the worst pair reaches {worst} ULP");
 }
 
 /// The cancelled formula on every row of the near-zero band, each failing or passing through
@@ -179,7 +178,7 @@ fn the_real_gate_agrees_with_the_decimal_distance_for_the_cancelled_formula() {
 
     for row in ROWS {
         let (left, right) = (f32::from_bits(row[0]), f32::from_bits(row[1]));
-        let mutant = nine_october(left, right);
+        let mutant = naive_forward(left, right);
         let distance = ulp_distance(mutant, f32::from_bits(row[2]), SignedZeroRule::Ignore);
 
         let report = score_forward(

@@ -162,8 +162,8 @@ fn half_fmod_ieee_edges_zero_divisors_and_converted_scalars() {
 
 /// In-place forms of half `fmod`: `fmod_` agrees with the functional form, the snapshot leaves
 /// earlier handles unchanged, and a failed call (wrong dtype or shape) leaves the previous value in
-/// place. `%` and `%=` are the floor `remainder`, which answers the half floor rule
-/// (R03.02d06m01), never the truncating `fmod` answer.
+/// place. `%` and `%=` are the floor `remainder`, which answers the half floor rule,
+/// never the truncating `fmod` answer.
 #[test]
 fn half_fmod_in_place_forms_and_failed_update_state() {
     for dtype in [&F16_DTYPE, &BF16_DTYPE] {
@@ -201,7 +201,7 @@ fn half_fmod_in_place_forms_and_failed_update_state() {
         assert_eq!(values(&target), [5.0]);
         let mut target = left.clone();
 
-        // A wider real float is accepted (ATen's `canCast`, R03.03b04f01b02a): the remainder is
+        // A wider real float is accepted (ATen's `canCast`): the remainder is
         // computed in F32 and rounds once into the half. A complex divisor is refused.
         let mut wider = left.clone();
         wider

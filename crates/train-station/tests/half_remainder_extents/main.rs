@@ -1,4 +1,4 @@
-//! R03.03b04c: F16 and BF16 `remainder` and `remainder_` at the shape, class, state and schedule
+//! F16 and BF16 `remainder` and `remainder_` at the shape, class, state and schedule
 //! limits that `half_remainder.rs`, `half_dtypes/main.rs` and the validation fixtures leave out.
 //! ATen has one half floor-remainder body (`mod = fmod(a, b)`, then `mod + b` when the modulus is
 //! nonzero and its sign differs from the divisor's), so unlike `div_trunc` there is no

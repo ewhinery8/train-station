@@ -1,4 +1,4 @@
-//! Admission and prelaunch-failure controls for the force-only Stack pilot.
+//! Admission and prelaunch-failure controls for the explicitly selected Stack row schedule.
 
 use crate::kernel::{
     ConfigurationQuery, ConfigurationSet, Kernel, KernelCall, KernelInput, KernelOutput,

@@ -415,11 +415,11 @@ fn outcome_rows(name: &str, outcome: WorkerOutcome) -> Vec<Vec<u8>> {
 
 fn worker(role: WorkerRole) -> IsolatedWorker {
     let path = if role == WorkerRole::Candidate {
-        std::env::var_os("TS98_CANDIDATE_WORKER")
+        std::env::var_os("TS_CANDIDATE_WORKER")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_train-station-candidate")))
     } else {
-        std::env::var_os("TS98_REFERENCE_WORKER")
+        std::env::var_os("TS_REFERENCE_WORKER")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_train-station-reference")))
     };

@@ -1,5 +1,6 @@
-//! LibTorch 2.14 reference tables from the R03.03c06a native probe (`r03-03c06a-probe.cpp <dtype>`): the
-//! integer and Bool inputs and the F32 bit words of asin, acos, atan, sinh, cosh, tanh, asinh, acosh and atanh (`//` lines: output dtype).
+//! LibTorch 2.14 reference tables from a native probe (per dtype): the
+//! integer and Bool inputs and the F32 bit words of asin, acos, atan, sinh, cosh, tanh, asinh,
+//! acosh and atanh (`//` lines: output dtype).
 
 pub mod i8_table {
     pub const VALUES: &[i64] = &[

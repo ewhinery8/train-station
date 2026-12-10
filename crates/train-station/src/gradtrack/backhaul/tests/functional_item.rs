@@ -1,21 +1,10 @@
-//! I17: first-order item contributions share their invocation-local destination.
+//! First-order item contributions share their invocation-local destination.
 //!
-//! Arithmetic: K scalar picks of an M-cell parent now need one M-cell zero fill and
+//! Arithmetic: K scalar picks of an M-cell parent need one M-cell zero fill and
 //! K seeded writes, rather than K parent-shaped fills plus dense merges. The pool
 //! probes count checkouts (hits + misses), including warm reuse, rather than RSS or
 //! elapsed time. `Scatter::zeroed` performs one zero fill per checkout on this path.
-//!
-//! B1/B3 panel handoff: freeze the first test's 512 x 512 F32 parent, K = 1, 8, 64
-//! scalar picks and nonleading-axis slabs, caller-only CPU execution and nonunit seeds.
-//! Time completed functional requests through result observation and drop, retaining
-//! the primal graph across repetitions. Compare the immediate dense functional
-//! incumbent, ordinary backward and matched LibTorch/Python autograd.grad indexing.
-//! Keep tiny/empty, mixed dense/item, escaped-item and create_graph controls separate;
-//! higher-order requests still use differentiable dense adjoints. Timing and any
-//! further default-selection decisions belong to B1–B5.
-//! The B1 matrix's reserved iteration-sparse-backward recipe uses implicit slots;
-//! the matrix also reserves functional-item-vjp with these fixtures and autograd.grad.
-//! The integration incumbent is f9e97039; B1 also retains its task-initial baseline.
+//! Higher-order requests still use differentiable dense adjoints.
 
 use std::sync::Arc;
 

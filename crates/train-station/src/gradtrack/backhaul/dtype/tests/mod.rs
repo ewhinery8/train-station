@@ -32,7 +32,7 @@ fn metadata_saves_reject_same_width_half_mismatch_and_float_neighbors() {
     }
 
     println!(
-        "step40 SavedValue={} SavedData={} Layout={} DtypeIdentity={} bytes",
+        "SavedValue={} SavedData={} Layout={} DtypeIdentity={} bytes",
         size_of::<SavedValue>(),
         size_of::<crate::gradtrack::saved::SavedData>(),
         size_of::<Layout>(),

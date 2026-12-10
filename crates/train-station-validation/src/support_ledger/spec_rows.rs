@@ -122,8 +122,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("sub", FG),
             op("mul", FG),
             op("div", FG),
-            alternative("layer_norm", FG, "stateless fused operation, step 90"),
-            alternative("rms_norm", FG, "stateless fused operation, step 90"),
+            alternative("layer_norm", FG, "stateless fused operation"),
+            alternative("rms_norm", FG, "stateless fused operation"),
             api("no_grad", GRAD_API, "user-owned running statistics"),
         ],
         recipes: &[
@@ -184,7 +184,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             alternative(
                 "scaled_dot_product_attention",
                 FG,
-                "stateless fused operation, step 90",
+                "stateless fused operation",
             ),
             api("reshape and transpose", SHAPE_API, "head split and merge"),
         ],
@@ -280,7 +280,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             alternative(
                 "cross_entropy",
                 FG,
-                "stateless fused operation, step 90; S17.52 canonical F32 SIMD rows, S17.51 F64/F16/BF16 forward/requested VJPs, and S17.53 class weight, Byte and probability targets (runtime acceptance deferred)",
+                "stateless fused operation; canonical F32 SIMD rows, F64/F16/BF16 forward/requested VJPs, and class weight, Byte and probability targets (runtime acceptance deferred)",
             ),
         ],
         recipes: &["docs/tutorials/models_and_training/losses_and_optimizers.md"],

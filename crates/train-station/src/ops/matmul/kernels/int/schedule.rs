@@ -1,4 +1,4 @@
-//! Forced integer batch/column teams. The serial incumbent remains the default until B4.
+//! Integer batch/column teams, selected only by an explicit configuration. The serial schedule is the default.
 
 use crate::kernel::{
     ConfigurationIdentity, ConfigurationParts, ConfigurationQuery, ConfigurationSet, IsaLane,

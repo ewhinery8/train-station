@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c12e wide-bound native probe
-//! (`r03-03c12e-wide-probe.cpp f64`): the double Scalar bounds, the input words, and per
+//! LibTorch 2.14 reference tables from a wide-bound native probe
+//! (f64): the double Scalar bounds, the input words, and per
 //! case a refusal flag, the output words and the mask of inputs whose gradient passes.
 
 pub const BOUNDS: &[u64] = &[

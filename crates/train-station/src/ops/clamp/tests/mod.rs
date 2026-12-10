@@ -69,7 +69,7 @@ fn whole_double_attributes_cover_the_entire_signed_scalar_range() {
 }
 
 fn float_contract<T: Element>(convert: fn(f64) -> T, widen: fn(T) -> f64, tiny: f64) {
-    // R03.02f05 and the pinned FunctionsManual.cpp use strict scalar-bound endpoint masks.
+    // The pinned FunctionsManual.cpp uses strict scalar-bound endpoint masks.
     let values = [
         f64::NEG_INFINITY,
         -2.0,

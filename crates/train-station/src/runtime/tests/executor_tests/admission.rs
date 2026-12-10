@@ -36,7 +36,7 @@ fn concurrent_admission_keeps_reserved_covering_live_workers() {
 }
 
 fn child(flag: &str, exact: &str) -> bool {
-    crate::runtime::tests::support::run_in_child(("TS_STEP87", flag), exact)
+    crate::runtime::tests::support::run_in_child(("TS_ADMISSION_CHILD", flag), exact)
 }
 
 #[test]

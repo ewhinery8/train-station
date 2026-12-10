@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c01d native probe
-//! (`r03-03c01d-probe.cpp f64`): bit words, zero-extended to u64, of the value and
+//! LibTorch 2.14 reference tables from a native probe
+//! (f64): bit words, zero-extended to u64, of the value and
 //! the seeded gradient of log, log2, log10 and log1p over the grid (integers: F32 words).
 
 pub const VALUES: &[u64] = &[

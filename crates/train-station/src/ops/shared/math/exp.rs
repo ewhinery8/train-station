@@ -1,4 +1,4 @@
-//! Lane-generic `exp` / `exp2` / `expm1` cores. No libm. ≤ 1 ULP F32 (D1).
+//! Lane-generic `exp` / `exp2` / `expm1` cores. No libm. ≤ 1 ULP F32.
 //!
 //! Range reduction is Cody–Waite. `exp`/`exp2` use Taylor series; `exp2_hi_lo` uses
 //! the musl/fdlibm Padé core with FMA.

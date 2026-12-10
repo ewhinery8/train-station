@@ -1,4 +1,4 @@
-//! B3e controls. Subprocess tests run the three role workers under `libtorch-reference`.
+//! Lifecycle controls. Subprocess tests run the three role workers under `libtorch-reference`.
 
 #[cfg(feature = "libtorch-reference")]
 use std::path::{Path, PathBuf};
@@ -186,7 +186,7 @@ fn lifecycle_two_processes_three_roles_join_and_reject_a_skipped_child() {
 
 fn process_cold() -> CaseRequest {
     staged(
-        ("b3e-process-cold-add17".into(), "add"),
+        ("process-cold-add17".into(), "add"),
         Stage::new(
             vec![],
             values_fixture(&[vec![17], vec![17]], ("f32", 0), false),
@@ -201,35 +201,36 @@ fn process_cold() -> CaseRequest {
 }
 
 /// The three role executables. Admission refuses a candidate that loads LibTorch, and this build
-/// links it into its own candidate, so `FR_CANDIDATE` names one built without
-/// `libtorch-reference`; `FR_NATIVE_WORKER` and `FR_PYTHON` default to this build's reference
+/// links it into its own candidate, so `TS_CANDIDATE_WORKER` names one built without
+/// `libtorch-reference`; `TS_REFERENCE_WORKER` and `TS_PYTHON` default to this build's reference
 /// worker and the repository `.venv` interpreter.
 #[cfg(feature = "libtorch-reference")]
 pub(in super::super) fn roles() -> (PathBuf, PathBuf, PathBuf) {
-    let candidate = std::env::var_os("FR_CANDIDATE")
-        .expect("FR_CANDIDATE names a train-station-candidate built without libtorch-reference");
-    let python = std::env::var_os("FR_PYTHON").map_or_else(
+    let candidate = std::env::var_os("TS_CANDIDATE_WORKER").expect(
+        "TS_CANDIDATE_WORKER names a train-station-candidate built without libtorch-reference",
+    );
+    let python = std::env::var_os("TS_PYTHON").map_or_else(
         || crate::support_ledger::workspace_root().join(".venv/bin/python"),
         PathBuf::from,
     );
 
     (
         PathBuf::from(candidate),
-        crate::worker::test_worker("FR_NATIVE_WORKER", "train-station-reference"),
+        crate::worker::test_worker("TS_REFERENCE_WORKER", "train-station-reference"),
         python,
     )
 }
 
-/// The `ml_workloads` export (`B3_WORKLOAD_EXPORT`, `validate.py`'s workload fixtures) that
-/// `FR_WORKLOAD_FIXTURES` names; the tests that replay it run only when it is set.
+/// The `ml_workloads` export (`TS_WORKLOAD_EXPORT`) that
+/// `TS_WORKLOAD_FIXTURES` names; the tests that replay it run only when it is set.
 #[cfg(feature = "libtorch-reference")]
 pub(in super::super) fn workload_fixtures() -> Option<PathBuf> {
-    std::env::var_os("FR_WORKLOAD_FIXTURES").map(PathBuf::from)
+    std::env::var_os("TS_WORKLOAD_FIXTURES").map(PathBuf::from)
 }
 
 #[cfg(feature = "libtorch-reference")]
 pub(in super::super) fn options(label: &str) -> PreflightRequest {
-    let output = std::env::temp_dir().join(format!("b3e-{label}-{}", std::process::id()));
+    let output = std::env::temp_dir().join(format!("preflight-{label}-{}", std::process::id()));
     let (candidate, reference, python) = roles();
 
     PreflightRequest {

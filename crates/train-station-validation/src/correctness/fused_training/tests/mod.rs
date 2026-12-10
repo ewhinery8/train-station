@@ -26,7 +26,7 @@ fn check(actual: &Tensor, expected: &[f64]) {
 }
 
 #[test]
-fn dropout_p0_matches_the_default_call_and_words_keep_the_historical_payload() {
+fn dropout_p0_matches_the_default_call_and_words_keep_the_three_word_payload() {
     let query = Tensor::from_slice(&[0.25f32, -0.5, 1.0, 0.75])
         .unwrap()
         .reshape(&[2, 2])
@@ -66,14 +66,14 @@ fn dropout_p0_matches_the_default_call_and_words_keep_the_historical_payload() {
             .collect::<Vec<_>>()
     );
 
-    let historical = AttentionWords([3, 2, 0.5f64.to_bits()]);
-    assert_eq!(historical.encode().len(), 24);
-    let options = historical.options().unwrap();
+    let plain = AttentionWords([3, 2, 0.5f64.to_bits()]);
+    assert_eq!(plain.encode().len(), 24);
+    let options = plain.options().unwrap();
     assert!(options.causal());
     assert!(!options.enable_gqa());
     assert_eq!(options.dropout_p().to_bits(), 0);
     assert_eq!(options.scale().unwrap().to_bits(), 0.5f64.to_bits());
-    let grouped = historical.with_enable_gqa(true).with_dropout_p(0.25);
+    let grouped = plain.with_enable_gqa(true).with_dropout_p(0.25);
     let options = grouped.options().unwrap();
     assert!(options.enable_gqa());
     assert_eq!(options.dropout_p().to_bits(), 0.25f64.to_bits());

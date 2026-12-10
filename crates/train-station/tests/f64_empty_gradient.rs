@@ -1,4 +1,4 @@
-//! R03.03b18 (carried from b01a): the F64 gradient of `add`, `sub` and `mul` when the result is
+//! The F64 gradient of `add`, `sub` and `mul` when the result is
 //! empty. A `[0, 3]` left operand against a `[1, 3]` right operand gives an empty result; the left
 //! operand's gradient is a present empty tensor of its own shape and the right operand's is a
 //! present zero of its shape, as in LibTorch. The validation wire cannot carry a zero-element F64

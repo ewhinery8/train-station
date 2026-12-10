@@ -121,14 +121,16 @@ class LifecycleProtocolTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "leaf identity"):
                     admit(changed, 1)
 
-    def test_raw_warm_workload_normalizes_only_the_frozen_package_d_controls(self) -> None:
+    def test_raw_warm_workload_normalizes_only_the_literal_workload_controls(self) -> None:
         original = parse_request(staged_request(3))
         words = (19, 15, 1, 4, 0, 2, 0, 2, 3, 1, 0, 2, 0)
         words += struct.unpack("<5I", struct.pack("<5f", 0.01, 0.9, 0.99, 1e-5, 0.0))
         attributes = struct.pack("<18I", *words)
         shapes = ((3, 2), (3,), (1, 3), (1,)) + ((2, 2), (2, 1)) * 4
         operands = tuple(values("f32", shape, (0.25,) * math.prod(shape)) for shape in shapes)
-        raw = parse_request(make_request(("raw-package-d", "graph_probe", attributes), operands))
+        raw = parse_request(
+            make_request(("raw-literal-workload", "graph_probe", attributes), operands)
+        )
         request = replace(raw, ticket=replace(original.ticket, tracking=0, owners=1), run_kind=3)
         prepared = prepared_literal(request)
         self.assertEqual(prepared.helper_permission, 2)

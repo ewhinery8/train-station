@@ -1,4 +1,4 @@
-//! The extrema method surface of S17.36 through the public API: integer and Bool extrema, the
+//! The extrema method surface through the public API: integer and Bool extrema, the
 //! optional `argmin`/`argmax` axis, the paired `min_dim`/`max_dim` and the full `min`/`max`.
 //! Expectations are written from the definitions (first winner, tie sharing), not read from the
 //! library's reduction plan.

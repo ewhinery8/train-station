@@ -19,7 +19,7 @@ const UNARY: &[&str] = &[
 ];
 
 fn stride() -> usize {
-    sweep_knob("TS89_SWEEP_STRIDE", 11)
+    sweep_knob("TS_TRIG_VJP_SWEEP_STRIDE", 11)
 }
 
 fn apply(op: &str, input: &Tensor) -> Tensor {

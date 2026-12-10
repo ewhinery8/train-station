@@ -312,7 +312,7 @@ fn div_trunc_backward_half_census_freezes_all_656_requests_operands_and_results(
         if scalar_divisor && wrongly_converted != row.output.bytes() {
             original_scalar_differences += 1;
         }
-        if let Some(historical) = &row.historical {
+        if let Some(promoted) = &row.promoted {
             let bytes = (0..count)
                 .flat_map(|position| {
                     let left = values[0][position % values[0].len()] as f32;
@@ -320,7 +320,7 @@ fn div_trunc_backward_half_census_freezes_all_656_requests_operands_and_results(
                     (left / right).trunc().to_le_bytes()
                 })
                 .collect();
-            assert_eq!(historical, &EncodedTensor::new(vec![count as u64], bytes));
+            assert_eq!(promoted, &EncodedTensor::new(vec![count as u64], bytes));
         }
     }
     assert!(original_scalar_differences > 0);

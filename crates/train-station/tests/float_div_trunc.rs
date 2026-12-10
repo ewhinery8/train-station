@@ -1,10 +1,10 @@
-//! R03.03b03a: the functional `div_trunc` of F32 and F64 at the shape and class limits the
+//! The functional `div_trunc` of F32 and F64 at the shape and class limits the
 //! mixed-dtype tests of `float_quotient.rs` leave out. The quotient is `trunc(a / b)` computed in
 //! the dtype. A result of rank nine (above the inline rank of eight), the empty shapes and the
 //! refusal of an invalid broadcast are the shape limits; overflow, a quotient below the normal
 //! range, the zero and infinite operands and NaN are the class limits. The derivative is a
 //! present positive zero for every requested float operand at that operand's own shape and
-//! dtype, whatever the quotient or the seed (d06a to d06e): a broadcast operand receives a zero
+//! dtype, whatever the quotient or the seed: a broadcast operand receives a zero
 //! of its own shape, an empty result still gives the divisor of shape `[1]` a zero of shape
 //! `[1]`, a leaf used by both operands accumulates both slots, and an operand that did not
 //! request a gradient stays without one.

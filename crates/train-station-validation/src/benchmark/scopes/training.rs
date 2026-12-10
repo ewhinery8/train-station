@@ -1,4 +1,4 @@
-//! Frozen step90 populations; every scope/shape is selected before timing.
+//! Training populations; every scope/shape is selected before timing.
 use super::WorkItem;
 use crate::worker::{TimingPattern, TimingScope};
 const fn attributes(words: [u64; 3]) -> [u8; 24] {

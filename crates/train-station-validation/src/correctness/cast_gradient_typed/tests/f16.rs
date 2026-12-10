@@ -352,7 +352,7 @@ fn the_f16_table_ships_after_the_f32_and_f64_sets_without_moving_them() {
     assert_eq!(scenarios_f16().len(), 286);
 
     // The shipped set is the F32, F64, F16, BF16, C64 then C128 table: one case and one ledger row each, the
-    // earlier two unmoved at the front, the F16 ones filed at order 1 with dtype f16.
+    // first two unmoved at the front, the F16 ones filed at order 1 with dtype f16.
     assert_eq!(cases().len(), 2040);
     assert_eq!(ledger_rows().len(), 2040);
     assert!(ledger_rows()[..534].iter().all(|row| row.dtype() != "f16"));

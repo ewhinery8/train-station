@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c06b native probe
-//! (`r03-03c06b-probe.cpp c64`, one element per call): bit words, zero-extended to u64 (complex values
+//! LibTorch 2.14 reference tables from a native probe
+//! (c64, one element per call): bit words, zero-extended to u64 (complex values
 //! interleave real and imaginary), of the value and the seeded gradient of asin, acos,
 //! atan, sinh, cosh, tanh, asinh, acosh and atanh over the grid.
 

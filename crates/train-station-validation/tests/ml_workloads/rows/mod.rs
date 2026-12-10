@@ -1,4 +1,4 @@
-//! The B1 and B2a workload rows and the one-word planted faults. Seeds are registered here
+//! The workload rows and the one-word planted faults. Seeds are registered here
 //! before any run: a row uses the first seed whose reference-only shadow passes the
 //! conditioning guard.
 use train_station_examples::layers::Activation;
@@ -163,7 +163,7 @@ fn class_row(name: &'static str, body: ClassSpec) -> Row {
     }
 }
 
-/// Every parity row of B1.
+/// Every parity row: MLP and classification first, then the network, option and adaptive rows.
 pub fn rows() -> Vec<Row> {
     let mut amsgrad = mlp(Activation::Gelu, vec![5]);
     amsgrad.settings = MlpOptimizer::AdamW(adamw(true));
@@ -195,7 +195,7 @@ pub fn rows() -> Vec<Row> {
         },
     ]
     .into_iter()
-    .chain(b2a_rows())
+    .chain(network_family_rows())
     .chain(option_rows())
     .chain(super::adaptive::rows())
     .chain(super::adaptive::adagrad_rows())
@@ -307,9 +307,8 @@ fn transformer_wide() -> TransformerSpec {
     }
 }
 
-/// Every parity row of package B2a: residual CNN, normalization with train and eval, and the
-/// transformer block.
-fn b2a_rows() -> Vec<Row> {
+/// The residual CNN, normalization (train and eval) and transformer-block parity rows.
+fn network_family_rows() -> Vec<Row> {
     let mut rms = norm(FLAT, dropout(0.3, 19));
     rms.rms_final = true;
     let mut causal = transformer(MaskKind::Causal);
@@ -364,9 +363,9 @@ fn b2a_rows() -> Vec<Row> {
     ]
 }
 
-/// Exact comma-separated row names; unset preserves the complete B1/B2a panel.
+/// Exact comma-separated row names; unset preserves the complete panel.
 pub fn selected() -> Vec<Row> {
-    select(std::env::var("TS98_WORKLOAD_ROWS").ok().as_deref())
+    select(std::env::var("TS_WORKLOAD_ROWS").ok().as_deref())
 }
 
 fn select(selection: Option<&str>) -> Vec<Row> {

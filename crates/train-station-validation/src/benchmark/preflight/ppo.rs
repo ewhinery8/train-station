@@ -1,4 +1,4 @@
-//! Frozen W03 four-update geometry and a distinct externally seeded vector VJP control.
+//! Four-update PPO geometry and a distinct externally seeded vector VJP control.
 
 use train_station_examples::layers::Activation;
 use train_station_examples::optimizers::AdamWSettings;

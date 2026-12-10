@@ -1,8 +1,8 @@
-//! R03.03b09: the six Tensor-Tensor comparisons (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) against a
-//! native LibTorch 2.14 probe. `expected.txt` is the probe's output (see the R03.03b09 receipt):
+//! The six Tensor-Tensor comparisons (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) against a
+//! native LibTorch 2.14 probe. `expected.txt` is the probe's output:
 //! the 14 x 14 special-value grid on four float dtypes, every dtype pair over broadcast, rank-zero
 //! and signed grids, inexact-promotion cases, integer extremes, rank nine and empty shapes.
-//! R03.03b09a adds complex `eq` and `ne` (the 1296-cell complex grid, every complex pair, strided
+//! It also covers complex `eq` and `ne` (the 1296-cell complex grid, every complex pair, strided
 //! and multi-worker runs); `lt`, `le`, `gt` and `ge` refuse complex as ATen does.
 #![allow(clippy::min_ident_chars)]
 use std::collections::BTreeMap;

@@ -1,5 +1,5 @@
-//! R03.03b04f02b: in-place `fmod_` on integer, Bool and complex targets, against the LibTorch 2.14
-//! `fmod_.Tensor` probe `r03-03b04f02a-probe.cpp`. An integer target accepts every integer or Bool
+//! In-place `fmod_` on integer, Bool and complex targets, against the LibTorch 2.14
+//! `fmod_.Tensor` probe. An integer target accepts every integer or Bool
 //! source (a wider integer included, rank-zero or dimensioned), computes the truncated remainder
 //! in the promoted dtype and converts once into the target, which never changes a value. A float
 //! or complex source is a cast refusal, Bool and complex targets have no kernel, and the shape

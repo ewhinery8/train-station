@@ -127,9 +127,9 @@ fn iter_axis_seeded_native_vjps_match_selected_unbind_outputs() {
         WorkerOutcome, WorkerRole, WorkerSettings,
     };
 
-    let path = crate::worker::test_worker("TS90_REFERENCE_WORKER", "train-station-reference");
+    let path = crate::worker::test_worker("TS_REFERENCE_WORKER", "train-station-reference");
     let candidate_path =
-        crate::worker::test_worker("TS90_CANDIDATE_WORKER", "train-station-candidate");
+        crate::worker::test_worker("TS_CANDIDATE_WORKER", "train-station-candidate");
     let mut checked = 0;
 
     for threads in [1, 4] {

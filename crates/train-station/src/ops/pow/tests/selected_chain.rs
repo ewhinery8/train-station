@@ -1,4 +1,4 @@
-//! Exact selected forward chain; accurate seeded scalar VJP and historical control.
+//! Exact selected forward chain; accurate seeded scalar VJP and a plain Float-chain control.
 
 use std::io::Write;
 
@@ -142,8 +142,8 @@ fn scalar_two_point_five_vjp_adopts_accurate_wide_factor() {
         .map(|(&base, &seed)| two_point_five_reference(base, seed))
         .collect();
 
-    // Historical diagnostics retain the removed Float power/factor association.
-    let historical: Vec<_> = values
+    // Diagnostics use the plain Float power/factor association.
+    let plain: Vec<_> = values
         .iter()
         .zip(&seeds)
         .map(|(&base, &seed)| (seed * (old_power(base) * 2.5)).to_bits())
@@ -215,10 +215,10 @@ fn scalar_two_point_five_vjp_adopts_accurate_wide_factor() {
 
             writeln!(
                 std::io::stderr(),
-                "historical scalar2.5 Float-chain differences {suffix}: {}",
+                "plain scalar2.5 Float-chain differences {suffix}: {}",
                 actual
                     .iter()
-                    .zip(&historical)
+                    .zip(&plain)
                     .filter(|(new, old)| new != old)
                     .count()
             )

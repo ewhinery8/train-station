@@ -2,7 +2,7 @@
 
 //! Upstream safetensors interoperability and independent Train Station profile checks.
 //! Both Python oracles ship inside this crate; no workspace-relative files are required.
-// The skipped/ran lines are gate evidence output.
+// The skipped/ran lines are printed to stdout.
 #![allow(clippy::print_stdout)]
 mod binary_support;
 use std::ffi::OsString;

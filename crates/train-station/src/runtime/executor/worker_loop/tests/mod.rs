@@ -85,7 +85,7 @@ fn optimistic_spinning_is_bounded_and_yields_to_ready_work_or_stop() {
     use crate::runtime::executor::workers::{DormantSpec, SLOT_EMPTY, SLOT_READY};
     use crate::runtime::{CpuExecutionOptions, HardwareProfile};
 
-    const FLAG: &str = "TS_B3G_SPIN_BOUNDS";
+    const FLAG: &str = "TS_SPIN_BOUNDS";
     const EXACT: &str = "runtime::executor::worker_loop::tests::optimistic_spinning_is_bounded_and_yields_to_ready_work_or_stop";
     if isolate_quiet_process(FLAG, EXACT) {
         return;
@@ -128,7 +128,7 @@ fn optimistic_spinning_is_bounded_and_yields_to_ready_work_or_stop() {
 fn each_spin_budget_completes_fresh_work_after_idle_and_joins_on_shutdown() {
     use crate::runtime::{CpuExecutionOptions, CpuExecutor};
 
-    const FLAG: &str = "TS_B3G_SPIN_PROGRESS";
+    const FLAG: &str = "TS_SPIN_PROGRESS";
     const EXACT: &str = "runtime::executor::worker_loop::tests::each_spin_budget_completes_fresh_work_after_idle_and_joins_on_shutdown";
     if isolate_quiet_process(FLAG, EXACT) {
         return;

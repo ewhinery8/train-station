@@ -1,7 +1,7 @@
 //! Finite code, variant and cache bounds through the public API: the variant and byte
 //! limits of one compilation, owner-local plan-cache retention across many definitions,
 //! and steady-state calls that never grow residency. Build and startup time are not
-//! asserted here (the release matrix owns constrained-target measurements).
+//! asserted here.
 
 use train_station::{
     Add, BuiltinCpuProvider, CPU_DEVICE, CompileLimits, CompileOptions, CompileReport, Dimension,

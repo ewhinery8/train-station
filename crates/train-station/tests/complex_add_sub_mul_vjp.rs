@@ -1,4 +1,4 @@
-//! R03.03b01d: the gradient rules of C64 and C128 `add`, `sub` and `mul` (see
+//! The gradient rules of C64 and C128 `add`, `sub` and `mul` (see
 //! `complex_add_sub_mul.rs` for the dtype and in-place rules). The gradient of a product is the
 //! seed times the conjugate of the other operand, in each operand's own dtype (a real operand
 //! takes the real part); `add` passes the seed on and `sub` negates it for the second operand;

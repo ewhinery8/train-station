@@ -198,7 +198,7 @@ fn compile_and_run(
 ) -> (usize, usize) {
     let compiled = runtime
         .compile(&definition(runtime, carrier), CompileOptions::new())
-        .expect("explicit compilation of a formerly accepted definition");
+        .expect("explicit compilation of the definition");
     let input = input();
     let output = compiled.apply(&[&input]).unwrap();
     assert_eq!(

@@ -1,5 +1,5 @@
 //! `cumsum`, `cumprod`, `max`, `min`, `argmax`, `argmin`, `all` and `any` on F32 against a committed
-//! LibTorch 2.14 probe (`r03-03d05-probe.cpp`, tables in `table.rs`) and definitions written here:
+//! LibTorch 2.14 probe (tables in `table.rs`) and definitions written here:
 //! IEEE and double-accumulated scans, axes, ranks, empty extents, views, signed and nonfinite seeds,
 //! refusals and the tie-split gradient routing of `max`/`min`.
 use train_station::{

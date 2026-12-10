@@ -45,7 +45,7 @@ fn labels(family: &str, fixture: &Fixture, options: &ReduceOptions) -> Vec<Strin
 }
 
 /// A column of 16384 values has one output over axis 0 and 16384 over axis -1, which changes
-/// the schedules each kernel lists. The historical last-axis default listed only the second.
+/// the schedules each kernel lists. A fixed last-axis default would list only the second.
 #[test]
 fn the_reduced_axis_comes_from_the_case_options() {
     let fixture = matrix(1 << 14, 1);

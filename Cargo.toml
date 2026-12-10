@@ -35,11 +35,10 @@ unimplemented = "deny"
 undocumented_unsafe_blocks = "deny"
 wildcard_imports = "deny"
 
-# Correctness profiles carry no debug info: it dominated target/debug (230 MiB test binaries,
-# 53 GB of incremental data) and no recorded check reads it.
-# Release trades one codegen unit for sixteen so the core crate optimizes in parallel (set
-# 1 December 2026, to revisit after 0.4). Bench has no override and inherits release
-# (4 December 2026), so benchmarks measure the settings users build with.
+# Dev and test profiles carry no debug info: it dominates target/debug (230 MiB test binaries,
+# 53 GB of incremental data) and no check reads it.
+# Release uses sixteen codegen units instead of one so the core crate optimizes in parallel.
+# Bench has no override and inherits release, so benchmarks measure the settings users build with.
 [profile.dev]
 debug = 0
 

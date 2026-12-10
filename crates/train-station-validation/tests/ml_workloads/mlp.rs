@@ -1,4 +1,4 @@
-//! Independent dense-layer arithmetic and complete B1 trajectory checker sensitivity.
+//! Independent dense-layer arithmetic and complete trajectory checker sensitivity.
 use train_station_examples::layers::Activation;
 use train_station_validation::ml_workload::{MlpOptimizer, MlpSpec, Workload};
 
@@ -147,5 +147,5 @@ fn independent_mlp_checker_rejects_each_update_group_and_absent_gradient_faults(
         }
     }
 
-    assert_eq!(checked, 6, "all six B1 parity MLP rows");
+    assert_eq!(checked, 6, "all six parity MLP rows");
 }

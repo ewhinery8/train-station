@@ -1,4 +1,4 @@
-//! Column-owned accumulation for the new value and index dtype cells.
+//! Column-owned accumulation for the value and index dtype cells.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

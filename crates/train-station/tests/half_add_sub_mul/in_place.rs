@@ -161,7 +161,7 @@ fn a_failed_update_keeps_the_handle_aliases_and_gradients() -> Result<(), Tensor
         let leaf = half(&[1.0, 2.0], &[2], dtype).requires_grad(true)?;
         let mut tracked = leaf.mul(&half(&[3.0], &[], dtype))?;
 
-        // R03.03b01e: a call with an invalid broadcast and a refused cast reports the shape first
+        // A call with an invalid broadcast and a refused cast reports the shape first
         // (ATen infers the broadcast before `canCast`), so the dtype refusal needs a fitting source.
         assert_eq!(tracked.add_(&complex).unwrap_err().kind(), ErrorKind::Shape);
         let fitting = Tensor::from_slice(&[1.0_f32, 1.0])?.cast(&C64_DTYPE)?;

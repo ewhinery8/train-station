@@ -1,5 +1,5 @@
-//! LibTorch 2.14 reference tables from the R03.03c12a native probe
-//! (`r03-03c12a-probe.cpp f16`): bit words, zero-extended to u64, of the gelu value
+//! LibTorch 2.14 reference tables from a native probe
+//! (f16): bit words, zero-extended to u64, of the gelu value
 //! and seeded gradients over the grid, and of leaky_relu per slope class.
 
 pub const VALUES: &[u64] = &[

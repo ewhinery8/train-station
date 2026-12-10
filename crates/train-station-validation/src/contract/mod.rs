@@ -19,7 +19,7 @@ mod int_promote;
 mod int_reduce;
 pub(crate) mod libtorch_gaps;
 mod scalar_rhs;
-// The tables are read by the probe tests until the ledger rule (S17.05) consumes them.
+// Some tables are read only by the probe tests.
 #[cfg_attr(not(all(test, feature = "libtorch-reference")), allow(dead_code))]
 pub(crate) mod libtorch_refusals;
 mod operation;

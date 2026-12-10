@@ -309,7 +309,7 @@ fn preserved_step_agrees(harness: &mut Harness, batches: Vec<usize>) -> Vec<Stri
                 .iter()
                 .zip(expected)
                 .all(|(left, right)| left.to_bits() == right.to_bits()),
-            "H7 reset/skip-reset ordinary-runtime repeats must agree bitwise"
+            "reset and skip-reset ordinary-runtime repeats must agree bitwise"
         );
     }
 

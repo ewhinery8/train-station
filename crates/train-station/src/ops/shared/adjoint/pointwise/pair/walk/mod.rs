@@ -295,8 +295,7 @@ unsafe fn featured_avx2<B, R, const LEFT: bool, const RIGHT: bool>(
     unsafe { walk::<B, R, LEFT, RIGHT>(body, seed, left, right, out_left, out_right, start, end) }
 }
 
-/// AVX-512 pair walk. Execution is hardware-deferred until an AVX-512 host is
-/// admitted; scalar, SSE, and AVX2 cover this machine.
+/// AVX-512 pair walk. It runs only on a host with AVX-512F.
 ///
 /// # Safety
 /// Host supports AVX-512F; pointers and range satisfy [`walk`].

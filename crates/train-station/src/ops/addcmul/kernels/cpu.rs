@@ -3,7 +3,7 @@
 //! One fused pass reads `self`, `t1` and `t2` and writes the output (arithmetic: 3 reads + 1
 //! write, against two multiply temporaries and three passes). Packed same-dtype real floats use
 //! the host SIMD lane; every other layout, including a broadcast `t2` and every tail, uses the
-//! scalar walk. AVX-512 is compiled and host-gated. Its timing is hardware-deferred.
+//! scalar walk. AVX-512 is compiled and host-gated.
 
 use crate::dtype::{DtypeIdentity, NumericKind};
 use crate::error::{ErrorKind, TensorError};

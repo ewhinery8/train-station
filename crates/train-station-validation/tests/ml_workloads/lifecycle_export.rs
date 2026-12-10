@@ -1,4 +1,4 @@
-//! Package D uses the same native-conditioned fixtures for work and retention lifecycles.
+//! Exports the native-conditioned workload fixtures for the work and retention lifecycles.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -64,7 +64,7 @@ impl Export {
                     Scope::ForwardBackward => "forward-backward",
                 };
                 let reset = if accumulate { "accumulate" } else { "clear" };
-                let stem = format!("package-d-{}-{label}-{reset}", prepared.row.name);
+                let stem = format!("lifecycle-{}-{label}-{reset}", prepared.row.name);
 
                 let (single, shadow) = references(reference, prepared, (&spec, scope));
                 let reference32 = format!("{stem}-reference-f32.bin");
@@ -126,8 +126,8 @@ impl Export {
     }
 
     pub(super) fn finish(self) {
-        std::fs::write(self.output.join("package-d-requests.tsv"), self.manifest).unwrap();
-        std::fs::write(self.output.join("package-d-summary.tsv"), format!(
+        std::fs::write(self.output.join("lifecycle-requests.tsv"), self.manifest).unwrap();
+        std::fs::write(self.output.join("lifecycle-summary.tsv"), format!(
             "format\tb3-package-d-export-v1\nfrozen_rows\t19\nselected_rows\t{}\nrequests\t{}\nmemory_lifecycle\twarmup8;calls128;baseline-rss;repeat40;growth-cap8388608\n",
             self.rows.len(), self.requests,
         )).unwrap();
@@ -173,7 +173,7 @@ pub(super) fn selected(name: &str) -> bool {
 }
 
 #[test]
-fn package_d_freezes_nineteen_rows_and_only_the_supported_shorter_scopes() {
+fn lifecycle_export_freezes_nineteen_rows_and_only_the_supported_shorter_scopes() {
     let panel: Vec<_> = super::rows::rows()
         .into_iter()
         .filter(|row| selected(row.name))

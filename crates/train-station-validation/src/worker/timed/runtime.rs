@@ -154,7 +154,7 @@ fn rotating_policy(
         .map_err(operation_error)
 }
 
-/// The optional fourth W02 word records automatic fusion policy in the immutable request.
+/// The optional fourth scalar-chain word records automatic fusion policy in the immutable request.
 /// Both reference frontends still execute the identical public Add/Mul sequence.
 pub(crate) fn fusion_policy(
     request: &crate::worker::CaseRequest,
@@ -172,7 +172,7 @@ pub(crate) fn fusion_policy(
 
     if words.len() != 4 || words.get(1)? != 1 || words.get(3)? > 1 {
         return Err(ValidationError::setup(
-            "invalid immutable W02 fusion policy",
+            "invalid immutable scalar-chain fusion policy",
         ));
     }
 

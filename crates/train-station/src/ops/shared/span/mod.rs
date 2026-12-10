@@ -158,7 +158,8 @@ pub(crate) fn unary_plan(input: &Layout, out: &Layout) -> SpanPlan {
     classify::<false>(&[input, out], out.numel())
 }
 
-/// Unselected F32 Div experiment; ordinary eager classification keeps its incumbent.
+/// Signed-outer F32 Div classification, used only by tests; ordinary eager classification
+/// does not use it.
 /// Inputs have the call's validated broadcast geometry; the output is fresh.
 #[cfg(test)]
 pub(super) fn div_signed_outer_plan(
@@ -231,7 +232,7 @@ fn finish<const SIGNED_OUTER: bool>(
     }
 
     len = collapse(dims, len, ops);
-    // Even the signed-outer pilot requires forward unit/zero input steps and
+    // Even the signed-outer classification requires forward unit/zero input steps and
     // a forward unit output step in the collapsed inner run.
     let class = decide(dims, len, (ops, element as isize));
 

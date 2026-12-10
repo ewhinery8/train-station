@@ -75,7 +75,7 @@ fn domain_mismatch_preserves_reusable_block() {
     let (runtime, device) = super::runtime(&state);
     fixed_policy(&runtime, LARGE_BYTES * 3);
 
-    // M4/P9 already restore exact-size device/kind mismatches in the incumbent.
+    // The incumbent already restores exact-size device/kind mismatches.
     mixed_cycle(&runtime, device, LARGE_BYTES);
 
     assert_eq!(state.allocated.load(Ordering::SeqCst), 2);

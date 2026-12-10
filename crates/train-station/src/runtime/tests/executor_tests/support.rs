@@ -5,11 +5,15 @@ pub(in crate::runtime) fn production(client: ClientId, requested: usize) -> Admi
 }
 
 pub(in crate::runtime) fn isolate(probe: &str, exact: &str, cpus: Option<&str>) {
-    crate::runtime::tests::support::assert_exact_child_passes(exact, ("TS_STEP75", probe), cpus);
+    crate::runtime::tests::support::assert_exact_child_passes(
+        exact,
+        ("TS_EXECUTOR_CHILD", probe),
+        cpus,
+    );
 }
 
 pub(in crate::runtime) fn isolated(probe: &str) -> bool {
-    std::env::var("TS_STEP75").as_deref() == Ok(probe)
+    std::env::var("TS_EXECUTOR_CHILD").as_deref() == Ok(probe)
 }
 
 pub(in crate::runtime) fn deadline<T: Send + 'static>(

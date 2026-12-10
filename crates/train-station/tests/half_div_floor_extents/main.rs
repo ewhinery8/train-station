@@ -1,4 +1,4 @@
-//! R03.03b04ga: F16 and BF16 `div_floor` at the shape, class and gradient limits the tier, layout
+//! F16 and BF16 `div_floor` at the shape, class and gradient limits the tier, layout
 //! and consumer tests of `half_div_floor.rs` leave out. ATen floors a half quotient in one of two
 //! ways selected by the divisor's layout: a single-element divisor computes the F32 floor
 //! quotient of both operands and narrows once, any other divisor floors with every step rounding

@@ -1,4 +1,4 @@
-//! Requested-input saves and one-sided derivatives for the migrated ops.
+//! Requested-input saves and one-sided derivatives.
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};

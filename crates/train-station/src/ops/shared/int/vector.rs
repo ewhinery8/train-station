@@ -1,21 +1,19 @@
 //! Integer SIMD eligibility and force-only elementwise candidates.
 //!
-//! Existing arithmetic/comparison eligibility retains its TS39 census and timing provenance
-//! (`evidence/ts39-dtype-int-bool/m5` and `m6`). K3 adds unary and extrema candidates for an
-//! AVX2/SSE2 instruction census; it does not claim a measured win or promote a new default.
+//! Arithmetic and comparison kernels are eligible by lane width. Unary and extrema SIMD
+//! kernels use AVX2 or SSE2 and are selected only by an explicit configuration.
 //!
-//! Design record (arithmetic): unary traffic is 2 * element_bytes per output; binary extrema
-//! is 3 * element_bytes. The existing engine supplies broadcasts, strided fallback, disjoint
-//! worker ranges and scalar tails without packing or another tensor-sized allocation. Integer
-//! operations have zero floating-point work. Large packed calls are expected to be bandwidth
-//! limited; tiny, strided and team-boundary calls are the disconfirming controls. The incumbent
-//! portable bodies remain selected until B4's matched comparisons establish promotion.
+//! Unary traffic is 2 * element_bytes per output; binary extrema is 3 * element_bytes. The
+//! engine supplies broadcasts, strided fallback, disjoint worker ranges and scalar tails
+//! without packing or another tensor-sized allocation. Integer operations have no
+//! floating-point work, so large packed calls are expected to be bandwidth limited. The
+//! portable bodies stay selected by default.
 //!
 //! No kernel: 16-byte integers have no packed compare/arithmetic lane in SSE2/AVX2. Integer pow
 //! has per-element exponentiation and no packed instruction; it retains the portable body.
-//! AVX-512 integer unary/extrema is hardware-deferred, with no new AVX-512 body registered.
+//! No AVX-512 body is registered for integer unary or extrema operations.
 //! Native byte/word instructions need AVX-512BW and native 64-bit multiply needs AVX-512DQ;
-//! the current feature envelope names only F. B4 owns promotion after the SSE2/AVX2 census.
+//! the feature set used here names only F.
 
 use crate::ops::shared::int::engine::IntOp;
 
@@ -67,7 +65,8 @@ pub(crate) fn extreme_index<E: Copy + Ord>(values: &[E], minimum: bool) -> usize
     index
 }
 
-/// Whether `op` may instantiate the AVX2 body at this width. K3 additions are force-only.
+/// Whether `op` may instantiate the AVX2 body at this width. The unary and extrema kernels
+/// are selected only by an explicit configuration.
 #[inline]
 pub(crate) const fn lane_vectorizes(op: IntOp, bytes: usize) -> bool {
     match op {
@@ -108,8 +107,8 @@ pub(crate) const fn lane_vectorizes(op: IntOp, bytes: usize) -> bool {
 
 /// Integer matrix products stay on the blocked scalar body.
 ///
-/// S17.46 records that baseline and does not register a vector lane. A later performance
-/// pass may enable a width only after a paired measurement shows a gain over this scalar GEMM.
+/// No vector lane is registered; a width may be enabled only after a paired measurement shows
+/// a gain over this scalar GEMM.
 #[inline]
 pub(crate) const fn contraction_lane_vectorizes(bytes: usize) -> bool {
     let _ = bytes;
@@ -138,7 +137,8 @@ pub(crate) fn candidate_configurations<B: super::engine::IntBody>(
     forced
 }
 
-/// Portable incumbent plus force-only SSE2 and AVX2 candidates over one integer body.
+/// Portable kernel plus SSE2 and AVX2 kernels over one integer body; the SIMD kernels are
+/// selected only by an explicit configuration.
 /// SSE2 uses the x86-64 baseline instantiation; AVX2 uses the engine's target-feature entry.
 /// The owning operation reexports the two candidate types beside its portable kernel.
 macro_rules! integer_candidates {
@@ -147,7 +147,7 @@ macro_rules! integer_candidates {
 
         macro_rules! candidate {
             ($kernel:ident, $isa:ident, $vector:literal) => {
-                /// Force-only integer SIMD candidate; promotion belongs to B4.
+                /// Integer SIMD kernel, selected only by an explicit configuration.
                 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
                 pub struct $kernel;
 

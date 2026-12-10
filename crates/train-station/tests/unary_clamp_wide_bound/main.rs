@@ -1,6 +1,6 @@
-//! R03.03c12e: `clamp`, `clamp_min` and `clamp_max` take f64 Scalar bounds (ATen's `Scalar`) on F64,
+//! `clamp`, `clamp_min` and `clamp_max` take f64 Scalar bounds (ATen's `Scalar`) on F64,
 //! F32, F16 and BF16 against LibTorch 2.14. The tables are the bit words of the native probe
-//! `r03-03c12e-wide-probe.cpp` (ATen's own CPU kernels; oneDNN disabled): eight double bounds an
+//! (ATen's own CPU kernels; oneDNN disabled): eight double bounds an
 //! f32 cannot hold (0.1, 1/3, -0.1, 1 + 2^-52, 1e300, the first double above the f32 maximum,
 //! 1e-20 and a half double-rounding case), every ordered pair as `clamp` and each alone as
 //! `clamp_min` and `clamp_max`, over 26 inputs (the bounds and their neighbours, NaN, infinities,

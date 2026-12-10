@@ -1,6 +1,7 @@
-//! LibTorch 2.14 reference tables from the R03.03b06 native probe (`r03-03b06-probe.cpp`, output
-//! `r03-03b06-probe-output.txt`): F32 bit patterns of `atan2`, `logaddexp`, `maximum` and `minimum` over
-//! the 16 x 16 special-value grid (left-major), at four seeds, plus rank nine and the in-place cases.
+//! LibTorch 2.14 reference tables from a native probe: F32 bit patterns of `atan2`, `logaddexp`,
+//! `maximum` and `minimum` over
+//! the 16 x 16 special-value grid (left-major), at four seeds, plus rank nine and the in-place
+//! cases.
 
 /// Grid operands: the infinities, +-1e30, +-100, +-2, +-1, +-0.5, both zeros, 1e-40, NaN.
 pub const VALUES: &[u32] = &[

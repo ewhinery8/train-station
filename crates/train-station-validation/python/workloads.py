@@ -89,14 +89,14 @@ def two_layer(
     words: tuple[int, ...], inputs: list["torch.Tensor"], torch: ModuleType
 ) -> "torch.Tensor":
     if words != (28, 1):
-        raise ValueError("W03 requires opcode 28 and revision 1")
+        raise ValueError("two-layer graph requires opcode 28 and revision 1")
     if any(
         input.dtype != torch.float32
         or input.device.type != "cpu"
         or input.ndim != (1 if index in (1, 3) else 2)
         for index, input in enumerate(inputs)
     ):
-        raise ValueError("W03 requires F32 CPU matrix weights/input and vector biases")
+        raise ValueError("two-layer graph requires F32 CPU matrix weights/input and vector biases")
     hidden = torch.relu(torch.nn.functional.linear(inputs[4], inputs[0], inputs[1]))
     return torch.nn.functional.linear(hidden, inputs[2], inputs[3])
 
@@ -111,13 +111,13 @@ def deferred_chain(
         or len(words) == 4
         and words[3] > 1
     ):
-        raise ValueError("invalid W02 chain revision/length")
+        raise ValueError("invalid scalar chain revision/length")
     if (
         inputs[0].dtype != torch.float32
         or inputs[0].ndim != 1
         or inputs[0].numel() not in (16, 65536)
     ):
-        raise ValueError("W02 requires one rank-one F32 input of length 16 or 65536")
+        raise ValueError("scalar chain requires one rank-one F32 input of length 16 or 65536")
     value = inputs[0]
     for stage in range(words[2]):
         value = torch.add(value, 1 / 64) if stage % 2 == 0 else torch.mul(value, 63 / 64)

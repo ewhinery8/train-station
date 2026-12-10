@@ -1,6 +1,6 @@
-//! R03.03c12: `gelu` (both approximations), `leaky_relu`, `clamp` and their underscore forms against
+//! `gelu` (both approximations), `leaky_relu`, `clamp` and their underscore forms against
 //! LibTorch 2.14 at the public contract on F32. The tables are the F32 bit patterns of the native
-//! probe `r03-03c12-probe.cpp`: `gelu` over a 49-value special grid at six seeds, `leaky_relu` over
+//! probe: `gelu` over a 49-value special grid at six seeds, `leaky_relu` over
 //! the same grid for eleven slope classes at four seeds, `clamp` over fifteen input classes for
 //! fifteen bound pairs at four seeds. A finite value or gradient agrees within a few ULP; zeros,
 //! infinities and NaN classes agree exactly, including the sign of a zero.

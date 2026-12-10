@@ -1,5 +1,6 @@
-//! LibTorch 2.14 reference tables from the R03.03c04a native probe (`r03-03c04a-probe.cpp <dtype>`): the
-//! integer and Bool inputs and the F32 bit words of sqrt, rsqrt, reciprocal, sin, cos and tan (`//` lines: output dtype).
+//! LibTorch 2.14 reference tables from a native probe (per dtype): the
+//! integer and Bool inputs and the F32 bit words of sqrt, rsqrt, reciprocal, sin, cos and tan (`//`
+//! lines: output dtype).
 
 pub mod i8_table {
     pub const VALUES: &[i64] = &[

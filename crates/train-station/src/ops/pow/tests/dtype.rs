@@ -1,4 +1,4 @@
-//! New dtype and requested-gradient boundaries; external parity belongs to validation.
+//! Dtype and requested-gradient boundaries; external parity belongs to validation.
 
 use crate::dtype::{Bf16, F16, Half};
 use crate::ops::shared::simd::Isa;

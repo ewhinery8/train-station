@@ -135,7 +135,7 @@ fn a_failed_in_place_remainder_leaves_the_handle_aliases_and_gradients_unchanged
         let before = bits(&target);
 
         // A dimensioned F32 divisor or the other half promotes the result past the half; ATen's
-        // `canCast` lets a real float target take it and round the remainder once (b04b), so the
+        // `canCast` lets a real float target take it and round the remainder once, so the
         // in-place form (and `%=`) accepts it. Only the shape refusals remain.
         let wider = [
             half(&[2.0, 2.0, 2.0], &[3], &F32_DTYPE),

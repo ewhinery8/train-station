@@ -156,7 +156,7 @@ fn claims_prefer_a_matching_free_instance_then_empty_then_evict_and_never_a_held
 }
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the contended run.
+#[allow(clippy::print_stderr)] // Prints the contended-run figures.
 fn state_machine_gives_each_instance_one_user_under_contention() {
     const THREADS: usize = 8;
 

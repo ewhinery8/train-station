@@ -148,7 +148,7 @@ fn half_arithmetic_native_forward_and_seeded_vjp_observations() {
 
 /// Expected observations per operation in `Arithmetic::ALL` order. Expanded zero-stride
 /// second operands of `mul`/`div` have no native numerical witness; their present and undefined
-/// gradient slots are still observed. N10's extent fixtures remain part of every population.
+/// gradient slots are still observed. The empty-extent fixtures remain part of every population.
 const EXPECTED: [Counts; 4] = [
     Counts {
         forward: 306,

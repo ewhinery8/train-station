@@ -1,4 +1,4 @@
-//! Exact, source-bound fixtures for the existing S17.90 obligation identities.
+//! Exact, source-bound fixtures for the parity row obligation identities.
 
 use crate::contract::{OperationContract, ValidationOperation};
 use crate::correctness::cases::SeedCase;
@@ -41,7 +41,7 @@ impl Values {
                 "i16" => (real as i16).to_le_bytes().to_vec(),
                 "i32" => (real as i32).to_le_bytes().to_vec(),
                 "i64" => (real as i64).to_le_bytes().to_vec(),
-                _ => unreachable!("S17.90 input/output dtype"),
+                _ => unreachable!("parity row input/output dtype"),
             })
             .collect();
 
@@ -309,7 +309,7 @@ fn domain(dtype: &str) -> &'static [&'static str] {
         "i16" => &["i16"],
         "i32" => &["i32"],
         "i64" => &["i64"],
-        _ => unreachable!("S17.90 input domain"),
+        _ => unreachable!("parity row input domain"),
     }
 }
 
@@ -333,6 +333,6 @@ fn contract(family: &str) -> OperationContract {
         "linear" => LinearValidation::contract(),
         "conv1d" => Conv1dValidation::contract(),
         "conv2d" => Conv2dValidation::contract(),
-        _ => unreachable!("S17.90 family"),
+        _ => unreachable!("parity row family"),
     }
 }

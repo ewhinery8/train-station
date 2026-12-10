@@ -1,4 +1,4 @@
-"""W05 packet structure plus the existing F32 policy and an independent F64 trajectory."""
+"""AdamW packet structure plus the existing F32 policy and an independent F64 trajectory."""
 
 import math
 import struct
@@ -36,7 +36,7 @@ def float_bits(word: int) -> float:
 def input_words(request: OperationRequest) -> tuple[int, tuple[tuple[int, ...], ...]]:
     _, _, _, control = struct.unpack("<4I", request.attributes)
     if control > 3 or len(request.inputs.views) != 60:
-        raise ValueError("W05 fixture control or input count differs")
+        raise ValueError("AdamW fixture control or input count differs")
     bases = {base.name: base for base in request.inputs.bases}
     inputs = []
     for ordinal, view in enumerate(request.inputs.views):
@@ -44,16 +44,16 @@ def input_words(request: OperationRequest) -> tuple[int, tuple[tuple[int, ...], 
         base = bases[view.base_id]
         strides = (shape[1] * 4, 4) if len(shape) == 2 else (4,)
         if base.dtype != "f32" or view.shape != shape or view.offset or view.strides != strides:
-            raise ValueError("W05 fixture shape/dtype/layout differs")
+            raise ValueError("AdamW fixture shape/dtype/layout differs")
         count = math.prod(shape)
         raw = base.tensor.data[: count * 4]
         if len(raw) != count * 4:
-            raise ValueError("W05 fixture storage is truncated")
+            raise ValueError("AdamW fixture storage is truncated")
         words = tuple(word[0] for word in struct.iter_unpack("<I", raw))
         if any(not math.isfinite(float_bits(word)) for word in words):
-            raise ValueError("W05 finite F32 policy rejects a nonfinite input")
+            raise ValueError("AdamW finite F32 policy rejects a nonfinite input")
         if ordinal >= 12 and ordinal % 12 == 10 and control & 2 and any(words):
-            raise ValueError("W05 present-zero fixture must contain positive zero")
+            raise ValueError("AdamW present-zero fixture must contain positive zero")
         inputs.append(words)
     return control, tuple(inputs)
 
@@ -68,13 +68,13 @@ class Field:
 
 def fields(output: Operand, control: int) -> Iterator[Field]:
     if len(output.shape) != 1 or len(output.data) != output.shape[0] * 8:
-        raise ValueError("W05 packet must be one complete I64 vector")
+        raise ValueError("AdamW packet must be one complete I64 vector")
     packet = array("q")
     packet.frombytes(output.data)
     if sys.byteorder != "little":
         packet.byteswap()
     if packet[:5] != array("q", (1, 1, control, 4, 12)):
-        raise ValueError("W05 packet lifecycle header differs")
+        raise ValueError("AdamW packet lifecycle header differs")
     at = 5
     for update in range(4):
         for parameter in range(12):
@@ -82,7 +82,7 @@ def fields(output: Operand, control: int) -> Iterator[Field]:
             markers = array("q", (update + 1 if present else 0, int(present)))
             if packet[at : at + 2] != markers:
                 raise ValueError(
-                    f"W05 clock/presence differs: update={update}, parameter={parameter}"
+                    f"AdamW clock/presence differs: update={update}, parameter={parameter}"
                 )
             at += 2
             names = (
@@ -95,25 +95,25 @@ def fields(output: Operand, control: int) -> Iterator[Field]:
             header = array("q", (len(shape), *shape, count))
             for name in names:
                 if packet[at : at + len(header)] != header:
-                    raise ValueError(f"W05 tensor metadata differs at word {at}")
+                    raise ValueError(f"AdamW tensor metadata differs at word {at}")
                 at += len(header)
                 words = memoryview(packet)[at : at + count]
                 if len(words) != count or any(word < 0 or word > 0xFFFFFFFF for word in words):
-                    raise ValueError(f"W05 truncated/noncanonical F32 words at {at}")
+                    raise ValueError(f"AdamW truncated/noncanonical F32 words at {at}")
                 at += count
                 yield Field(update, parameter, name, words)
     if at != len(packet):
-        raise ValueError("W05 packet has trailing words")
+        raise ValueError("AdamW packet has trailing words")
 
 
 def error_ratio(actual: float, expected: float) -> float:
     if not math.isfinite(actual) or not math.isfinite(expected):
-        raise ValueError("W05 f32-strict rejects nonfinite state")
+        raise ValueError("AdamW f32-strict rejects nonfinite state")
     if actual == expected == 0 and math.copysign(1, actual) != math.copysign(1, expected):
-        raise ValueError("W05 f32-strict rejects changed signed zero")
+        raise ValueError("AdamW f32-strict rejects changed signed zero")
     ratio = abs(actual - expected) / (ATOL + RTOL * abs(expected))
     if ratio > 1:
-        raise ValueError(f"W05 f32-strict state error exceeds budget: {actual} vs {expected}")
+        raise ValueError(f"AdamW f32-strict state error exceeds budget: {actual} vs {expected}")
     return ratio
 
 
@@ -156,14 +156,14 @@ def check(request: OperationRequest, outputs: tuple[Operand, ...]) -> dict[str, 
     control, inputs = input_words(request)
     trajectories = [list(fields(output, control)) for output in outputs]
     if len(trajectories) != 3:
-        raise ValueError("W05 needs three independently published trajectories")
+        raise ValueError("AdamW needs three independently published trajectories")
     comparisons, differences, maximum_ratio = 0, 0, 0.0
     for ordinal in range(len(trajectories[0])):
         candidate, native, python = (trajectory[ordinal] for trajectory in trajectories)
         if candidate.name == "gradient":
             expected = inputs[12 + 12 * candidate.update + candidate.parameter]
             if any(tuple(field.words) != expected for field in (candidate, native, python)):
-                raise ValueError("W05 supplied gradient words differ from the immutable fixture")
+                raise ValueError("AdamW supplied gradient words differ from the immutable fixture")
             continue
         for actual in (candidate, python):
             for word, reference in zip(actual.words, native.words):
@@ -181,7 +181,7 @@ def check(request: OperationRequest, outputs: tuple[Operand, ...]) -> dict[str, 
         observed = [next(state) for state in states]
         for field in observed:
             if (field.update, field.parameter, field.name) != (update, parameter, name):
-                raise ValueError("W05 state publication order differs")
+                raise ValueError("AdamW state publication order differs")
             for word, value in zip(field.words, expected):
                 independent_maximum = max(
                     independent_maximum, error_ratio(float_bits(word), f32(value))
@@ -205,7 +205,7 @@ def check_staged(
     from proof_wire import decode, verify_request
 
     if request.run_kind != 3 or not request.stages:
-        raise ValueError("staged W05 oracle requires immutable DispatchProof requests")
+        raise ValueError("staged AdamW oracle requires immutable DispatchProof requests")
     completed = tuple(decode(outcome, request.case_id) for outcome in outcomes)
     for value in completed:
         verify_request(request, value, resolved_workers)
@@ -225,7 +225,7 @@ def check_staged(
         for value in completed
     ]
     if any(value != identities[0] for value in identities):
-        raise ValueError("staged W05 publication metadata/presence differs between roles")
+        raise ValueError("staged AdamW publication metadata/presence differs between roles")
     checked = []
     for ordinal, stage in enumerate(request.stages):
         ordinary = replace(
@@ -239,7 +239,7 @@ def check_staged(
             helper_permission=None,
         )
         if not applicable(ordinary):
-            raise ValueError("staged W05 oracle cannot certify a different numerical recipe")
+            raise ValueError("staged AdamW oracle cannot certify a different numerical recipe")
         packets = []
         for value in completed:
             outputs = [slot for slot in value.slots if slot.stage == ordinal and slot.role == 0]
@@ -251,7 +251,7 @@ def check_staged(
                 or outputs[0].payload is None
                 or any(slot.payload is not None for slot in gradients)
             ):
-                raise ValueError("staged W05 needs one I64 packet and absent external gradients")
+                raise ValueError("staged AdamW needs one I64 packet and absent external gradients")
             packets.append(value.values[outputs[0].payload])
         checked.append(check(ordinary, tuple(packets)))
     return checked
@@ -265,7 +265,7 @@ def main() -> None:
     from protocol import parse_request
 
     parser = argparse.ArgumentParser(
-        description="Strict W05 staged packet and independent trajectory proof"
+        description="Strict AdamW staged packet and independent trajectory proof"
     )
     parser.add_argument("--request", required=True, type=Path)
     parser.add_argument("--candidate", required=True, type=Path)

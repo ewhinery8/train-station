@@ -84,15 +84,15 @@ fn renamed_controls_cannot_replace_a_trial_and_stage_diagnostics_require_every_c
         receipt(
             &diagnostic,
             "candidate",
-            b"B3G_STAGES forward=4 loss=4 backward=4 update=4\n"
+            b"STAGES forward=4 loss=4 backward=4 update=4\n"
         )
         .is_ok()
     );
 
     for malformed in [
         b"".as_slice(),
-        b"B3G_STAGES forward=4 loss=4 backward=0 update=4\n",
-        b"B3G_STAGES forward=4 loss=4 backward=x update=4\n",
+        b"STAGES forward=4 loss=4 backward=0 update=4\n",
+        b"STAGES forward=4 loss=4 backward=x update=4\n",
     ] {
         assert!(receipt(&diagnostic, "candidate", malformed).is_err());
     }
@@ -109,16 +109,16 @@ fn renamed_controls_cannot_replace_a_trial_and_stage_diagnostics_require_every_c
         receipt(
             &tuning,
             "candidate",
-            b"B3G_TUNING origin=synthetic-analytical fixture_hits=3\n"
+            b"TUNING origin=synthetic-analytical fixture_hits=3\n"
         )
         .is_ok()
     );
 
     for malformed in [
         b"".as_slice(),
-        b"B3G_TUNING origin=synthetic-analytical fixture_hits=0\n",
-        b"B3G_TUNING origin=measured fixture_hits=3\n",
-        b"B3G_TUNING origin=synthetic-analytical fixture_hits=x\n",
+        b"TUNING origin=synthetic-analytical fixture_hits=0\n",
+        b"TUNING origin=measured fixture_hits=3\n",
+        b"TUNING origin=synthetic-analytical fixture_hits=x\n",
     ] {
         assert!(receipt(&tuning, "candidate", malformed).is_err());
     }
@@ -478,7 +478,7 @@ fn convolution(scope: TimingScope) -> CaseRequest {
 
 fn generated_convolution(scope: TimingScope, pattern: TimingPattern) -> CaseRequest {
     CaseRequest::new(
-        format!("b3-generated-convolution-{}-{pattern:?}", scope.as_str()),
+        format!("generated-convolution-{}-{pattern:?}", scope.as_str()),
         ("conv2d", "1.0.0"),
         (
             crate::contract::ConvWords([1, 1, 1, 1, 1, 1, 1, 0]).encode(),

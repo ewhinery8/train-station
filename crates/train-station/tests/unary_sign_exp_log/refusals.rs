@@ -56,7 +56,7 @@ fn unsupported_dtypes_are_refused_and_leave_the_target_whole() {
                 continue;
             }
 
-            // R03.03c01a: abs, neg and sign take every real float (`abs_neg_sign_wide`).
+            // abs, neg and sign take every real float (`abs_neg_sign_wide`).
             let real_float = ["abs", "neg", "sign"].contains(&case.name)
                 && [&F16_DTYPE, &BF16_DTYPE, &F64_DTYPE]
                     .iter()
@@ -67,7 +67,7 @@ fn unsupported_dtypes_are_refused_and_leave_the_target_whole() {
                 continue;
             }
 
-            // R03.03c01b: the integers of abs, neg, sign and square (`unary_int_wide`).
+            // The integers of abs, neg, sign and square (`unary_int_wide`).
             let integer = ["abs", "neg", "sign", "square"].contains(&case.name)
                 && ([&U8_DTYPE, &I8_DTYPE, &I16_DTYPE, &I32_DTYPE, &I64_DTYPE]
                     .iter()
@@ -80,9 +80,9 @@ fn unsupported_dtypes_are_refused_and_leave_the_target_whole() {
                 continue;
             }
 
-            // R03.03c01c and c01d: exp, exp2, expm1, log, log2, log10 and log1p take every real
+            // exp, exp2, expm1, log, log2, log10 and log1p take every real
             // float and convert Bool and the integers to F32 (`exp_family_wide`,
-            // `log_family_wide`). R03.03c01e: those seven, abs and neg also take C64 and C128
+            // `log_family_wide`). Those seven, abs and neg also take C64 and C128
             // (`unary_complex`); only `sign` stays refused on complex.
             let is_complex = [&C64_DTYPE, &C128_DTYPE]
                 .iter()

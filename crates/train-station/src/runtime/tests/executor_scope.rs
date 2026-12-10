@@ -101,7 +101,7 @@ fn nested_scoped_from_worker_completes() {
 #[cfg(feature = "parallel")]
 fn exact_team_reentry_is_local_from_every_outer_rank() {
     if isolate_quiet_process(
-        "TS_STEP75_REENTRY",
+        "TS_SCOPE_REENTRY",
         "runtime::tests::executor_scope::exact_team_reentry_is_local_from_every_outer_rank",
     ) {
         return;
@@ -163,7 +163,7 @@ fn exact_team_reentry_is_local_from_every_outer_rank() {
 #[cfg(feature = "parallel")]
 fn sibling_exact_teams_reject_writes_before_launch() {
     if isolate_quiet_process(
-        "TS_STEP75_SIBLING",
+        "TS_SCOPE_SIBLING",
         "runtime::tests::executor_scope::sibling_exact_teams_reject_writes_before_launch",
     ) {
         return;

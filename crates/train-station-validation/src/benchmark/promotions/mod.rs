@@ -48,7 +48,7 @@ pub(super) fn definitions() -> Result<Vec<Vec<&'static str>>, ValidationError> {
         })
     {
         return Err(invalid(
-            "B4 requires 54 unique complete promotion definitions",
+            "promotions require 54 unique complete promotion definitions",
         ));
     }
 
@@ -59,7 +59,7 @@ pub(super) fn tensor_items(scopes: &[TimingScope]) -> Result<Vec<Promotion>, Val
     let mut items = Vec::new();
 
     for row in definitions()? {
-        if row[1] == "Z2" {
+        if row[0].starts_with("sha256-") {
             continue;
         }
 
@@ -80,7 +80,8 @@ pub(super) fn tensor_items(scopes: &[TimingScope]) -> Result<Vec<Promotion>, Val
                 // The representative VJP is the complex packed contraction; other
                 // mechanisms retain their original row's seeded correctness evidence.
                 if scope != TimingScope::ForwardWarm
-                    && !(row[1] == "S17.47" && scope == TimingScope::ForwardBackward)
+                    && !(row[0].starts_with("complex-packed-")
+                        && scope == TimingScope::ForwardBackward)
                 {
                     continue;
                 }
@@ -154,7 +155,7 @@ pub(super) fn schedule(scopes: &[TimingScope]) -> Result<Vec<WorkItem>, Validati
         .collect())
 }
 
-/// B4-only untimed dispatch/replay CLI. Full B1/B5 dispatch remains owned by B3.
+/// Untimed promotion dispatch/replay CLI; it collects no clocks.
 pub fn run(arguments: &[String]) -> Result<(), ValidationError> {
     execute::run(arguments)
 }

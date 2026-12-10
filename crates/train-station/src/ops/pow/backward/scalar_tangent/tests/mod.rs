@@ -60,13 +60,13 @@ fn scalar_fused_base_tangent_preserves_exact_dyadic_classes_and_parity() {
 fn scalar_fused_base_tangent_corrects_premature_power_rounding_classes() {
     let tiny = f32::from_bits((127 - 100) << 23);
     let large = f32::from_bits((127 + 64) << 23);
-    // Historical scalar expressions have exact dyadic premature Float zero.
-    let historical_tiny = (tiny * tiny.sqrt()) * 2.5;
-    let historical_large = -(1.0 / (large * large));
-    assert_eq!(historical_tiny.to_bits(), 0);
-    assert_eq!(historical_large.to_bits(), 0x8000_0000);
-    assert!((historical_tiny * f32::INFINITY).is_nan());
-    assert!((historical_large * f32::INFINITY).is_nan());
+    // Plain Float expressions round to an exact zero prematurely.
+    let plain_tiny = (tiny * tiny.sqrt()) * 2.5;
+    let plain_large = -(1.0 / (large * large));
+    assert_eq!(plain_tiny.to_bits(), 0);
+    assert_eq!(plain_large.to_bits(), 0x8000_0000);
+    assert!((plain_tiny * f32::INFINITY).is_nan());
+    assert!((plain_large * f32::INFINITY).is_nan());
     // Accurate factors round to Float ±minsub/2^-128 before nonfinite seeds.
     assert_eq!(value(tiny, 2.5, f32::INFINITY).to_bits(), 0x7f80_0000);
     assert_eq!(value(large, -1.0, f32::INFINITY).to_bits(), 0xff80_0000);

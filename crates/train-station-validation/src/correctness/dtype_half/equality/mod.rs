@@ -86,10 +86,9 @@ pub struct Scenario {
 }
 
 impl Scenario {
-    /// The exact result production returns since the single-round switch: the single-round
-    /// mathematical
-    /// half comparison for every pair, integer and Bool operands converting directly to the half.
-    /// The pre-switch F32-promoted result stays available as [`Scenario::incumbent`].
+    /// The exact result production returns: the single-round mathematical half comparison for
+    /// every pair, integer and Bool operands converting directly to the half. The F32-promoted
+    /// result stays available as [`Scenario::incumbent`].
     pub fn accepted(&self) -> &EncodedTensor {
         &self.mathematical
     }

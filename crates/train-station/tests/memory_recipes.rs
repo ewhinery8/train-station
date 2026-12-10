@@ -1,12 +1,10 @@
-//! R04.07: the three documented memory recipes, run through the public API only.
+//! The three documented memory recipes, run through the public API only.
 //!
 //! Cold and warm runs, burst, shrink, idle trim, regrowth, exact-limit and one-over
 //! reservations, live limit changes, request threads, loader transfers and gradient batches.
 //! Every figure is a pool account (`MemoryStats`, plan and pack cache stats), never RSS.
 //! First-touch pool counts use four 1 MiB tensors with 8 MiB backing and 4 MiB ready caps.
-//! The OS protocol (hardware-validation backlog item A3, first-touch footprint)
-//! separates acquisition/touch through teardown; OS phase samples remain outstanding on
-//! every target, including WSL2. These assertions establish pool accounting only.
+//! These assertions establish pool accounting only; they do not sample OS memory.
 use std::sync::{Arc, Barrier, mpsc};
 use std::thread;
 

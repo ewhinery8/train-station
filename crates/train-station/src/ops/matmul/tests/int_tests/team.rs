@@ -198,7 +198,7 @@ fn boundaries<T: IntElement + Element + Debug>(product: Product) {
 #[test]
 fn all_integer_products_match_wrapping_reference_across_teams() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_K5_INTEGER_TEAMS",
+        "TS_INTEGER_TEAMS",
         "ops::matmul::tests::int_tests::team::all_integer_products_match_wrapping_reference_across_teams",
     ) {
         return;
@@ -237,7 +237,7 @@ fn all_integer_products_match_wrapping_reference_across_teams() {
 #[test]
 fn integer_matmul_teams_preserve_broadcast_offsets_and_projection() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_K5_INTEGER_VIEWS",
+        "TS_INTEGER_VIEWS",
         "ops::matmul::tests::int_tests::team::integer_matmul_teams_preserve_broadcast_offsets_and_projection",
     ) {
         return;
@@ -290,7 +290,7 @@ fn integer_matmul_teams_preserve_broadcast_offsets_and_projection() {
 #[test]
 fn integer_linear_teams_preserve_strided_bias_and_vector_weight() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_K5_INTEGER_BIAS",
+        "TS_INTEGER_BIAS",
         "ops::matmul::tests::int_tests::team::integer_linear_teams_preserve_strided_bias_and_vector_weight",
     ) {
         return;

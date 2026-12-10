@@ -3,7 +3,7 @@
 //! gradient lane, the executor routing, the planted faults only a complex leaf can show (an
 //! imaginary part that is not positive zero on a real target's gradient, a dropped or moved
 //! imaginary component on a C128 gradient, swapped components, a component compared as a word)
-//! and the proof that the C64 table ships after the four earlier ones without moving them.
+//! and the proof that the C64 table ships after the four preceding tables without moving them.
 use std::collections::BTreeSet;
 
 use train_station::{C64, ErrorKind};

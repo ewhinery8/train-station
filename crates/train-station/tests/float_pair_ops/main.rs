@@ -1,5 +1,5 @@
-//! R03.03b06: `atan2`, `atan2_`, `logaddexp`, `maximum` and `minimum` against LibTorch 2.14 at the
-//! public contract. The tables are the F32 bit patterns of the native probe `r03-03b06-probe.cpp`
+//! `atan2`, `atan2_`, `logaddexp`, `maximum` and `minimum` against LibTorch 2.14 at the
+//! public contract. The tables are the F32 bit patterns of the native probe
 //! over a 16 x 16 special-value grid (the infinities, NaN, both zeros, a subnormal, values whose
 //! square or exponential overflows) at a finite, a signed-zero, an infinite and a NaN seed. Each
 //! gradient is checked at the demand of both slots, only the left slot and only the right slot.

@@ -1,4 +1,4 @@
-//! Persisted V5 lifecycle and adversarial acceptance boundaries.
+//! Memory lifecycle bundles and their adversarial acceptance boundaries.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -10,7 +10,7 @@ use train_station_validation::worker::file_sha256;
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 fn fresh(label: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "ts54-{label}-{}-{}-{}",
+        "v5-{label}-{}-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed),
         std::time::SystemTime::now()

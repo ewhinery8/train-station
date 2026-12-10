@@ -330,7 +330,7 @@ pub(super) fn cast() -> Vec<Scenario> {
 
 /// One row per unordered dtype pair: the promoted dtype's fixture code twice (both operand
 /// orders), or a `Dtype` error where no rule exists. Oracle only: LibTorch has no promotion
-/// recipe and promotes Bool with I8 and I16 to the narrower dtype (divergence D7).
+/// recipe and promotes Bool with I8 and I16 to the narrower dtype (the i16 promotion divergence).
 pub(super) fn promote() -> Vec<Scenario> {
     let mut out = Vec::new();
 

@@ -207,7 +207,7 @@ fn backward_divisors_are_finite_and_the_splat_row_divides_by_one_element() {
     assert_eq!(single, 8);
 }
 
-/// The new rows join no full run until the candidate has the operation, and no frozen control set.
+/// The rows join no full run and no control set.
 #[test]
 fn the_full_schedule_and_the_regression_controls_do_not_request_div_floor() {
     let hardware = train_station::HardwareProfile::detect();

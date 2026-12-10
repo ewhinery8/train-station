@@ -57,8 +57,7 @@ fn half_quotient_checks_follow_the_capability_classification() {
             .count()
     };
 
-    // Since the single-round switch all 358 cells return a half: the 154 formerly promoted pairs
-    // and the
+    // All 358 cells return a half: the 154 integer/Bool-half pairs and the
     // 204 common-half cells. Native parity / native disagreement / independent only (the I128/U128
     // cells and the zero-stride divisor views the native harness materializes).
     assert_eq!(

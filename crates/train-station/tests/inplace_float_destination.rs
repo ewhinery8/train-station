@@ -1,6 +1,6 @@
-//! R03.03b01b: in-place `add_`, `sub_` and `mul_` on a real float target (F32 and F64, and the
+//! In-place `add_`, `sub_` and `mul_` on a real float target (F32 and F64, and the
 //! permission matrix of the half targets) against LibTorch 2.14's
-//! `canCast` rule (native probe `r03-03b01b-probe.cpp`): the operation computes in the promoted
+//! `canCast` rule (native probe): the operation computes in the promoted
 //! dtype and the result is cast to the target, so a wider real float or any integer or Bool source
 //! is accepted, a complex source is refused, and `sub_` refuses a Bool source. The handle never
 //! expands, never changes dtype, and keeps its value when the call fails.
@@ -10,7 +10,7 @@ use train_station::{
     F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, Tensor, TensorError, U8_DTYPE, no_grad,
 };
 
-/// The probe covers the half targets too: they follow the same rule (b01c owns their other rows).
+/// The probe covers the half targets too: they follow the same rule.
 const TARGETS: [&Dtype; 4] = [&F32_DTYPE, &F64_DTYPE, &F16_DTYPE, &BF16_DTYPE];
 const SOURCES: [&Dtype; 12] = [
     &F32_DTYPE,

@@ -41,7 +41,7 @@ fn every_operation_has_pairs_edge_fixtures_vjps_cases_and_unique_rows() {
             }
         );
 
-        // X0: empty, singleton and tail; extreme; NaN or infinity or overflow.
+        // Cover empty, singleton and tail shapes; extreme values; NaN, infinity and overflow.
         for (input, output) in pairs {
             if (input, output) == ("f64", "f64") {
                 let shapes: BTreeSet<_> = all

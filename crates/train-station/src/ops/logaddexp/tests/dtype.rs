@@ -1,4 +1,4 @@
-//! New real cells; the certified F32 rows and sweeps remain in their original owners.
+//! F64 and half cells; the certified F32 rows and sweeps are in the other logaddexp tests.
 
 use crate::{BF16_DTYPE, BackwardOptions, Bf16, F16, F16_DTYPE, Tensor};
 

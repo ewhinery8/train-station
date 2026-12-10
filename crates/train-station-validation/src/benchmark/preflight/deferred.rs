@@ -1,4 +1,4 @@
-//! Canonical incumbent requests for the two deferred S17 performance campaigns.
+//! Canonical incumbent requests for the two deferred performance campaigns.
 
 use super::census::Census;
 use super::frozen::{BUDGETS, permission_name, seed_fixture, staged, values_fixture};
@@ -26,7 +26,7 @@ pub(super) fn resolve(census: &mut Census) -> Result<(), ValidationError> {
         }
     }
 
-    census.dispositions.insert("deferred-contraction".into(), "canonical current-order baseline only; S17.00b single-contraction trial remains deferred and is never substituted by the incumbent; no timing or numerics promotion".into());
+    census.dispositions.insert("deferred-contraction".into(), "canonical current-order baseline only; the single-contraction trial remains deferred and is never substituted by the incumbent; no timing or numerics promotion".into());
 
     for rows in [1, 64] {
         for dtype in ["f32", "f64"] {

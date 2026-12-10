@@ -1,4 +1,4 @@
-//! Bounded two-panel experiment. Never selected by production dispatch.
+//! Bounded two-panel overlap schedule. Never selected by production dispatch.
 //! Rank0 prepares the next K panel while peers consume the current one. A
 //! single joined barrier establishes both initialized-ready and last-reader.
 use std::cell::Cell;
@@ -86,7 +86,7 @@ pub(super) fn run<T: GemmElement>(
         b_ready: AtomicBool::new(false),
         m_cursor: AtomicUsize::new(0),
         barrier: TeamBarrier::new(workers),
-        // This experiment packs with the per-tile packers, so the per-tile kernels read them.
+        // This schedule packs with the per-tile packers, so the per-tile kernels read them.
         whole: false,
     };
 
@@ -271,10 +271,10 @@ fn sampled(phase: &AtomicUsize) -> bool {
 
 #[test]
 fn held_next_pack_and_old_reader_prevent_early_publication_and_reuse() {
-    if std::env::var("TS78_OVERLAP_LATCH").as_deref() != Ok("1") {
+    if std::env::var("TS_OVERLAP_LATCH").as_deref() != Ok("1") {
         crate::runtime::tests::support::assert_exact_child_passes(
             "ops::matmul::kernels::gemm::parallel::tests::held_next_pack_and_old_reader_prevent_early_publication_and_reuse",
-            ("TS78_OVERLAP_LATCH", "1"),
+            ("TS_OVERLAP_LATCH", "1"),
             None,
         );
         return;

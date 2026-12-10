@@ -124,7 +124,7 @@ fn half_forced_reduction_teams_keep_f32_w64_blocks() {
 
     let mut checked = 0;
     for brain in [false, true] {
-        // S17.34 publishes one rounding of the canonical F32 total to the source half.
+        // The result is one rounding of the canonical F32 total to the source half.
         let expected = if brain {
             Bf16::from_f32(expected).0
         } else {

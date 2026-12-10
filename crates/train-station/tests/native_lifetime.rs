@@ -142,7 +142,7 @@ fn a_variant_over_the_byte_budget_is_dropped_and_its_mapping_released_at_once() 
 
 /// The host's own executable-memory policy. A host that forbids turning a writable anonymous
 /// mapping executable (for example a process under `PR_SET_MDWE`, SELinux `execmem` denial)
-/// makes the generator decline; the whole definition then runs. With `TS59_EXPECT_DENIED` set
+/// makes the generator decline; the whole definition then runs. With `TS_EXPECT_EXECMEM_DENIED` set
 /// the denial is required, which a hardened-host run uses to prove the real permission
 /// failure path; without it the test accepts either outcome and checks consistency.
 #[test]
@@ -175,7 +175,7 @@ fn the_host_permission_policy_is_honored_and_the_fallback_is_complete() {
         );
         assert_eq!(probe.live(), if denied { 0 } else { 1 });
 
-        if std::env::var_os("TS59_EXPECT_DENIED").is_some() {
+        if std::env::var_os("TS_EXPECT_EXECMEM_DENIED").is_some() {
             assert!(
                 denied,
                 "the hardened host was expected to deny executable memory"

@@ -357,7 +357,7 @@ fn command_arguments(source: &str) -> Vec<String> {
     output
 }
 
-// Legacy sites plus B3b's explicitly required Python worker and independent-oracle launches.
+// Approved launch sites, including the Python worker and independent-oracle launches.
 // Exact arguments and counts prevent new calls from silently inheriting approval.
 fn existing_commands() -> BTreeMap<(&'static str, &'static str), usize> {
     let baseline = include_str!("zero_dependencies/approved_commands.txt");

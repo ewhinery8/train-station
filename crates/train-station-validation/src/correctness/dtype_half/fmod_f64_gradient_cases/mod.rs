@@ -27,10 +27,10 @@ const OPERATION: &str = "fmod";
 const PATH: &str = "fmod_cpu_scalar";
 const DEMAND_SEPARATOR: &str = "__demand_";
 
-/// Historical F64 scenario identities remain stable when F32 extent cases are added.
+/// F64 scenario identities remain stable when F32 extent cases are added.
 const PREFIX: &str = "fmod_f64_gradient_";
 
-/// Distinguish typed F32 extent cases without changing historical F64 scenario identities.
+/// Distinguish typed F32 extent cases without changing F64 scenario identities.
 pub(in crate::correctness) fn is_case(scenario: &str) -> bool {
     scenario.starts_with(PREFIX) || scenario.starts_with("fmod_f32_gradient_")
 }

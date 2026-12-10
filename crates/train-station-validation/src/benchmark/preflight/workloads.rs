@@ -28,7 +28,7 @@ pub(super) fn resolve(
         return Ok(());
     }
     let Some(directory) = request.workload_fixtures.as_deref() else {
-        census.unresolved.insert("workload-compositions".into(), "exact row/data export is required: run ml_workloads::export_frozen_workload_requests_after_native_only_conditioning with B3_WORKLOAD_EXPORT in scratch, then pass --workload-fixtures; no regenerated substitute is accepted".into());
+        census.unresolved.insert("workload-compositions".into(), "exact row/data export is required: run ml_workloads::export_frozen_workload_requests_after_native_only_conditioning with TS_WORKLOAD_EXPORT in scratch, then pass --workload-fixtures; no regenerated substitute is accepted".into());
         return Ok(());
     };
     if census.is_catalog() {
@@ -96,7 +96,7 @@ pub(super) fn resolve(
     if total != selected || kinds.len() != 15 {
         census.unresolved.insert("workload-compositions".into(), format!("partial exact export: {selected}/{total} default rows and {}/15 workload kinds; full default export remains required", kinds.len()));
     }
-    super::package_d::resolve(directory, census)
+    super::workload_lifecycle::resolve(directory, census)
 }
 
 fn catalog(directory: &Path, census: &mut Census) -> Result<(), ValidationError> {
@@ -165,7 +165,7 @@ fn catalog(directory: &Path, census: &mut Census) -> Result<(), ValidationError>
             "partial workload fixture manifest; unexported identities are not inferred".into(),
         );
     }
-    super::package_d::catalog(directory, census)
+    super::workload_lifecycle::catalog(directory, census)
 }
 
 fn case_id(row: &str, seed: u64, workers: u32) -> String {

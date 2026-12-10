@@ -64,7 +64,7 @@ fn held_grant_runs_every_rank_across_shrink() {
     // shrink it under a four-CPU view, so run in a fresh process.
     #[cfg(feature = "parallel")]
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_R1002A_REBIND",
+        "TS_REBIND",
         "runtime::tests::executor_probes::rebind::held_grant_runs_every_rank_across_shrink",
     ) {
         return;

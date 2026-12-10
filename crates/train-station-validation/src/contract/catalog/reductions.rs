@@ -229,7 +229,7 @@ macro_rules! paired_validation {
 macro_rules! full_validation {
     ($name:ident, $op:literal, $reference:literal, $call:ident) => {
         /// Full `torch.min()` / `torch.max()`: ties share the cotangent, unlike `amin`/`amax`.
-        /// The frozen mixed-zero forward fixtures keep DIV-S17.36-full-extrema-zero-sign.
+        /// The mixed-zero forward fixtures keep DIV-S17.36-full-extrema-zero-sign.
         #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
         pub struct $name;
 

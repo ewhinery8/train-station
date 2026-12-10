@@ -34,9 +34,8 @@ impl BinaryBody for RsqrtVjpBody {
     /// ATen's half composition `-0.5 * grad * result.pow(3)`: the saved result, the cube and each
     /// of the two factors keep their half rounding, so an overflowing cube (a zero seed gives NaN)
     /// is decided as in LibTorch. The F16 cube is formed in F32 and rounded once, the BF16 cube
-    /// rounds the square first (the `pow(3)` kernel differs by format; R03.03c04c measured both
-    /// against LibTorch, the per-product form of F16 differed by one half ULP at one argument in
-    /// ten).
+    /// rounds the square first (the `pow(3)` kernel differs by format; against LibTorch the
+    /// per-product form of F16 differs by one half ULP at one argument in ten).
     #[inline(always)]
     fn apply_half<H: crate::dtype::Half, L: Lanes>(self, gy: L, x: L) -> L {
         use crate::ops::shared::lane_ops::round_lanes;
@@ -56,7 +55,7 @@ impl BinaryBody for RsqrtVjpBody {
     /// `r = rsqrt(x)` where that cube is infinite, zero or denormal: there ATen's overflow and
     /// flush decide the class (a zero seed with an infinite cube is NaN, an infinite seed above
     /// 2.2e25 keeps a denormal cube up to 1e30, and `rsqrt(-0) = -inf` carries a zero input's
-    /// sign). R03.03c04: the former `x * sqrt(x)` denominator overflowed there.
+    /// sign). A plain `x * sqrt(x)` denominator would overflow there.
     #[inline(always)]
     fn apply<L: Lanes>(self, gy: L, x: L) -> L {
         let scaled = L::splat(-0.5).mul(gy);

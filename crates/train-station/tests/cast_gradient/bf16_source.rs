@@ -224,8 +224,9 @@ fn an_empty_source_publishes_an_empty_bf16_gradient() {
     }
 }
 
-/// A BF16 leaf accepts `slice`, `expand` and `transpose` while tracked (probed at selection: the
-/// half view adjoint covers BF16), so the offset case slices the tracked leaf and the rest gets zero.
+/// A BF16 leaf accepts `slice`, `expand` and `transpose` while tracked (the
+/// half view adjoint covers BF16), so the offset case slices the tracked leaf and the rest gets
+/// zero.
 #[test]
 fn offset_expanded_and_transposed_sources_scatter_the_gradient_to_their_leaf() {
     for target in TARGETS {

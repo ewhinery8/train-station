@@ -248,7 +248,7 @@ fn parse_text<T>(
     let (field, policy) = policy;
 
     // This JSON is already bounded by the containing header's byte policy. It does not
-    // increase header depth, but keeps the historical parser's own nesting ceiling.
+    // increase header depth, but keeps the parser's own nesting ceiling of 128.
     let limits = Limits::try_new(LimitsSpec {
         encoded_bytes: text.len(),
         name_bytes: text.len(),

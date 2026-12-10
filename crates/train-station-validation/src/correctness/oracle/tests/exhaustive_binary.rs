@@ -194,8 +194,8 @@ fn score_smooth_vjp(runtime: &Runtime, pairs: &[(f32, f32)]) -> VjpTally {
     tally
 }
 
-// Historical population: unsigned wrap produces large positive exponents.
-// Preserve its exact generator and unit seeds as a labeled legacy control.
+// Unsigned wrap produces large positive exponents.
+// The exact generator and unit seeds serve as a labeled legacy control.
 fn legacy_unsigned_pairs() -> Vec<(f32, f32)> {
     let mut state = 0x0C0F_FEEDu32;
     let mut next = || {

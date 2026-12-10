@@ -91,8 +91,7 @@ pub(super) fn div_trunc_items() -> Vec<WorkItem> {
     div_trunc::grid(&[TimingScope::ForwardWarm])
 }
 
-/// Prepared native-only backward rows; excluded from the ordinary schedule until the candidate
-/// has the capability.
+/// Backward rows; excluded from the ordinary schedule.
 pub(super) fn div_trunc_backward_items() -> Vec<WorkItem> {
     div_trunc_backward::grid()
 }
@@ -102,20 +101,20 @@ pub(super) fn fmod_items() -> Vec<WorkItem> {
     fmod_f64::grid(&[TimingScope::ForwardWarm, TimingScope::ForwardBackward])
 }
 
-/// The frozen F32 and F64 literal floor `remainder` rows (forward then finite backward). They are
-/// outside `schedule` until the candidate has the operation, so a full run never requests them.
+/// The F32 and F64 literal floor `remainder` rows (forward then finite backward). They are
+/// outside `schedule`, so a full run never requests them.
 pub(super) fn remainder_items() -> Vec<WorkItem> {
     fmod_f64::remainder_grid(&[TimingScope::ForwardWarm, TimingScope::ForwardBackward])
 }
 
-/// The frozen F32 and F64 literal `div_floor` rows (forward then finite backward). Like the
-/// `remainder` rows they are outside `schedule` until the candidate has the operation.
+/// The F32 and F64 literal `div_floor` rows (forward then finite backward). Like the
+/// `remainder` rows they are outside `schedule`.
 pub(super) fn div_floor_items() -> Vec<WorkItem> {
     fmod_f64::div_floor_grid(&[TimingScope::ForwardWarm, TimingScope::ForwardBackward])
 }
 
-/// The frozen forward-only integer literal `remainder` rows (I8, U8, I16, I32, I64). Like the
-/// floating rows they are outside `schedule` until the candidate has the capability.
+/// The forward-only integer literal `remainder` rows (I8, U8, I16, I32, I64). Like the
+/// floating rows they are outside `schedule`.
 pub(super) fn remainder_integer_items() -> Vec<WorkItem> {
     fmod_f64::remainder_integer_grid(&[TimingScope::ForwardWarm])
 }

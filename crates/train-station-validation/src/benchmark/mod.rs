@@ -1,4 +1,4 @@
-//! Unpublished timing harness: fair scopes, raw samples, and a D7 probe.
+//! Unpublished timing harness: fair scopes, raw samples, and a machine probe.
 //!
 //! Performance stays report-only. This module is not the product crate API.
 
@@ -126,8 +126,8 @@ pub fn fmod_literal_requests(iterations: u32, warmup: u16) -> Vec<crate::worker:
         .collect()
 }
 
-/// The frozen F32 and F64 literal floor `remainder` rows (forward warm, then finite backward) in
-/// schedule order, for the native-only clocks until the candidate has the operation.
+/// The F32 and F64 literal floor `remainder` rows (forward warm, then finite backward) in
+/// schedule order, outside the default schedule.
 #[must_use]
 pub fn remainder_literal_requests(iterations: u32, warmup: u16) -> Vec<crate::worker::CaseRequest> {
     scopes::remainder_items()
@@ -137,9 +137,8 @@ pub fn remainder_literal_requests(iterations: u32, warmup: u16) -> Vec<crate::wo
 }
 
 /// The finite F16/BF16 floor `remainder` request census: every half and operand identity, layout,
-/// count, worker budget and finite tracking mask. The candidate refuses the half-result rows and
-/// produces the F32/F64-result rows, but no row is a candidate sample before its
-/// baselines, so these are native-only requests, outside the default schedule.
+/// count, worker budget and finite tracking mask. These requests are outside the default
+/// schedule.
 #[must_use]
 pub fn floor_remainder_half_literal_requests(
     iterations: u32,
@@ -151,8 +150,8 @@ pub fn floor_remainder_half_literal_requests(
         .collect()
 }
 
-/// The frozen F32 and F64 literal `div_floor` rows (forward warm, then finite backward) in
-/// schedule order, for the native-only clocks until the candidate has the operation.
+/// The F32 and F64 literal `div_floor` rows (forward warm, then finite backward) in schedule
+/// order, outside the default schedule.
 #[must_use]
 pub fn div_floor_literal_requests(iterations: u32, warmup: u16) -> Vec<crate::worker::CaseRequest> {
     scopes::div_floor_items()
@@ -161,8 +160,8 @@ pub fn div_floor_literal_requests(iterations: u32, warmup: u16) -> Vec<crate::wo
         .collect()
 }
 
-/// The frozen forward-only integer literal `remainder` rows (I8, U8, I16, I32, I64) in schedule
-/// order, for the native-only clocks until the candidate has the integer capability.
+/// The forward-only integer literal `remainder` rows (I8, U8, I16, I32, I64) in schedule order,
+/// outside the default schedule.
 #[must_use]
 pub fn remainder_integer_literal_requests(
     iterations: u32,
@@ -175,7 +174,7 @@ pub fn remainder_integer_literal_requests(
 }
 
 /// Exact integer/mixed floor-division forward fixtures, outside the default schedule.
-/// Native-only until the core integer capability; backward rows belong to their separate gate.
+/// Backward rows are not included.
 #[must_use]
 pub fn div_floor_integer_literal_requests(
     iterations: u32,

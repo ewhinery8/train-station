@@ -220,7 +220,7 @@ fn head_revision(root: &Path) -> String {
 }
 
 /// FNV-1a 64 over `git diff HEAD --binary` plus every untracked, unignored
-/// source input's path and content (excluding unrelated historical evidence). Stable across processes; `clean` when both are empty.
+/// source input's path and content (excluding unrelated evidence). Stable across processes; `clean` when both are empty.
 fn dirty_digest(root: &Path) -> String {
     let diff = git_output(
         root,

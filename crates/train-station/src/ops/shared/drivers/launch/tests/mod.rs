@@ -38,7 +38,7 @@ impl BinaryBody for CountedDiv {
     }
 }
 
-fn div_pilot_configuration(
+fn div_signed_outer_configuration(
     isa: Option<Isa>,
     workers: usize,
     class: SpanClass,
@@ -47,7 +47,7 @@ fn div_pilot_configuration(
     let width = lane.lanes(4) as u16;
 
     KernelConfiguration::try_new(ConfigurationParts {
-        identity: ConfigurationIdentity::new("div-signed-outer-pilot", "1.0.0"),
+        identity: ConfigurationIdentity::new("div-signed-outer", "1.0.0"),
         resources: ResourceRequirements::new(workers as u32),
         isa: lane,
         tail: TailStrategy::ScalarCleanup,
@@ -97,10 +97,9 @@ fn eager_div_bits(values: (&[f32], &[f32]), layouts: (&Layout, &Layout)) -> Vec<
     })
 }
 
-// This is a capability experiment, not an automatic dispatch candidate.
+// This exercises a capability, not an automatic dispatch choice.
 // Arithmetic: one division and 12 logical bytes per result, no staging.
-// B1/B3 must compare completed calls against the eager scalar incumbent;
-// tiny rows and reduced grants can fail to repay cursor/team setup.
+// Tiny rows and reduced grants can fail to repay cursor/team setup.
 fn check_signed_div_case(executor: &CpuExecutor, isa: Option<Isa>, shape: (usize, usize, bool)) {
     let (rows, columns, column_divisor) = shape;
     let count = rows * columns;
@@ -171,12 +170,12 @@ fn check_signed_div_case(executor: &CpuExecutor, isa: Option<Isa>, shape: (usize
         ]
     };
     assert_eq!(
-        run_signed_div_pilot(executor, isa, (inputs, &output_layout)),
+        run_signed_div_case_for_isa(executor, isa, (inputs, &output_layout)),
         expected
     );
 }
 
-fn run_signed_div_pilot(
+fn run_signed_div_case_for_isa(
     executor: &CpuExecutor,
     isa: Option<Isa>,
     geometry: ([KernelInput<'_>; 2], &Layout),
@@ -225,7 +224,7 @@ fn run_signed_div_pilot(
 
             let mut call = KernelCall::new(&inputs, &mut outputs, Numerics::STRICT)
                 .with_grant(grant)
-                .with_configuration(div_pilot_configuration(isa, workers, plan.class));
+                .with_configuration(div_signed_outer_configuration(isa, workers, plan.class));
 
             assert!(call.pool().is_none());
             assert_eq!(call.configuration().unwrap().resources().scratch_bytes(), 0);
@@ -259,7 +258,7 @@ fn run_signed_div_pilot(
 #[test]
 fn div_reversed_rows_cover_every_granted_range() {
     if crate::runtime::tests::support::isolate_quiet_process(
-        "TS_I9_SIGNED_DIV",
+        "TS_SIGNED_DIV",
         "ops::shared::drivers::launch::tests::div_reversed_rows_cover_every_granted_range",
     ) {
         return;

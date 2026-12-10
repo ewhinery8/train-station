@@ -6,8 +6,7 @@ use crate::correctness::oracle::{
     OracleStatus, SignedZeroRule, libm_erf, score_forward, score_vjp, ulp_distance,
 };
 
-/// Decimal-generated rows from
-/// the maintainers' `ts28-gelu/make_fixtures.py` evidence script (not in the repository):
+/// Decimal-generated rows:
 /// `(x, tanh_forward, erf_forward, tanh_gradient_seed_1, erf_gradient_seed_1)` as f32 bits.
 const ROWS: &[[u32; 5]] = &[
     [0xff7fffff, 0x80000000, 0x80000000, 0x80000000, 0x80000000],
@@ -345,7 +344,7 @@ fn subnormal_certificate_preserves_tanh_and_unquantized_f64_estimates() {
     );
 }
 
-/// The 9 October kernel, as an f64 formula: it cancels once `1 + tanh(u)` or
+/// The naive formula in f64: it cancels once `1 + tanh(u)` or
 /// `1 + erf(x / sqrt2)` approaches `1 - 1`.
 fn cancelled_forward(kind: Kind, value: f64) -> f32 {
     let rounded = if kind.attributes[0] == 1 {

@@ -1,6 +1,5 @@
-//! The frozen literal floor `remainder` rows: identity, operands shared with the `fmod` rows,
-//! exclusion from the full schedule, and the native clock. The candidate refuses them until the
-//! core capability.
+//! The literal floor `remainder` rows: identity, operands shared with the `fmod` rows,
+//! exclusion from the full schedule, and the native clock.
 
 use std::collections::BTreeSet;
 
@@ -207,7 +206,7 @@ fn backward_divisors_are_finite_and_the_splat_row_divides_by_one_element() {
     assert_eq!(single, 8);
 }
 
-/// The new rows join no full run until the candidate has the operation, and no frozen control set.
+/// The rows join no full run and no control set.
 #[test]
 fn the_full_schedule_and_the_regression_controls_do_not_request_remainder() {
     let hardware = train_station::HardwareProfile::detect();
@@ -256,8 +255,7 @@ fn the_public_panel_is_the_rows_in_schedule_order_with_their_literals() {
     }
 }
 
-/// The candidate times every row now that the core has the operation (the earlier refusal
-/// pin is replaced).
+/// The candidate times every row through the core operation.
 #[test]
 fn the_candidate_times_every_row_through_the_core_operation() {
     let registry = crate::worker::CandidateRegistry::seed().unwrap();

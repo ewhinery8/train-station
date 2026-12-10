@@ -90,7 +90,7 @@ impl Prepared {
     }
 }
 
-/// Upgrade the existing Package D literal wire to the same prepared invocation owner.
+/// Upgrade a literal warm workload request to the same prepared invocation owner.
 pub(crate) fn prepared_literal(
     request: &CaseRequest,
 ) -> Result<Option<CaseRequest>, ValidationError> {
@@ -308,7 +308,7 @@ pub(super) fn run(
         if Control::parse(request.force_path())? == Some(Control::Tuning(true)) {
             writeln!(
                 std::io::stderr().lock(),
-                "B3G_TUNING origin=synthetic-analytical fixture_hits={}",
+                "TUNING origin=synthetic-analytical fixture_hits={}",
                 runtime.tuning_fixture_hits()
             )
             .map_err(|error| ValidationError::process(error.to_string()))?;

@@ -1,10 +1,10 @@
-//! R03.03b04f01b02a: in-place `fmod_` on a real float target (F32, F64, F16 and BF16) against
-//! LibTorch 2.14's `canCast` rule (native probe `r03-03b04b-probe.cpp`, the rule b04b recorded
-//! for `remainder_`): the truncating remainder is computed in the promoted dtype and rounds once
+//! In-place `fmod_` on a real float target (F32, F64, F16 and BF16) against
+//! LibTorch 2.14's `canCast` rule (native probe, the same rule as
+//! `remainder_`): the truncating remainder is computed in the promoted dtype and rounds once
 //! into the target, so a wider real float, another half or any integer or Bool source is accepted
 //! and a complex source is refused. The handle never expands, never changes dtype, keeps its
 //! value when the call fails and rebinds to a snapshot. Integer, Bool and complex targets are
-//! asserted in `integer_fmod_destination` (R03.03b04f02b).
+//! asserted in `integer_fmod_destination`.
 #![allow(clippy::min_ident_chars)]
 use train_station::{
     BF16_DTYPE, BOOL_DTYPE, C64_DTYPE, C128_DTYPE, Dtype, ErrorKind, F16_DTYPE, F32_DTYPE,

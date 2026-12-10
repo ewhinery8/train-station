@@ -1,4 +1,4 @@
-"""B3f actual public recipes and lifecycle reset/retirement controls."""
+"""Actual public recipes and lifecycle reset/retirement controls."""
 
 import unittest
 

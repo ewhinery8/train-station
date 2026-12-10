@@ -1,6 +1,6 @@
-//! R03.03c01b: `abs`, `neg`, `sign`, `square` and their underscore forms on `i8`, `i16`, `i32`,
+//! `abs`, `neg`, `sign`, `square` and their underscore forms on `i8`, `i16`, `i32`,
 //! `i64`, `u8` and Bool against LibTorch 2.14 at the public contract. The tables (`tables.rs`)
-//! are the values of the native probe `r03-03c01b-probe.cpp` over the extremes and their
+//! are the values of the native probe over the extremes and their
 //! neighbors, so the wrap of the signed minimum and of every unsigned negation is checked.
 //!
 //! Also here: the in-place forms equal the functional forms (and `square_` on a Bool is a

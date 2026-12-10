@@ -1,4 +1,4 @@
-"""Frozen historical recipes retain work counts and explicit seeded gradients."""
+"""Fusion and physical graph recipes retain work counts and explicit seeded gradients."""
 
 import struct
 import unittest
@@ -12,7 +12,7 @@ def run(words: tuple[int, ...], inputs: list[torch.Tensor]) -> torch.Tensor:
     return graph_operation(struct.pack("<" + "I" * len(words), *words), inputs, torch)
 
 
-class HistoricalGraphRecipes(unittest.TestCase):
+class GraphRecipes(unittest.TestCase):
     def test_frozen_chain_paths_match_exact_values_and_seeded_input_gradients(self) -> None:
         for words in ((6, 0), (6, 2), (9, 0, 1), (9, 0, 2)):
             left = torch.tensor([[-2.0, 0.5, 4.0], [1.0, -0.5, 2.0]], requires_grad=True)

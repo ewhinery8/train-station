@@ -1,17 +1,12 @@
-//! X8 qualification of the incumbent; no additional VJP family is admitted.
+//! Deferred eligibility is limited to the audited callbacks; no additional VJP family is admitted.
 //!
 //! The consuming graph is `((square(x) * scale + bias) - shift) / divisor`.
 //! Count actual pending admissions and the Square callback boundary, rather than assuming
 //! every eligible callback emits deferred work. Saved payloads below are logical bytes,
 //! not deduplicated backing capacity or peak runtime memory.
 //!
-//! B1–B5 own the future experiment: repeat this graph at lengths 17, 1023, 1024, 1025
-//! and 1_048_576, with a nonunit seed and matched caller-only CPU resources. Compare
-//! completed backward through publication and teardown, eager versus a separately audited
-//! Square candidate, using the existing paired release harness and separate peak-memory runs.
-//! Include retained/repeated backward and the failed-cotangent control. Extending eligibility
-//! requires replicated material time and storage savings without an incumbent regression.
-//! Square currently uses a direct eager adjoint, so changing its gate alone proves no saving.
+//! Square uses a direct eager adjoint, so changing its gate alone saves nothing. Extending
+//! eligibility needs a measured completed-backward time and storage saving.
 
 use crate::gradtrack::backhaul::{AirBrake, Backhaul};
 use crate::gradtrack::{DifferentiationVTable, GradientOptions, dark_territory};
@@ -133,7 +128,7 @@ fn qualify_consuming_graph(runtime: &Runtime, length: usize) {
         pass.commit().unwrap();
 
         println!(
-            "x8_incumbent\tlength={length}\tadmissions={}\tflushes={}\tflush=before_square_vjp\tlogical_saved_peak_bytes={saved_peak_bytes}\tdispatches={}",
+            "square_flush\tlength={length}\tadmissions={}\tflushes={}\tflush=before_square_vjp\tlogical_saved_peak_bytes={saved_peak_bytes}\tdispatches={}",
             pass.deferred.admission_count,
             pass.deferred.flush_count,
             runtime.selected_paths().len(),

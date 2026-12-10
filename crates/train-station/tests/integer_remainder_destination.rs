@@ -1,4 +1,4 @@
-//! R03.03b04d: integer and Bool `remainder_`, probed against LibTorch 2.14.
+//! Integer and Bool `remainder_`, probed against LibTorch 2.14.
 //! Unsupported native widths use exact expectations; snapshot rebind remains the workspace rule.
 
 use train_station::{

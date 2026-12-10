@@ -1,4 +1,4 @@
-//! Existing S17.90 rows require current worker execution, independent values and real paths.
+//! Parity rows require current worker execution, independent values and real paths.
 
 use crate::correctness::execute::CheckRow;
 use crate::correctness::oracle::{
@@ -63,7 +63,7 @@ fn observed(outcome: WorkerOutcome) -> Result<Observed, ValidationError> {
             paths,
         }),
         other => Err(ValidationError::setup(format!(
-            "S17.90 value outcome required: {other:?}"
+            "parity row value outcome required: {other:?}"
         ))),
     }
 }
@@ -76,7 +76,7 @@ pub(in crate::correctness) fn execute(
     let scenario = scenarios(&case.family)
         .into_iter()
         .find(|scenario| scenario.case().case_id == case.case_id)
-        .ok_or_else(|| ValidationError::setup("unknown S17.90 row"))?;
+        .ok_or_else(|| ValidationError::setup("unknown parity row"))?;
     let intended = scenario.case();
 
     if case.fixture != intended.fixture
@@ -95,7 +95,7 @@ pub(in crate::correctness) fn execute(
         || case.seed_wide.is_some()
     {
         return Err(ValidationError::setup(
-            "S17.90 case differs from its independent fixture",
+            "parity row case differs from its independent fixture",
         ));
     }
 
@@ -161,7 +161,7 @@ fn rows(
         .iter()
         .any(|path| path.name() == scenario.kernel() && path.version() == "1.0.0");
 
-    let evidence = format!("S17.90={} dtype={} order={} source_kernel={} independent={independent} gradient={gradient} native_forward={native_forward:?} native_gradient={native_gradient:?} native_refusal={refusal:?} forced_configs={} bitwise_mismatches={}\n", scenario.family, scenario.dtype, case.derivative_order, scenario.kernel(), invariance.configs_compared(), invariance.bitwise_mismatches()).into_bytes();
+    let evidence = format!("parity_row={} dtype={} order={} source_kernel={} independent={independent} gradient={gradient} native_forward={native_forward:?} native_gradient={native_gradient:?} native_refusal={refusal:?} forced_configs={} bitwise_mismatches={}\n", scenario.family, scenario.dtype, case.derivative_order, scenario.kernel(), invariance.configs_compared(), invariance.bitwise_mismatches()).into_bytes();
 
     case.checks
         .iter()
@@ -180,7 +180,7 @@ fn rows(
                 CheckKind::CanonicalInvariance => Some(
                     invariance.configs_compared() > 0 && invariance.status() == OracleStatus::Pass,
                 ),
-                _ => unreachable!("S17.90 checks"),
+                _ => unreachable!("parity row checks"),
             };
 
             let status = match valid {
@@ -193,7 +193,7 @@ fn rows(
                 .with_paths(actual.paths.clone())
                 .with_reason((status != CheckStatus::Pass).then(|| {
                     format!(
-                        "S17.90 {} {} native/oracle/path/configuration gate",
+                        "parity row {} {} native/oracle/path/configuration gate",
                         scenario.family, scenario.dtype
                     )
                 }))

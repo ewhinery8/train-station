@@ -1,4 +1,4 @@
-//! Native observations of the exact strided complex cotangents in N2.
+//! Native observations of the exact strided complex cotangents.
 
 use super::super::{ConfigurationDescriptor, NativeContext};
 use crate::worker::RecipeId;

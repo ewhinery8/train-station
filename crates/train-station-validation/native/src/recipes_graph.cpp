@@ -124,16 +124,16 @@ namespace {
 
 at::Tensor two_layer(std::vector<at::Tensor> const& inputs,
                      std::vector<uint8_t> const& attributes) {
-    require_n(inputs, 5, "W03 requires two weight/bias pairs and one input");
+    require_n(inputs, 5, "two-layer graph requires two weight/bias pairs and one input");
     if (attributes.size() != 8 || read_u32(attributes, 1) != 1) {
-        throw std::invalid_argument("W03 requires opcode 28 and revision 1");
+        throw std::invalid_argument("two-layer graph requires opcode 28 and revision 1");
     }
     for (size_t index = 0; index < inputs.size(); ++index) {
         int64_t const rank = index == 1 || index == 3 ? 1 : 2;
         if (inputs[index].scalar_type() != at::kFloat || !inputs[index].device().is_cpu() ||
             inputs[index].dim() != rank) {
             throw std::invalid_argument(
-                "W03 requires F32 CPU matrix weights/input and vector biases");
+                "two-layer graph requires F32 CPU matrix weights/input and vector biases");
         }
     }
     auto hidden = at::relu(at::linear(inputs[4], inputs[0], inputs[1]));
@@ -142,19 +142,19 @@ at::Tensor two_layer(std::vector<at::Tensor> const& inputs,
 
 at::Tensor deferred_chain(std::vector<at::Tensor> const& inputs,
                           std::vector<uint8_t> const& attributes) {
-    require_n(inputs, 1, "W02 requires one F32 input");
+    require_n(inputs, 1, "scalar chain requires one F32 input");
     if ((attributes.size() != 12 && attributes.size() != 16) || read_u32(attributes, 1) != 1 ||
         (attributes.size() == 16 && read_u32(attributes, 3) > 1)) {
-        throw std::invalid_argument("W02 requires opcode 24, revision 1 and a length");
+        throw std::invalid_argument("scalar chain requires opcode 24, revision 1 and a length");
     }
     auto const length = read_u32(attributes, 2);
     if (length != 1 && length != 16 && length != 64) {
-        throw std::invalid_argument("W02 length must be 1, 16 or 64");
+        throw std::invalid_argument("scalar chain length must be 1, 16 or 64");
     }
     auto const& input = inputs[0];
     if (input.scalar_type() != at::kFloat || input.dim() != 1 ||
         (input.numel() != 16 && input.numel() != 65536)) {
-        throw std::invalid_argument("W02 requires a rank-one F32 input of length 16 or 65536");
+        throw std::invalid_argument("scalar chain requires a rank-one F32 input of length 16 or 65536");
     }
 
     auto output = input;

@@ -1,20 +1,21 @@
-//! R03.03c09a: `erf`, `erfc`, `sigmoid`, `silu`, `relu` and their underscore forms on F64, F16 and
+//! `erf`, `erfc`, `sigmoid`, `silu`, `relu` and their underscore forms on F64, F16 and
 //! BF16, the functional promotion of Bool and every integer to F32 (`erf`, `erfc`, `sigmoid`), the
 //! integer refusal of `silu`, and `relu` keeping `i8`, `i16`, `i32`, `i64` and `u8` (Bool, `u16`,
 //! `u32`, `u64` refused), against LibTorch 2.14 at the public contract. The tables are the bit words
-//! of the native probe `r03-03c09a-probe.cpp` over a 64-value grid (infinities, both NaN signs, both
+//! of the native probe over a 64-value grid (infinities, both NaN signs, both
 //! zeros, subnormals, the `erf` and `erfc` tails and the `erfc` underflow edge, the `sigmoid` and
 //! `silu` saturation arguments and the largest finite values) at six seeds. A finite value or
 //! gradient agrees within a few ULP of its format; zeros (with their sign), infinities and NaN
 //! agree exactly.
 //!
-//! Retained F64 differences (accuracy over parity, as the F32 audit of c09): ATen forms the
+//! Retained F64 differences (accuracy over parity, as for F32): ATen forms the
 //! `erf`/`erfc` slope from the rounded `x * x` and the `sigmoid`/`silu` slopes from the rounded
 //! saved sigmoid (`1 - y` cancels), which are tens of ULP off from `|x| = 2` and flush where the
 //! exact slope is still representable, and ATen's `1 / (1 + exp(-x))` overflows for `x <= -709.78`
 //! where the library returns the exact value. Each is accepted only inside its named region and
 //! only when the library is within a few ULP of an independent host value. ATen's BF16 `erf`
-//! (an absolute-error approximation) and F32 `sigmoid` (`x <= -88`) flush tiny results the same way.
+//! (an absolute-error approximation) and F32 `sigmoid` (`x <= -88`) flush tiny results the same
+//! way.
 #![allow(clippy::min_ident_chars)]
 #[rustfmt::skip]
 mod table_bf16;
@@ -160,7 +161,8 @@ fn ulps<T: Word>(left: u64, right: u64) -> u64 {
     ordered(left).abs_diff(ordered(right))
 }
 
-/// Whether `actual` is LibTorch's `wanted`: the same class and, for a finite word, within `T::ULPS`.
+/// Whether `actual` is LibTorch's `wanted`: the same class and, for a finite word, within
+/// `T::ULPS`.
 fn agrees<T: Word>(actual: u64, wanted: u64) -> bool {
     let (actual_class, wanted_class) = (class::<T>(actual), class::<T>(wanted));
     actual_class == wanted_class
@@ -294,9 +296,9 @@ fn bf16_word(value: f64) -> u64 {
     (bits + 0x7fff + ((bits >> 16) & 1)) >> 16
 }
 
-/// ATen's BF16 `erf` is an approximation with an absolute error near `1.5e-7` (an F32 `1 - p exp(-x^2)`),
-/// which flushes `erf(x)` to zero for `|x|` below about `1e-7`; the library returns the correctly
-/// rounded value (the host's, rounded to BF16).
+/// ATen's BF16 `erf` is an approximation with an absolute error near `1.5e-7` (an F32 `1 - p
+/// exp(-x^2)`), which flushes `erf(x)` to zero for `|x|` below about `1e-7`; the library returns
+/// the correctly rounded value (the host's, rounded to BF16).
 fn retained_bf16_erf(x_word: u64, actual: u64) -> bool {
     let x = f64::from(f32::from_bits((x_word as u32) << 16));
     x.abs() < 1e-6 && actual == bf16_word(host_value("erf", x))

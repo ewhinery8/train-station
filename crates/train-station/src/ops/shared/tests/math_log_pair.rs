@@ -1,6 +1,6 @@
 //! Canonical separate-F64 positive log, local enclosures, and retained reduction.
-//! These checks are not a full-domain power-accuracy certificate. The old DD
-//! pipeline is a historical numerical control, not the new canonical definition.
+//! These checks are not a full-domain power-accuracy certificate. The double-double
+//! pipeline is a numerical control, not the canonical definition.
 
 use crate::ops::shared::lanes::{F32x1, LaneMask, Lanes};
 use crate::ops::shared::math::log::{
@@ -155,7 +155,7 @@ fn check_inputs<L: Lanes>(inputs: &[f32; 32]) {
     assert_fast_sum_domain(L::splat(2.0), offset);
     let denominator = original_sum(L::splat(2.0), offset);
     let result = log2_positive_pair(input);
-    let historical = original_pipeline(input);
+    let control = original_pipeline(input);
 
     let mut high = [0.0f32; 32];
     let mut low = [0.0f32; 32];
@@ -168,7 +168,7 @@ fn check_inputs<L: Lanes>(inputs: &[f32; 32]) {
     unsafe {
         result.0.store(high.as_mut_ptr());
         result.1.store(low.as_mut_ptr());
-        historical.0.store(old_high.as_mut_ptr());
+        control.0.store(old_high.as_mut_ptr());
         offset.store(offsets.as_mut_ptr());
         denominator.0.store(denom_high.as_mut_ptr());
         denominator.1.store(denom_low.as_mut_ptr());
@@ -184,7 +184,7 @@ fn check_inputs<L: Lanes>(inputs: &[f32; 32]) {
             "exact F64 denominator"
         );
         logarithm_enclosure((high[lane], low[lane]), inputs[lane]);
-        // Historical high-word control; neither frozen old bits nor pow oracle.
+        // High-word control; neither frozen bits nor a pow oracle.
         assert!(high[lane].to_bits().abs_diff(old_high[lane].to_bits()) <= 1);
     }
 }

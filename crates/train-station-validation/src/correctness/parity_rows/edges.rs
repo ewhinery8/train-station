@@ -57,7 +57,7 @@ pub(super) fn singleton(base: &Scenario) -> Scenario {
             case.inputs = vec![real(shape, &[3.0]), real(shape, &[2.0]), real(&[1], &[1.0])];
             case.output = real(shape, &[7.0]);
         }
-        _ => unreachable!("S17.90 family"),
+        _ => unreachable!("parity row family"),
     }
 
     case
@@ -118,7 +118,7 @@ pub(super) fn boundary(base: &Scenario) -> Scenario {
                 "i16" => (16384.0, -32768.0),
                 "i32" => (1073741824.0, -2147483648.0),
                 "i64" => (4611686018427387904.0, -9223372036854775808.0),
-                _ => unreachable!("S17.90 integer convolution dtype"),
+                _ => unreachable!("parity row integer convolution dtype"),
             };
 
             let shape: &[usize] = if base.family == "conv1d" {
@@ -134,7 +134,7 @@ pub(super) fn boundary(base: &Scenario) -> Scenario {
             ];
             case.output = real(shape, &[output]);
         }
-        _ => unreachable!("S17.90 family"),
+        _ => unreachable!("parity row family"),
     }
 
     case

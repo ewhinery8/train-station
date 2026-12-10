@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use super::census::digest;
-use super::execute::{compare, completed, prepare, reimport, w05};
+use super::execute::{compare, completed, packet_oracle_request, prepare, reimport};
 use super::frozen::LIMITS;
 use super::io_error;
 use super::python::{self, RequestIdentity};
@@ -96,7 +96,7 @@ pub(super) fn run(
         }
 
         if let Some((slots, values)) = &expected {
-            if !w05(&request) {
+            if !packet_oracle_request(&request) {
                 compare(&request, (slots, values), (facts.slots(), publications))?;
             }
         } else {
@@ -158,11 +158,11 @@ pub(super) fn run(
         &[python_identity.expect("validated three-role receipt")],
     )?;
 
-    if w05(&request) {
+    if packet_oracle_request(&request) {
         let expected = std::fs::read_to_string(directory.join("w05-oracle-source.sha256"))
             .map_err(io_error)?;
         if file_sha256(&adapter.with_file_name("packet_oracle.py"))? != expected {
-            return Err(invalid("W05 oracle source changed since execution"));
+            return Err(invalid("packet oracle source changed since execution"));
         }
 
         let status = std::process::Command::new(executable)
@@ -182,7 +182,7 @@ pub(super) fn run(
             .map_err(io_error)?;
 
         if !status.success() {
-            return Err(invalid("W05 staged oracle rejected replay"));
+            return Err(invalid("staged packet oracle rejected replay"));
         }
     }
 

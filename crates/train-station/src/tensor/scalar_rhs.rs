@@ -1,4 +1,4 @@
-//! Wrapped-number scalar operand (S17.00f).
+//! Wrapped-number scalar operand.
 //!
 //! An integer or Bool scalar keeps an integer tensor's dtype. An integer scalar on Bool
 //! yields I64; a Bool scalar keeps Bool. A float scalar on an integer or Bool tensor

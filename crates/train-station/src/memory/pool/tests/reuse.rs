@@ -337,33 +337,23 @@ fn exact_large_blocks_reuse_until_the_cache_cap_retires_them() {
     drop(retired);
 
     let cold = policy_pool(bytes * 2, 0);
-    let started = std::time::Instant::now();
     for _ in 0..3 {
         let mut block = cold.checkout(&request(bytes, 64)).expect("cold");
         touch_pages(&mut block, bytes);
         drop(block);
     }
-    let cold_ns = started.elapsed().as_nanos();
 
     let warm = policy_pool(bytes * 2, bytes * 2);
     let mut prime = warm.checkout(&request(bytes, 64)).expect("prime");
     touch_pages(&mut prime, bytes);
     drop(prime);
-    let started = std::time::Instant::now();
     for _ in 0..3 {
         let mut block = warm.checkout(&request(bytes, 64)).expect("warm");
         touch_pages(&mut block, bytes);
         drop(block);
     }
-    let warm_ns = started.elapsed().as_nanos();
 
     assert!(warm.take_count() >= 1);
-
-    std::fs::write(
-        "/tmp/ts93h-large.txt",
-        format!("cold_ns={cold_ns} warm_ns={warm_ns}\n"),
-    )
-    .expect("timing note");
 }
 
 fn touch_pages(allocation: &mut Allocation, bytes: usize) {

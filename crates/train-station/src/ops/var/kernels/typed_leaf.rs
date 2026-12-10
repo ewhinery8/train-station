@@ -1,4 +1,4 @@
-//! S17.31's mapped row tree, instantiated for F64 lanes or widened half storage.
+//! The mapped row tree, instantiated for F64 lanes or widened half storage.
 
 use crate::ops::shared::canonical::{CanonicalFloat, LANES, reduce_blocks};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

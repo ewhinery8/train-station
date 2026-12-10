@@ -2,7 +2,7 @@
 //!
 //! LibTorch 2.14 `mm` / `bmm` / `addmm` (`_AT_DISPATCH_ADDMM_TYPES`,
 //! `AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND2`) accept `u8`, `i8`, `i16`, `i32` and `i64`.
-//! `u16`, `u32`, `u64`, `i128` and `u128` are the owner-kept superset (S17.00h). Bool is
+//! `u16`, `u32`, `u64`, `i128` and `u128` are supported as an extension. Bool is
 //! not in that dispatch. There is no integer gradient.
 
 use crate::dtype::{

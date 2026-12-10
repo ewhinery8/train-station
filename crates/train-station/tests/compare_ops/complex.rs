@@ -1,4 +1,4 @@
-//! Complex `eq` and `ne` (R03.03b09a): the probe's 1296-cell grid, forced kernels, and the
+//! Complex `eq` and `ne`: the probe's 1296-cell grid, forced kernels, and the
 //! component rule over packed, transposed, broadcast and rank-nine operands.
 use train_station::{Bool, C64, C128, DispatchMode, Tensor};
 

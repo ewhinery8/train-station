@@ -53,7 +53,7 @@ fn half_vector_gradient<E: crate::dtype::Element + From<f32> + PartialEq + std::
 
 #[test]
 fn half_vector_vjps_accumulate_before_narrowing_for_both_index_widths() {
-    // G0 also governs the vector path where ATen index_add narrows each addition.
+    // The vector path accumulates in a wide type, although ATen index_add narrows each addition.
     half_vector_gradient::<crate::dtype::F16>(2048.0);
     half_vector_gradient::<crate::dtype::Bf16>(256.0);
 }

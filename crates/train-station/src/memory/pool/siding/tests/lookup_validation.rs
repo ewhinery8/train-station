@@ -1,10 +1,8 @@
-//! P5 experiment: a last-return hint orders class takes backwards, retaining
-//! the incumbent publication, domain, budget and locality checks. The hint
-//! removes one cursor RMW per take and may shrink a steady loop's working set.
-//! A burst without returns can instead rescan holes; contention can concentrate
-//! attempts on one slot. B1–B5 must compare completed warm/contended calls and
-//! tails with this test-only observer absent before selecting a new default.
-//! Direct class indexing is a separate experiment; both searches stay intact.
+//! A last-return hint orders class takes backwards, retaining the default
+//! publication, domain, budget and locality checks. The hint removes one cursor RMW
+//! per take and may shrink a steady loop's working set. A burst without returns can
+//! instead rescan holes; contention can concentrate attempts on one slot. Both
+//! searches stay intact. The hint is off by default.
 
 use std::cell::Cell;
 use std::collections::BTreeSet;

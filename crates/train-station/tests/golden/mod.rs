@@ -1,4 +1,4 @@
-//! Frozen serde-era bytes, public loader failures and archive digests for Z1–Z5.
+//! Frozen serde-era bytes, public loader failures and archive digests.
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};

@@ -5,14 +5,18 @@ use train_station::cuda::{CudaProbe, CudaProvider};
 use train_station::{BuiltinCpuProvider, CpuExecutionOptions, CpuThreading, Runtime, Tensor};
 
 #[test]
-#[allow(clippy::print_stdout, reason = "Q3 records the native ownership trace")]
+#[allow(
+    clippy::print_stdout,
+    reason = "the test records the native ownership trace"
+)]
 fn resident_chain_offset_readback_releases_every_checkout() {
     let probe = CudaProbe::new();
     let mut builder = Runtime::builder()
         .cpu_execution(CpuExecutionOptions::new().with_threading(CpuThreading::CallerOnly))
         .install(BuiltinCpuProvider)
         .unwrap();
-    let provider = CudaProvider::try_new_with_probe(0, "q3-resident", Arc::clone(&probe)).unwrap();
+    let provider =
+        CudaProvider::try_new_with_probe(0, "resident-offset", Arc::clone(&probe)).unwrap();
     let device = provider.install_device(&mut builder).unwrap();
     let runtime = builder.build().unwrap();
     let initial = runtime.memory_stats();
@@ -44,7 +48,7 @@ fn resident_chain_offset_readback_releases_every_checkout() {
         assert!(runtime.memory_stats().requested_live_bytes() > initial.requested_live_bytes());
 
         println!(
-            "Q3 native: values=[16,36] offset=4 upload_payload=16 readback_prefix=12 launches={} waits={} live_before_drop={}",
+            "native: values=[16,36] offset=4 upload_payload=16 readback_prefix=12 launches={} waits={} live_before_drop={}",
             probe.launches() - launches,
             probe.host_waits() - waits,
             runtime.memory_stats().requested_live_bytes()
@@ -62,7 +66,7 @@ fn resident_chain_offset_readback_releases_every_checkout() {
     assert_eq!(final_stats.installed_backing(), initial.installed_backing());
 
     println!(
-        "Q3 native: outstanding_checkouts=0 final_backing={}",
+        "native: outstanding_checkouts=0 final_backing={}",
         final_stats.backing_charge()
     );
 

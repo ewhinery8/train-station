@@ -1,6 +1,6 @@
-//! R03.03c01e: `abs` (a real result), `neg`, `exp`, `exp2`, `expm1`, `log`, `log2`, `log10` and
+//! `abs` (a real result), `neg`, `exp`, `exp2`, `expm1`, `log`, `log2`, `log10` and
 //! `log1p` on C64 and C128 against LibTorch 2.14 at the public contract. The tables are the bit
-//! words of the native probe `r03-03c01e-probe.cpp`: a 70-pair grid (both zeros, `-2`, `1`, `800`,
+//! words of the native probe: a 70-pair grid (both zeros, `-2`, `1`, `800`,
 //! both infinities and NaN in each component, and six finite pairs), each pair run alone so
 //! LibTorch's scalar `std::` path decides it, with the value and the gradient at five seeds (a
 //! complex seed; `abs` has real seeds). Zeros (with their sign), infinities and NaN agree in

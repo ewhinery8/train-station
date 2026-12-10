@@ -8,8 +8,8 @@
 //!
 //! Half VJPs follow the configuration-independent ATen primitive boundaries: arithmetic
 //! runs in F32, with half rounding after exponent subtraction, power/log and factor products.
-//! This replaces the generic G0 single-round VJP sketch under the owner's 19 November
-//! numerical compatibility policy; keeping those intermediates wide changes native results.
+//! This follows the native rounding boundaries; keeping those intermediates wide would change
+//! results relative to native.
 //! Primal operands retain their storage precision. A single requested slot skips the other
 //! adjoint. F64 and half compute both requested slots in one pass; F32 both-slot stays the
 //! certified tangent kernel.

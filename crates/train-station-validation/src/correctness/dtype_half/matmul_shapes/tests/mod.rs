@@ -121,7 +121,7 @@ fn half_matrix_vector_and_singleton_matrix_pin_native_and_canonical_gradient_wor
                 let fixture =
                     Fixture::new(vec![left_base, right_base], vec![left_tensor, right_tensor]);
                 let request = CaseRequest::new(
-                    "N10-half-matrix-vector-zero-sign",
+                    "half-matrix-vector-zero-sign",
                     ("matmul", "1.0.0"),
                     (vec![], fixture.encode().unwrap()),
                 )
@@ -145,7 +145,7 @@ fn half_matrix_vector_and_singleton_matrix_pin_native_and_canonical_gradient_wor
                     encoded(&right_gradient),
                 ];
 
-                writeln!(std::io::stderr().lock(), "N10 matmul dtype={} threads={threads} singleton={singleton} candidate={actual:04x?} native={native:04x?} canonical={canonical:04x?} native_expected={native_expected:04x?}", if brain { "bf16" } else { "f16" }).unwrap();
+                writeln!(std::io::stderr().lock(), "matmul dtype={} threads={threads} singleton={singleton} candidate={actual:04x?} native={native:04x?} canonical={canonical:04x?} native_expected={native_expected:04x?}", if brain { "bf16" } else { "f16" }).unwrap();
 
                 for (label, actual, expected) in [
                     (

@@ -240,7 +240,7 @@ fn div_floor_integer_native_values_and_completed_bytes_match_independent_promote
 }
 
 /// Zero and MIN/-1 retain correctness coverage outside the frozen timed manifest.
-/// Width gaps and D7 stay explicit independent-only/native-disagreement controls.
+/// Width gaps and the i16 promotion divergence stay explicit independent-only/native-disagreement controls.
 #[test]
 fn div_floor_integer_invalid_and_noncomparable_fixtures_never_become_timed_rows() {
     use crate::worker::timed::tests::test_support::comparison_request;
@@ -306,11 +306,11 @@ fn div_floor_integer_invalid_and_noncomparable_fixtures_never_become_timed_rows(
     #[cfg(feature = "libtorch-reference")]
     assert!(crate::worker::probe_native_timed(&invalid).is_err());
 
-    // D7's native i8 differs from the assigned workspace i16. Its exact native value is the
+    // Native promotes to i8, the workspace to i16. The exact native value is the
     // unchanged native observation, not a comparable clock added to this manifest.
-    let d7 = small_integer_fixture(["bool", "i8"], [1, 2]);
+    let i16_promotion = small_integer_fixture(["bool", "i8"], [1, 2]);
     assert!(matches!(
-        literal_expected(&d7),
+        literal_expected(&i16_promotion),
         Outcome::Value { dtype: "i16", .. }
     ));
 }

@@ -1,4 +1,4 @@
-"""Public eager equivalents of the frozen TS77 fusion and physical graph recipes."""
+"""Public eager equivalents of the fusion and physical graph recipes."""
 
 from types import ModuleType
 from typing import TYPE_CHECKING
@@ -9,11 +9,11 @@ if TYPE_CHECKING:
 
 def run(words: tuple[int, ...], inputs: list["torch.Tensor"], torch: ModuleType) -> "torch.Tensor":
     if words not in ((6, 0), (6, 2), (8, 1, 1), (9, 0, 1), (9, 0, 2)):
-        raise ValueError("historical graph attributes have no matched frozen CPU recipe")
+        raise ValueError("graph attributes have no matched CPU recipe")
     if len(inputs) != 2:
-        raise ValueError("historical graph requires two operands")
+        raise ValueError("graph requires two operands")
     if any(value.dtype != torch.float32 or value.device.type != "cpu" for value in inputs):
-        raise ValueError("historical graph requires F32 CPU operands")
+        raise ValueError("graph requires F32 CPU operands")
     left, right = inputs
     if words[0] == 8:
         squared = torch.square(right)

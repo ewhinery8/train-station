@@ -132,7 +132,7 @@ fn a_failed_in_place_division_leaves_the_handle_aliases_and_gradients_unchanged(
         assert_ne!(bits(&target), before);
 
         // ATen's `canCast` admits a wider or cross-half divisor: the quotient floors in the
-        // promoted dtype and rounds once into the half target (R03.03b04h).
+        // promoted dtype and rounds once into the half target.
         for divisor_dtype in [&F32_DTYPE, other] {
             let mut widened = half(&[7.5, -2.0, 3.0], &[3], dtype);
             widened

@@ -1,8 +1,7 @@
-//! I5 experiment: elide unobservable items of a concrete, untouched iterator.
+//! Elide unobservable items of a concrete, untouched iterator.
 //!
-//! This candidate is test-only. B1/B3 must compare completed construct/collect/observe/drop
-//! work against the blanket collector at 16/4096 items, including rejected cases, before
-//! selecting a default. Fewer headers is arithmetic evidence, not a measured latency win.
+//! This path is test-only; the blanket collector remains the default. Fewer headers is
+//! arithmetic evidence, not a measured latency win.
 
 use std::cell::Cell;
 

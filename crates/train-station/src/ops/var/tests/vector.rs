@@ -1,4 +1,4 @@
-//! Canonical leaf preservation and registered forward dispatches for S17.31.
+//! Canonical leaf preservation and registered forward dispatches.
 
 use crate::dtype::{F16, F16_DTYPE};
 use crate::gradtrack::BackwardOptions;

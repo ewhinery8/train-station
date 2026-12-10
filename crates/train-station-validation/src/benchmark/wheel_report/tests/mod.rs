@@ -102,7 +102,7 @@ fn audit_value(
 
 #[test]
 fn artifact_audit_rejects_placeholders_and_changed_bytes() {
-    let root = std::env::temp_dir().join(format!("ts80-artifact-audit-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("artifact-audit-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(root.join("source.txt"), b"observed").unwrap();
     let sha = file_sha256(&root.join("source.txt")).unwrap();

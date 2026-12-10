@@ -1,6 +1,6 @@
 #![cfg(feature = "cuda")]
 //! Real-device Mul acceptance against an independent bit rule and the CPU composition.
-//! Run serially under the resource guard.
+//! Run serially.
 mod fused_support;
 use fused_support::{DEFAULT_NAN, Op, QUIET, SPECIALS, bits, on, rule, triples};
 use train_station::cuda::CudaProvider;

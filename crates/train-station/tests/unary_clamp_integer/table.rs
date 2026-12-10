@@ -1,6 +1,6 @@
-//! LibTorch 2.14 reference tables from the R03.03c12e native probe
-//! (`r03-03c12e-probe.cpp`): scalar clamp, clamp_min and clamp_max of integer and Bool
-//! tensors. Values are i64; a case flagged ERR is ATen's refusal.
+//! LibTorch 2.14 reference tables from a native probe:
+//! scalar clamp, clamp_min and clamp_max of integer and Bool tensors. Values are i64; a case
+//! flagged ERR is ATen's refusal.
 
 pub const BOUNDS: &[i64] = &[
     -10000000000, -32768, -300, -129, -128, -1, 0, 1,

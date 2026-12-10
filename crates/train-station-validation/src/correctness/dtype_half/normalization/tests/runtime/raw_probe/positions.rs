@@ -31,7 +31,7 @@ fn reordered(mut scenario: Scenario, order: [usize; 4]) -> Scenario {
 
 #[test]
 #[allow(clippy::print_stdout)]
-fn n10_native_layer_norm_row_positions_expose_half_affine_accumulation_conflict() {
+fn native_layer_norm_row_positions_expose_half_affine_accumulation_conflict() {
     let orders = [[0, 1, 2, 3], [3, 2, 1, 0], [1, 2, 3, 0], [0, 2, 1, 3]];
     let mut failures = Vec::new();
     let mut checked = 0;
@@ -130,7 +130,7 @@ fn n10_native_layer_norm_row_positions_expose_half_affine_accumulation_conflict(
                             .collect();
 
                         println!(
-                            "N10_NORM_POSITION scenario={name} order={order:?} threads={threads} native_capability={capability} fixture={fixture:02x?} attributes={:02x?} seed={:?} expected={:?} candidate={:?} native={:?} candidate_independent={candidate_statuses:?} native_independent={native_statuses:?}",
+                            "NORM_POSITION scenario={name} order={order:?} threads={threads} native_capability={capability} fixture={fixture:02x?} attributes={:02x?} seed={:?} expected={:?} candidate={:?} native={:?} candidate_independent={candidate_statuses:?} native_independent={native_statuses:?}",
                             scenario.attributes,
                             scenario
                                 .seed

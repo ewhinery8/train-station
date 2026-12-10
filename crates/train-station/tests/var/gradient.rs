@@ -1,7 +1,6 @@
 //! `var` gradient: `f32(2 / dof) * seed * (value - mean)` with `dof = n - correction`, the
 //! whole-tensor form at `dof <= 0`, signed and nonfinite seeds, strided seeds and inputs, an empty
-//! reduced domain and seed publication. The literal rows are native LibTorch 2.14 observations
-//! (`r03-02f07-var-probe.txt`).
+//! reduced domain and seed publication. The literal rows are native LibTorch 2.14 observations.
 use train_station::{BackwardOptions, ErrorKind, SliceRange, Tensor};
 
 use super::{dyadic, float_tensor, options, plan, runtimes, slots};

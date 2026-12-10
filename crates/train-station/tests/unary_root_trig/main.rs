@@ -1,6 +1,6 @@
-//! R03.03c04: `sqrt`, `rsqrt`, `reciprocal`, `sin`, `cos`, `tan` and their underscore forms against
+//! `sqrt`, `rsqrt`, `reciprocal`, `sin`, `cos`, `tan` and their underscore forms against
 //! LibTorch 2.14 at the public contract on F32. The tables are the F32 bit patterns of the native
-//! probe `r03-03c04-probe.cpp` over a 39-value special grid (infinities, NaN, both zeros,
+//! probe over a 39-value special grid (infinities, NaN, both zeros,
 //! subnormals, the neighbors of 1 and -1, multiples of pi, the tan poles and arguments up to
 //! `f32::MAX` for the trigonometric reduction) at six seeds (finite, signed zero, infinite, NaN,
 //! negative and a large finite). A finite value or gradient must agree within a few ULP; zeros,

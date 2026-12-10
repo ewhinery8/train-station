@@ -276,7 +276,7 @@ fn half_fmod_divisor_gradient_follows_the_divisor_layout_class() {
     assert!(differing > 0);
 }
 
-/// The capability: a common-half pair, formerly refused, returns the half the independent
+/// The capability: a common-half pair returns the half the independent
 /// fmod expectation (or the native conversion where it differs) gives, an integer/Bool-half pair
 /// of one rank keeps its F32 promotion, and the seeded half VJP of every half cell with an
 /// independent expectation matches it for each requested-gradient subset, in the operand dtype.
@@ -338,7 +338,7 @@ fn half_fmod_capability_returns_the_half_for_every_pair_with_its_seeded_gradient
     assert!(gradients > 0);
 }
 
-/// Cells switched from the F32 promotion and half-result cells (formerly refused).
+/// Cell counts: integer/Bool-half pairs that return a half, and common-half pairs.
 const EXPECTED_CAPABILITY: (usize, usize) = (154, 218);
 
 /// Runs the seeded VJP of every requested-gradient subset of `row` on the core capability and

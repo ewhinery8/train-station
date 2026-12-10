@@ -88,7 +88,7 @@ pub(in super::super) fn unscript() {
 pub(in super::super) fn alone(name: &str, body: impl FnOnce()) {
     #[cfg(feature = "parallel")]
     {
-        let flag = format!("TS77_S3_{}", name.replace("::", "_"));
+        let flag = format!("TS_SUBJECT_KIT_{}", name.replace("::", "_"));
         let exact = format!("runtime::tuning::{name}");
         if crate::runtime::tests::support::isolate_quiet_process(&flag, &exact) {
             return;

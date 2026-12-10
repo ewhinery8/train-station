@@ -1,13 +1,13 @@
-//! R03.03c12a: `gelu` (both approximations) and `leaky_relu` and their underscore forms on F64,
+//! `gelu` (both approximations) and `leaky_relu` and their underscore forms on F64,
 //! F16 and BF16 against LibTorch 2.14 at the public contract (Bool, integers and complex stay
-//! refused). The tables are the bit words of the native probe `r03-03c12a-probe.cpp` (ATen's own
+//! refused). The tables are the bit words of the native probe (ATen's own
 //! CPU kernels; oneDNN is disabled in the probe) over a 64-value grid (infinities, both NaN signs,
 //! both zeros, subnormals, both tails to the underflow edge, the derivative zero near -0.7518 and
 //! the largest finite values): `gelu` at six seeds per approximation, `leaky_relu` for eleven slope
 //! classes at four seeds. A finite value or gradient agrees within a few ULP of its format; zeros
 //! (with their sign), infinities and NaN agree exactly.
 //!
-//! Retained differences (accuracy over parity, as the F32 audit of c12) are accepted only inside a
+//! Retained differences (accuracy over parity, as for F32) are accepted only inside a
 //! named region and only when the library is within a few ULP of an independent oracle (see
 //! `oracle`).
 #![allow(clippy::min_ident_chars)]

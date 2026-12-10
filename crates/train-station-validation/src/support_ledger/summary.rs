@@ -141,7 +141,7 @@ fn compositions(out: &mut String, ledger: &JsonValue) {
     let _ = writeln!(
         out,
         "## Composition rows\n\n\
-         An independently written specification of the 17 rows of the step 98 matrix (not derived \
+         An independently written specification of the 17 rows of the composition matrix (not derived \
          from the generated rows) names each row's primitives, the cells it needs and the \
          recipes and tests that exercise it. Each primitive is checked against the catalog and \
          the ledger. `satisfied` checks declarations and file presence, not executed composition \

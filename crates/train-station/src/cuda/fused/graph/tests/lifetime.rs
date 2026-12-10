@@ -135,7 +135,7 @@ fn calls_beyond_the_pool_launch_ordinarily_while_four_instances_hold_four_in_fli
 }
 
 #[test]
-#[allow(clippy::print_stderr)] // Evidence record of the stress run.
+#[allow(clippy::print_stderr)] // Prints the stress-run figures.
 fn eight_threads_with_their_own_operands_get_bit_correct_results_and_leak_nothing() {
     const THREADS: usize = 8;
     const ROUNDS: usize = 40;

@@ -26,7 +26,7 @@ use crate::ml_workload::transformer_spec::TransformerSpec;
 /// Opcode of the workload recipe inside the `graph_probe` operation.
 pub const OPCODE: u32 = 19;
 /// Wire revision. The ping answers it so a stale native shim fails loudly. Revision 2 adds the
-/// CNN, normalization and transformer kinds of package B2a. Revision 3 appends the CNN pooling
+/// CNN, normalization and transformer kinds. Revision 3 appends the CNN pooling
 /// option words (max dilation, both `ceil_mode`s, `divisor_override`) and four reference-only
 /// flags that drop one of them. Revision 4 adds RMSProp, revision 5 Adagrad, and revision 6
 /// regression/cosine losses, seeded reductions and selected-parameter penalties. Revision 7
@@ -98,7 +98,7 @@ const SCOPE_FORWARD: u32 = 4194304;
 const SCOPE_FORWARD_BACKWARD: u32 = 8388608;
 const SCOPE_FLAGS: u32 = SCOPE_FORWARD | SCOPE_FORWARD_BACKWARD;
 const COMMON_WORDS: usize = 7;
-/// Flags each B1 kind accepts; anything else is a malformed request.
+/// Flags the MLP kind accepts; anything else is a malformed request.
 pub(super) const MLP_FLAGS: u32 =
     AMSGRAD | SKIP_ZERO_GRAD | UNUSED_PARAMETER | ZERO_GATE | ADAGRAD_CLOCK_OFFSET;
 const CLASS_FLAGS: u32 = NESTEROV | CLASS_WEIGHTS | IGNORE_INDEX;

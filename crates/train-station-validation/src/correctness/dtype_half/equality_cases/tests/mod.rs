@@ -106,8 +106,7 @@ fn half_equality_checks_follow_the_native_classification() {
     }
 
     // Wide integers have no pinned native result, so each comparison has the same 36
-    // independent-only fixtures. Since the single-round switch the half comparison is judged
-    // against the
+    // independent-only fixtures. The half comparison is judged against the
     // single-round half result, so every native-carried fixture is parity except the BF16
     // I64/U64 exact integer midpoint, where LibTorch's F32 staging rounds twice: `eq`, `ne`,
     // `lt` and `ge` have those two divergent fixtures (242/2/36), `le` and `gt` agree (244/0/36).

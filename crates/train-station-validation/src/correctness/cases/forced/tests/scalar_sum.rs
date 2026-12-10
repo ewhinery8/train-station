@@ -1,6 +1,6 @@
 //! Public all-axis delegation keeps the scalar baseline without invented SumDims dispatch.
 
-use super::super::n10_scalar_sum_delegates_to_sum;
+use super::super::scalar_sum_delegates_to_sum;
 use crate::correctness::CheckKind;
 use crate::correctness::cases::{SeedCase, seed_cases_for};
 use crate::worker::{CandidateCall, CandidateRegistry, ProtocolLimits};
@@ -85,12 +85,12 @@ fn run(case: &SeedCase) -> (Vec<u8>, Vec<Vec<u8>>, Vec<String>) {
 }
 
 #[test]
-fn n10_half_scalar_sum_dims_keeps_baselines_and_real_axis_reductions_observe_forced_paths() {
+fn half_scalar_sum_dims_keeps_baselines_and_real_axis_reductions_observe_forced_paths() {
     let baseline = seed_cases_for("sum_dims", false).unwrap();
     let expanded = seed_cases_for("sum_dims", true).unwrap();
     let scalar: Vec<_> = baseline
         .iter()
-        .filter(|case| n10_scalar_sum_delegates_to_sum(case))
+        .filter(|case| scalar_sum_delegates_to_sum(case))
         .collect();
     assert_eq!(scalar.len(), 4);
 
@@ -147,10 +147,10 @@ fn n10_half_scalar_sum_dims_keeps_baselines_and_real_axis_reductions_observe_for
         // A keepdim request has a real SumDims operation, even at rank zero.
         let mut changed = case.clone();
         changed.attributes = train_station::ReduceOptions::new([], true).encode();
-        assert!(!n10_scalar_sum_delegates_to_sum(&changed));
+        assert!(!scalar_sum_delegates_to_sum(&changed));
         changed.attributes = case.attributes.clone();
         changed.scenario.push_str("_unrelated");
-        assert!(!n10_scalar_sum_delegates_to_sum(&changed));
+        assert!(!scalar_sum_delegates_to_sum(&changed));
         assert!(expanded.iter().any(|row| row.scenario == case.scenario
             && row.derivative_order == case.derivative_order
             && row.force_path.is_some()
@@ -160,7 +160,7 @@ fn n10_half_scalar_sum_dims_keeps_baselines_and_real_axis_reductions_observe_for
     let mut forced_scalars = 0;
     for case in expanded
         .iter()
-        .filter(|case| n10_scalar_sum_delegates_to_sum(case))
+        .filter(|case| scalar_sum_delegates_to_sum(case))
     {
         let Some((name, version)) = &case.force_path else {
             continue;

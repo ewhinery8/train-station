@@ -1,4 +1,4 @@
-//! Static configuration names. Teams of two and four keep their historical names;
+//! Static configuration names. Teams of two and four use fixed names;
 //! any other team size uses the `teamn-*` family, with the worker count recorded
 //! beside the name in [`ConfigurationParameters`](super::ConfigurationParameters).
 

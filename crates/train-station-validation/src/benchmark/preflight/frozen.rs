@@ -1,4 +1,4 @@
-//! Concrete B5 operation recipes; experimental variants keep their own prerequisite records.
+//! Concrete operation recipes; experimental variants keep their own prerequisite records.
 
 use train_station::CpuThreading;
 

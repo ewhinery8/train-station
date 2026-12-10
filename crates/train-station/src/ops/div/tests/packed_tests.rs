@@ -331,8 +331,8 @@ fn probe<H: Half + LaneElement, K: Kernel<Attributes = ()>>(kernel: K, isa: Opti
 
             let mut executed = 0;
             for &configuration in configurations.as_slice() {
-                let pilot = configuration.identity().name().starts_with("half-packed-");
-                if pilot != (count != 0) {
+                let packed = configuration.identity().name().starts_with("half-packed-");
+                if packed != (count != 0) {
                     continue;
                 }
                 if count != 0 {

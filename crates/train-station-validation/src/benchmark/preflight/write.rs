@@ -404,7 +404,7 @@ fn commands(request: &PreflightRequest) -> Result<(), ValidationError> {
         }
     }
     command.push_str(" --output NEW_SCRATCH_DIRECTORY\n");
-    command.push_str("No timing or calibration is collected. Enumeration, successful targeted protocol smokes and unresolved full-run prerequisites have separate counts in summary.json and census.tsv. A nonzero status preserves the full B3 gate. Completed frame directories are under completed/<request_sha256>/.\n");
+    command.push_str("No timing or calibration is collected. Enumeration, successful targeted protocol smokes and unresolved full-run prerequisites have separate counts in summary.json and census.tsv. A nonzero status means the full run is not dispatchable. Completed frame directories are under completed/<request_sha256>/.\n");
     command.push_str(&format!("{} preflight-replay --input COMPLETED_FRAME_DIRECTORY --candidate {} --reference {} --python {}\n", quote(&executable.display().to_string()), quote(&request.candidate.display().to_string()), quote(&request.reference.display().to_string()), quote(&request.python.display().to_string())));
     comparison_commands(request, &mut command)?;
     std::fs::write(request.output.join("commands.txt"), command).map_err(io_error)
@@ -415,8 +415,8 @@ fn comparison_commands(
     output: &mut String,
 ) -> Result<(), ValidationError> {
     let controller = std::env::current_exe().map_err(io_error)?;
-    output.push_str("\nFull comparison launch contract (owner performance pass after Q5):\n");
-    output.push_str("Build candidate independently without libtorch-reference, and controller/native reference with it, in the production release profile. Set FR_CONTROLLER, FR_CANDIDATE, FR_NATIVE_WORKER to those final executables and FR_VALIDATED_RUN to the source-bound final correctness bundle. compare first performs all-role recipe/timing admission before any calibration. The checked current role paths are recorded in roles.tsv; changing artifacts requires this admission again.\n");
+    output.push_str("\nFull comparison launch contract:\n");
+    output.push_str("Build candidate independently without libtorch-reference, and controller/native reference with it, in the production release profile. Set TS_CONTROLLER, TS_CANDIDATE_WORKER, TS_REFERENCE_WORKER to those final executables and TS_VALIDATED_RUN to the source-bound final correctness bundle. compare first performs all-role recipe/timing admission before any calibration. The checked current role paths are recorded in roles.tsv; changing artifacts requires this admission again.\n");
     output.push_str(&format!(
         "Recorded controller for untimed replay: {}\n",
         quote(&controller.display().to_string())
@@ -434,11 +434,9 @@ fn comparison_commands(
         }
     }
     for (engine, suffix) in [("native", "native"), ("python", "python-eager")] {
-        let destination = request.output.join(format!("owner-{suffix}-comparison"));
-        let log = request
-            .output
-            .join(format!("owner-{suffix}-comparison.log"));
-        output.push_str(&format!("\"$FR_CONTROLLER\" compare --comparator {engine} --candidate \"$FR_CANDIDATE\" --reference \"$FR_NATIVE_WORKER\" --python {} --wheel {} --validated-run \"$FR_VALIDATED_RUN\" --profile release-cpu --repeats 5 --blocks 10", quote(&request.python.display().to_string()), quote(&request.wheel.display().to_string())));
+        let destination = request.output.join(format!("{suffix}-comparison"));
+        let log = request.output.join(format!("{suffix}-comparison.log"));
+        output.push_str(&format!("\"$TS_CONTROLLER\" compare --comparator {engine} --candidate \"$TS_CANDIDATE_WORKER\" --reference \"$TS_REFERENCE_WORKER\" --python {} --wheel {} --validated-run \"$TS_VALIDATED_RUN\" --profile release-cpu --repeats 5 --blocks 10", quote(&request.python.display().to_string()), quote(&request.wheel.display().to_string())));
         for matrix in &request.matrices {
             output.push_str(&format!(
                 " --matrix {}",

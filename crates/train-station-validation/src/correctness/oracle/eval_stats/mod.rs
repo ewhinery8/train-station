@@ -277,7 +277,7 @@ fn row_grad(
         return std_grad(lane, scale, (correction, whole_tensor));
     }
     if family == "logsumexp" {
-        // ATen's derivative subtracts the published F32 result (S17.00e).
+        // ATen's derivative subtracts the published F32 result.
         let lse = f64::from(log_sum_exp(lane) as f32);
         return lane
             .iter()

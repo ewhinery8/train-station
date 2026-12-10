@@ -8,10 +8,10 @@ use crate::ops::shared::reduction::ReduceOptions;
 use crate::runtime::ClassTopology;
 use crate::{Add, Exp, Matmul, Sum, SumDims};
 
-/// Largest team the heavy tests try. `TS77_TEAM=16 taskset -c 0-23` raises it past the
+/// Largest team the heavy tests try. `TS_PROPOSAL_TEAM=16 taskset -c 0-23` raises it past the
 /// default eight to cover teams the default host cpuset cannot run.
 fn team_size() -> u32 {
-    std::env::var("TS77_TEAM")
+    std::env::var("TS_PROPOSAL_TEAM")
         .ok()
         .and_then(|text| text.parse().ok())
         .unwrap_or(8)
@@ -178,7 +178,7 @@ fn check<O: Operation>(rig: &Rig, case: (&O, Inputs<'_>), probe: (WorkerClasses,
 #[test]
 fn elementwise_proposals_are_bitwise_identical_at_every_boundary() {
     if isolated(
-        "TS77_ELEMENTWISE",
+        "TS_PROPOSAL_ELEMENTWISE",
         "elementwise_proposals_are_bitwise_identical_at_every_boundary",
     ) {
         return;
@@ -223,7 +223,7 @@ fn elementwise_proposals_are_bitwise_identical_at_every_boundary() {
 #[test]
 fn broadcast_and_skinny_elementwise_shapes_stay_identical() {
     if isolated(
-        "TS77_BROADCAST",
+        "TS_PROPOSAL_BROADCAST",
         "broadcast_and_skinny_elementwise_shapes_stay_identical",
     ) {
         return;
@@ -252,7 +252,7 @@ fn broadcast_and_skinny_elementwise_shapes_stay_identical() {
 #[test]
 fn matmul_proposals_cover_teams_blocking_and_packing_without_changing_bits() {
     if isolated(
-        "TS77_MATMUL",
+        "TS_PROPOSAL_MATMUL",
         "matmul_proposals_cover_teams_blocking_and_packing_without_changing_bits",
     ) {
         return;
@@ -307,7 +307,7 @@ fn matmul_proposals_cover_teams_blocking_and_packing_without_changing_bits() {
 #[test]
 fn reduction_proposals_stay_canonical_and_power_of_two() {
     if isolated(
-        "TS77_REDUCTION",
+        "TS_PROPOSAL_REDUCTION",
         "reduction_proposals_stay_canonical_and_power_of_two",
     ) {
         return;
@@ -432,7 +432,7 @@ fn seed_queries_are_unchanged_and_the_default_mode_is_seed() {
                         | "team2-scalar-cleanup"
                         | "team4-scalar-cleanup"
                 ),
-                "historical seed names only: {}",
+                "seed names only: {}",
                 item.identity().name()
             );
         }

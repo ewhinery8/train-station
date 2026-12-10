@@ -1,5 +1,5 @@
 //! Shared fixtures for the binary archive tests: the permanent value table (identical to
-//! `evidence/ts101-binary/oracle.py::VALUES/WIDE`), tensor construction from canonical wire
+//! `VALUES` and `WIDE` in `spec_oracle.py`), tensor construction from canonical wire
 //! bytes through the crate's decoder, and a test-side archive assembler that shares nothing
 //! with the crate's writer.
 #![allow(dead_code)]

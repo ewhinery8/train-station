@@ -18,7 +18,7 @@ use crate::{
 const REAL_DTYPES: [&str; 4] = ["f32", "f64", "f16", "bf16"];
 
 fn worker(role: WorkerRole, threads: u32) -> IsolatedWorker {
-    let directory = std::env::var_os("TS_N4_WORKERS")
+    let directory = std::env::var_os("TS_EMPTY_EXTENT_WORKERS")
         .map_or_else(crate::worker::built_directory, PathBuf::from);
     let binary = match role {
         WorkerRole::Candidate => "train-station-candidate",
@@ -112,7 +112,10 @@ fn fixture(operands: &[(&str, &[usize], bool)]) -> Fixture {
 
 fn request(family: &str, attributes: Vec<u8>, operands: &[(&str, &[usize], bool)]) -> CaseRequest {
     CaseRequest::new(
-        format!("n4-{family}-{}-{:?}", operands[0].0, operands[0].1),
+        format!(
+            "empty-extent-{family}-{}-{:?}",
+            operands[0].0, operands[0].1
+        ),
         (family, "1.0.0"),
         (attributes, fixture(operands).encode().unwrap()),
     )

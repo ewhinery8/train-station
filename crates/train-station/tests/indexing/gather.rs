@@ -79,7 +79,7 @@ fn index_dtype_guard_is_early_and_covers_every_other_dtype() {
             let index = Tensor::zeros_with(shape, TensorOptions::new(dtype)).unwrap();
             let result = table.gather(0, &index);
 
-            // N4: ATen skips both dtype and shape checks for an empty index.
+            // ATen skips both dtype and shape checks for an empty index.
             if shape.contains(&0)
                 || [I32_DTYPE.identity(), I64_DTYPE.identity()].contains(&dtype.identity())
             {

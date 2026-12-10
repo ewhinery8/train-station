@@ -205,7 +205,7 @@ fn flipped_archive_payload_is_rejected_on_load() {
 }
 
 #[test]
-fn archive_and_ledger_digests_match_z1_goldens() {
+fn archive_and_ledger_digests_match_goldens() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
 
     for record in include_str!("fixtures/serde-golden/sha256.txt").lines() {

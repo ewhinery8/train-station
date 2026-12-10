@@ -1,32 +1,22 @@
 //! Phases of one explicit device copy: staging, launch and publication.
 //!
-//! # Offset observation experiment (M8)
+//! # Offset observation
 //!
-//! Decision: retain the layout-preserving incumbent until B3's paired completed
-//! readbacks establish a win. `Tensor::to_vec` and `Tensor::item` currently use
-//! `Value::copy_device`; its checkout extent includes the original offset.
+//! `Tensor::to_vec` and `Tensor::item` use `Value::copy_device`, which preserves the
+//! layout: its checkout extent includes the original offset.
 //! Arithmetic: a four-byte F32 tail at offset 64 MiB - 4 submits 64 MiB once,
 //! needs 64 MiB of pinned staging and a 64 MiB host output in addition to its
 //! retained device backing. Pool capacity/charge and residency are distinct.
 //!
-//! B3 queue: compare that incumbent with a contiguous native observation that
-//! retains the original lease, binds its address at the logical offset, and
-//! downloads numel * dtype width once into offset-zero staging/host output.
-//! It must retain the issuing backend/context and source through terminal last
-//! access, preserve failure order and use the receiving runtime's admission and
-//! pool. Keep explicit `to_device` layout-preserving and strided/expanded inputs
-//! on the incumbent. Empty observations still realize producer errors without DMA.
+//! A contiguous native observation would retain the original lease, bind its address at
+//! the logical offset, and download numel * dtype width once into offset-zero
+//! staging/host output. It would have to retain the issuing backend/context and source
+//! through terminal last access, preserve failure order and use the receiving runtime's
+//! admission and pool. Explicit `to_device` stays layout-preserving, as do strided and
+//! expanded inputs. Empty observations still realize producer errors without DMA.
 //!
-//! Freeze F32 tail \[1\] of \[16777216\], dense \[2,3\] and \[16777216\], transpose
-//! \[3,2\], expanded \[5\] of an offset scalar, and empty offset \[0\]. Time prebuilt
-//! device inputs through completed to_vec/item and result drop, cold and reused
-//! staging separately. Count transfers, staging capacity and simultaneous backing
-//! outside clocks. The source-controlled counting selector is `device_submission
-//! logical_window_readback_counts_only_demanded_bytes`; it records incumbent
-//! prefix costs, not an enabled bounded path or timing evidence. Use the existing
-//! paired protocol against the task base and immediate incumbent, and matched
-//! native/Python logical readbacks. Adopt only with a supported completed-readback
-//! win and no repeatable dense-control loss; an inconclusive result keeps this route.
+//! The counting test `device_submission` `logical_window_readback_counts_only_demanded_bytes`
+//! records the prefix costs of the layout-preserving path.
 use std::ptr;
 use std::rc::Rc;
 use std::sync::Arc;

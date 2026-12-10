@@ -266,7 +266,7 @@ fn in_place_keeps_the_target_dtype_and_refuses_a_wider_result() -> Result<(), Te
 
     assert_eq!(integers.to_vec::<i32>()?, [7, 8]);
     // An F32 target takes an F64 operand: ATen's `canCast` computes in F64 and rounds once into
-    // the target (R03.03b04f01b02a).
+    // the target.
     let mut single = Tensor::from_slice(&[7.0f32])?;
     single.fmod_(&Tensor::from_slice(&[2.0f64])?.reshape(&[1])?)?;
     assert_eq!(single.dtype().identity(), F32_DTYPE.identity());

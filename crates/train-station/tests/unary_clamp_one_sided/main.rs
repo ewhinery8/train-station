@@ -1,6 +1,6 @@
-//! R03.03c12d: the scalar one-sided `clamp_min` and `clamp_max` (and in-place forms) on F32, F64,
+//! The scalar one-sided `clamp_min` and `clamp_max` (and in-place forms) on F32, F64,
 //! F16 and BF16 against LibTorch 2.14. The tables are the bit words of the native probe
-//! `r03-03c12d-probe.cpp` (ATen's own CPU kernels; oneDNN disabled) for twenty-two input classes
+//! (ATen's own CPU kernels; oneDNN disabled) for twenty-two input classes
 //! (NaN of both signs, infinities, both zeros, a subnormal, ordinary values, values that are not
 //! exactly representable in a half format, the half extremes) against thirteen bounds (NaN,
 //! infinities, signed zeros, f32 values that round in a half format, the half extremes) with the

@@ -154,7 +154,7 @@ fn norm_attributes(order: f32) -> Vec<u8> {
     train_station::NormOptions::new(order, Some(Box::new([0])), false).encode()
 }
 
-/// Lane, order, seed, LibTorch gradient, and the 9 October gradient.
+/// Lane, order, seed, LibTorch gradient, and the all-NaN gradient the oracle must reject.
 type NonfiniteCase<'a> = (&'a [f32], f32, f32, [f32; 2], [f32; 2]);
 
 fn norm_vjp_status(lane: &[f32], order: f32, seed: f32, candidate: &[f32]) -> OracleStatus {
@@ -170,10 +170,10 @@ fn norm_vjp_status(lane: &[f32], order: f32, seed: f32, candidate: &[f32]) -> Or
     .status()
 }
 
-/// The 9 October candidate returned NaN for every lane whenever the norm was not
-/// finite, and `[0, 0]` for a zero vector with an infinite seed.
+/// A gradient that is NaN in every lane whenever the norm is not finite, or `[0, 0]` for a zero
+/// vector with an infinite seed, differs from LibTorch and must fail.
 #[test]
-fn norm_gradient_oracle_scores_libtorch_at_nonfinite_norms_and_rejects_the_old_nan() {
+fn norm_gradient_oracle_scores_libtorch_at_nonfinite_norms_and_rejects_all_nan() {
     let inf = f32::INFINITY;
     let nan = f32::NAN;
     let overflow = [1.0e30f32, 1.0e30];
@@ -185,7 +185,7 @@ fn norm_gradient_oracle_scores_libtorch_at_nonfinite_norms_and_rejects_the_old_n
         (&[0.0, 0.0], 2.0, inf, [nan, nan], [0.0, 0.0]),
     ];
 
-    for (lane, order, seed, libtorch, old) in cases {
+    for (lane, order, seed, libtorch, rejected) in cases {
         let name = format!("{lane:?} p={order} seed={seed}");
         assert_eq!(
             norm_vjp_status(lane, order, seed, &libtorch),
@@ -193,7 +193,7 @@ fn norm_gradient_oracle_scores_libtorch_at_nonfinite_norms_and_rejects_the_old_n
             "{name}"
         );
         assert_eq!(
-            norm_vjp_status(lane, order, seed, &old),
+            norm_vjp_status(lane, order, seed, &rejected),
             OracleStatus::Fail,
             "{name}"
         );

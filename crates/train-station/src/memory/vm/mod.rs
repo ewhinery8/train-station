@@ -29,8 +29,8 @@
 //! Existing contract coverage is `memory::vm::tests::` (including
 //! `vm_origin_survives_pool_and_cross_thread_last_lease`) and the pool's
 //! `warm_header_reuses_without_churn` control, which reports the target header
-//! size. VM native execution evidence is Linux x86-64 GNU/WSL2 (A1); Windows,
-//! Darwin and Linux AArch64 retain the HW56 native-validation scope.
+//! size. VM native execution is exercised on Linux x86-64 GNU/WSL2; Windows,
+//! Darwin and Linux AArch64 are not exercised natively.
 use std::alloc::Layout;
 use std::ptr::NonNull;
 

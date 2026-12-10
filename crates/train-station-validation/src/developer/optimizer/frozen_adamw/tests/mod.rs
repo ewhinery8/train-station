@@ -206,7 +206,7 @@ fn four_updates_preserve_absent_zero_state_and_exact_packed_rounding() {
         assert_eq!(
             separate[2..],
             packed[2..],
-            "packed update changed W04 rounding, control={control}"
+            "packed update changed AdamW rounding, control={control}"
         );
 
         for (variant, packet) in [&separate, &inplace, &packed].into_iter().enumerate() {
@@ -352,7 +352,7 @@ fn native_adamw_completes_four_updates_through_each_real_public_schedule() {
             let compared = packet_oracle::compare(&actual, &native, (variant, control));
             if let Err(reason) = compared {
                 let directory = std::env::temp_dir();
-                let stem = format!("B3-adamw-v{variant}-c{control}");
+                let stem = format!("adamw-v{variant}-c{control}");
                 let candidate_path = directory.join(format!("{stem}-candidate.bin"));
                 let native_path = directory.join(format!("{stem}-native.bin"));
                 let bytes: Vec<_> = actual.iter().flat_map(|word| word.to_le_bytes()).collect();
@@ -365,7 +365,7 @@ fn native_adamw_completes_four_updates_through_each_real_public_schedule() {
                 );
             }
 
-            // W05 public lerp_ may contract on ATen CPU; both complete trajectories must
+            // The public lerp_ may contract on ATen CPU; both complete trajectories must
             // independently satisfy the existing F32 policy, including every intermediate.
             independent_accuracy(&actual, variant, control);
             independent_accuracy(&native, variant, control);

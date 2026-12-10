@@ -1,4 +1,4 @@
-//! Frozen W02 scalar chain. Observation and graph retirement belong to the worker invocation.
+//! Scalar chain. Observation and graph retirement belong to the worker invocation.
 
 use train_station::{F32_DTYPE, Tensor};
 
@@ -15,16 +15,18 @@ pub(super) fn apply(inputs: &[Tensor], words: &GraphWords) -> Result<Tensor, Val
         || words.len() == 4 && words.get(3)? > 1
     {
         return Err(ValidationError::setup(
-            "W02 requires opcode 24, revision 1 and length 1, 16 or 64",
+            "scalar chain requires opcode 24, revision 1 and length 1, 16 or 64",
         ));
     }
     let [input] = inputs else {
-        return Err(ValidationError::setup("W02 requires one F32 input"));
+        return Err(ValidationError::setup(
+            "scalar chain requires one F32 input",
+        ));
     };
     if input.dtype().identity() != F32_DTYPE.identity() || !matches!(input.shape(), [16] | [65536])
     {
         return Err(ValidationError::setup(
-            "W02 requires a rank-one F32 input of length 16 or 65536",
+            "scalar chain requires a rank-one F32 input of length 16 or 65536",
         ));
     }
 

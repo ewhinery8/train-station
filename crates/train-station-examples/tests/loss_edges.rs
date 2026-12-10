@@ -1,4 +1,4 @@
-//! Edge and failure audit of composition rows 9-11 (regression, BCE and class losses): operand
+//! Edge and failure states of the regression, BCE and class losses: operand
 //! shape and dtype failures, broadcast values and gradients, empty inputs, NaN, targets outside
 //! `[0, 1]`, empty class batches, weight gradients and strided labels, against f64 references.
 mod support;

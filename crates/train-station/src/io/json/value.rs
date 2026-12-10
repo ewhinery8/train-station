@@ -169,7 +169,7 @@ pub enum JsonValue {
 
 impl JsonValue {
     /// Reads one complete JSON value under the document, metadata and nesting limits.
-    /// Preserves the legacy reader's normalization: integer `-0` becomes `0`, and
+    /// Normalizes numbers: integer `-0` becomes `0`, and
     /// exponents use lowercase `e` with an explicit sign. Construction preserves lexemes.
     pub fn read(reader: impl std::io::Read, limits: crate::io::Limits) -> Result<Self, IoError> {
         let mut lexer = super::lexer::Lexer::new(reader, limits);

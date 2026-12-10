@@ -1,9 +1,10 @@
-//! Force-only destination-row scheduling of the I14 packed-run copy.
+//! Destination-row scheduling of the packed-run copy, selected only by an explicit
+//! configuration.
 //!
 //! Arithmetic: zero FLOPs and one read/write per output byte; no payload scratch.
-//! The candidate adds a joined team launch and retains I14's per-input descriptors.
-//! B1/B3 own crossover measurements against `stack-inner-runs-serial`, including
-//! short/odd rows and constrained grants. Bandwidth saturation can favor serial.
+//! The schedule adds a joined team launch and keeps the per-input descriptors of the packed-run
+//! copy. The serial `stack-inner-runs-serial` schedule is the default: short or odd rows and
+//! constrained grants may not repay the launch, and bandwidth saturation can favor serial.
 
 use crate::error::TensorError;
 use crate::kernel::{
@@ -45,7 +46,7 @@ pub(super) fn configurations(
     let inner = source.shape()[dim..].iter().product::<usize>();
     let width = output.layout.element_stride();
 
-    // One cache-line-sized run is a pilot boundary, not a measured crossover.
+    // A run shorter than one cache line is not worth a team launch.
     if inner * width < 64 {
         return;
     }

@@ -1,6 +1,6 @@
 //! Integer/mixed floor-division expectations, including approved signed MIN/-1 wrapping.
 //! All arithmetic uses the independent exact integer engine or the floating oracle; native
-//! unsupported widths and D7 promotion remain separate observations.
+//! unsupported widths and the i16 promotion divergence remain separate observations.
 
 #[cfg(test)]
 use std::sync::OnceLock;
@@ -54,7 +54,7 @@ fn outcome(scenario: &Scenario) -> Outcome {
 }
 
 /// Native's mathematical floor quotient narrowed to its promoted dtype. This also expresses
-/// D7's Bool/i8 promotion separately from the workspace's i16 promotion.
+/// LibTorch's Bool/i8 promotion separately from the workspace's i16 promotion.
 #[cfg(test)]
 fn native_outcome(scenario: &Scenario, expected: &Outcome) -> Outcome {
     let [left, right] = [&scenario.operands[0], &scenario.operands[1]];
@@ -74,11 +74,11 @@ fn native_outcome(scenario: &Scenario, expected: &Outcome) -> Outcome {
     {
         return expected.clone();
     }
-    let d7 = [left.dtype(), right.dtype()].contains(&"bool")
+    let i16_promotion = [left.dtype(), right.dtype()].contains(&"bool")
         && [left.dtype(), right.dtype()].contains(&"i8");
     // Representable mathematical integer quotients are the same contract in both owners.
-    // Recompute only the explicitly different D7 dtype.
-    if matches!(expected, Outcome::Value { .. }) && !d7 {
+    // Recompute only the explicitly different Bool/i8 promotion dtype.
+    if matches!(expected, Outcome::Value { .. }) && !i16_promotion {
         return expected.clone();
     }
 

@@ -169,9 +169,7 @@ impl RuntimeInner {
 /// pool still exists, otherwise frees it; receiving does not reassign its charge.
 /// With the default 64 MiB ready-cache limit, a block above 64 MiB is freed on
 /// return rather than retained. Budget the queue and all live consumers too.
-/// Historical TS50 handoffs (0, 1 and 262,145 elements) measured 123–148 ns;
-/// the maintainers' `ts50-transfer/summary.tsv` evidence record (not in the repository)
-/// holds them, without a latency guarantee or loader-throughput measurement.
+/// No latency or loader-throughput guarantee is made for handoff.
 ///
 /// [`crate::Tensor::gradient_work`] returns sendable [`crate::GradientWork`] and a local receipt.
 /// Workers enter compatible runtimes, call [`crate::GradientWork::run`] and return

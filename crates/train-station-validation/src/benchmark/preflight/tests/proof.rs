@@ -116,7 +116,7 @@ fn request(scope: TimingScope, alternating: bool, caller_only: bool) -> CaseRequ
 
     CaseRequest::new(
         format!(
-            "b3-shared-{}-alternate{alternating}-caller{caller_only}",
+            "shared-{}-alternate{alternating}-caller{caller_only}",
             scope.as_str()
         ),
         ("mul_f64", "1.0.0"),
@@ -209,7 +209,7 @@ fn real_three_role_fanout_completes_each_owners_seeded_backward() {
 }
 
 fn run_real_roles(requests: Vec<CaseRequest>, label: &str) {
-    let root = std::env::temp_dir().join(format!("b3-{label}-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("proof-{label}-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
 
     let (candidate, native, executable) = super::lifecycle_tests::roles();
@@ -340,7 +340,7 @@ fn run_real_roles(requests: Vec<CaseRequest>, label: &str) {
     std::fs::write(
         root.join("proof-summary.txt"),
         format!(
-            "B3 shared-stage proof: {} requests x 3 real roles; strict re-import and swapped-engine/lifecycle rejection\n",
+            "shared-stage proof: {} requests x 3 real roles; strict re-import and swapped-engine/lifecycle rejection\n",
             requests.len(),
         ),
     )

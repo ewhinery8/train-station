@@ -1,4 +1,4 @@
-//! Exact ordinary workload fixtures exported after the existing native-only conditioning gate.
+//! Exact ordinary workload fixtures exported after the native-only conditioning gate.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -16,8 +16,8 @@ use super::{Prepared, reference_only_runs, reference_path, rows, spawn};
 
 #[test]
 fn export_frozen_workload_requests_after_native_only_conditioning() {
-    // A maintainer export: runs only when `B3_WORKLOAD_EXPORT` names the output directory.
-    let Some(output) = std::env::var_os("B3_WORKLOAD_EXPORT").map(PathBuf::from) else {
+    // Runs only when `TS_WORKLOAD_EXPORT` names the output directory.
+    let Some(output) = std::env::var_os("TS_WORKLOAD_EXPORT").map(PathBuf::from) else {
         return;
     };
     std::fs::create_dir(&output).unwrap();
@@ -47,13 +47,13 @@ fn export_frozen_workload_requests_after_native_only_conditioning() {
         "definition_id\trow\tkind\tseed\tworkers\tframe\tsha256\treference_f32\treference_f32_sha256\treference_f64_shadow\treference_f64_sha256\n",
     );
 
-    let mut package_d = super::package_d::Export::new(&output);
+    let mut lifecycle_export = super::lifecycle_export::Export::new(&output);
     let mut reference = spawn(&reference_path(), WorkerRole::Reference, 1);
     let mut requests = 0;
 
     for row in selected {
         let prepared = prepare_reference(&mut reference, row);
-        package_d.append(&mut reference, &prepared);
+        lifecycle_export.append(&mut reference, &prepared);
         let fixture = prepared.data.timing_fixture().encode().unwrap();
         let attributes = words_to_bytes(&prepared.row.spec.to_words().unwrap());
         let reference32 = format!("{}-reference-f32.bin", prepared.row.name);
@@ -102,7 +102,7 @@ fn export_frozen_workload_requests_after_native_only_conditioning() {
         }
     }
 
-    package_d.finish();
+    lifecycle_export.finish();
     let exit = reference.finish().unwrap();
     assert!(!exit.stderr_truncated());
 
@@ -115,7 +115,7 @@ fn export_frozen_workload_requests_after_native_only_conditioning() {
     freeze_sources(&output);
 
     println!(
-        "B3 workload exporter: {requests} immutable requests, {} selected kinds, no candidate observation; {}",
+        "workload exporter: {requests} immutable requests, {} selected kinds, no candidate observation; {}",
         kinds.len(),
         output.display()
     );

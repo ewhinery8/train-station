@@ -84,7 +84,7 @@ fn lerp_forcing_keeps_packed_paths_and_broadcasts_use_the_scalar_owner() {
 }
 
 fn worker() -> IsolatedWorker {
-    let path = std::env::var_os("TS90_CANDIDATE_WORKER")
+    let path = std::env::var_os("TS_CANDIDATE_WORKER")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
             let mut path = std::env::current_exe().unwrap();

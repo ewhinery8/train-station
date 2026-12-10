@@ -8,9 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from packet_oracle import POLICY as W05_POLICY
-from packet_oracle import applicable as w05_applicable
-from packet_oracle import check as check_w05
+from packet_oracle import POLICY as ADAMW_POLICY
+from packet_oracle import applicable as adamw_applicable
+from packet_oracle import check as check_adamw
 from protocol import (
     OperationRequest,
     parse_request,
@@ -248,9 +248,9 @@ def verify_comparison(directory: Path) -> dict[str, object]:
             raise ValueError("candidate/native outcome digest mismatch")
         observed.append(verify_outcome(encoded, request, receipt))
     observed.append(verify_outcome(bytes.fromhex(receipt["outcome_frame_hex"]), request, receipt))
-    if w05_applicable(request):
-        if record.get("comparison_policy") != W05_POLICY:
-            raise ValueError("W05 comparison policy identity mismatch")
+    if adamw_applicable(request):
+        if record.get("comparison_policy") != ADAMW_POLICY:
+            raise ValueError("AdamW comparison policy identity mismatch")
         verify_identity(record["comparison_oracle"], DIRECTORY / "packet_oracle.py")
         record["checked_comparison"] = compare_outcomes(request, observed)
     else:
@@ -267,15 +267,15 @@ def compare_outcomes(
     request: OperationRequest,
     observed: list[tuple[tuple[Operand, ...], tuple[Operand | None, ...]]],
 ) -> dict[str, int | float | str]:
-    if not w05_applicable(request):
+    if not adamw_applicable(request):
         if any(outcome != observed[0] for outcome in observed):
             raise ValueError("candidate, native and Python output/gradient metadata/values differ")
         return {"policy": "bit-exact"}
     if len(observed) != 3 or any(len(outputs) != 1 for outputs, _ in observed):
-        raise ValueError("W05 needs exactly one packet from each role")
+        raise ValueError("AdamW needs exactly one packet from each role")
     if any(gradients != observed[0][1] for _, gradients in observed):
-        raise ValueError("W05 external gradient metadata/values differ")
-    return check_w05(request, tuple(outputs[0] for outputs, _ in observed))
+        raise ValueError("AdamW external gradient metadata/values differ")
+    return check_adamw(request, tuple(outputs[0] for outputs, _ in observed))
 
 
 def smoke(arguments: argparse.Namespace) -> None:
@@ -324,9 +324,11 @@ def smoke(arguments: argparse.Namespace) -> None:
         if parse_request(request).legacy
         else "train-station-b3-comparison-v1",
         "lifecycle": LIFECYCLE,
-        "comparison_policy": W05_POLICY if w05_applicable(parse_request(request)) else "bit-exact",
+        "comparison_policy": ADAMW_POLICY
+        if adamw_applicable(parse_request(request))
+        else "bit-exact",
         "comparison_oracle": file_identity(DIRECTORY / "packet_oracle.py")
-        if w05_applicable(parse_request(request))
+        if adamw_applicable(parse_request(request))
         else None,
         "scope": "correctness-protocol-only",
         "timing_eligible": False,

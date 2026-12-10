@@ -1,4 +1,4 @@
-//! Literal storage words and layouts of the retained N10 native counterexamples.
+//! Literal storage words and layouts of the native counterexamples.
 
 use super::Boundary;
 use crate::{Fixture, FixtureTensor, StorageBase, TensorIdentity, TensorLayout, ViewRecipe};

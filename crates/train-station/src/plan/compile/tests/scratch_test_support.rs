@@ -52,7 +52,7 @@ fn check_frame(
 
     writeln!(
         std::io::stderr(),
-        "I12 gathered={gathered} workers={} tile={} scratch_bytes={scratch_bytes} live_backing_delta={backing} fallback={:?}",
+        "scratch gathered={gathered} workers={} tile={} scratch_bytes={scratch_bytes} live_backing_delta={backing} fallback={:?}",
         path.workers(),
         path.tile_n(),
         path.fallback()
