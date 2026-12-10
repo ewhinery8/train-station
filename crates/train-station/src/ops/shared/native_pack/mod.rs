@@ -4,11 +4,12 @@ use std::cell::Cell;
 
 use crate::CpuFeatures;
 
-#[cfg(test)]
-static VECTOR_BLOCKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
 thread_local! {
     static ENABLED: Cell<bool> = const { Cell::new(false) };
+    /// Vector blocks this thread's copies moved. Selection is per thread and serial packs
+    /// run on the caller's thread, so a test observes only its own packs.
+    #[cfg(test)]
+    static VECTOR_BLOCKS: Cell<usize> = const { Cell::new(0) };
 }
 
 pub(crate) fn with_native_packing<T>(body: impl FnOnce() -> T) -> T {
@@ -162,7 +163,7 @@ unsafe fn copy_avx2<T: Copy>(
     }
 
     #[cfg(test)]
-    VECTOR_BLOCKS.fetch_add(blocks, std::sync::atomic::Ordering::Relaxed);
+    VECTOR_BLOCKS.with(|total| total.set(total.get() + blocks));
 }
 
 #[cfg(test)]

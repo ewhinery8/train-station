@@ -1,10 +1,16 @@
+use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::atomic::Ordering;
 
 use super::{VECTOR_BLOCKS, copy, selected, with_native_packing};
+use crate::ops::shared::simd::Isa;
 use crate::{
     BuiltinCpuProvider, ConvOptions, ConvPadding, CpuFeatures, DispatchMode, Runtime, Tensor,
 };
+
+/// Vector blocks the native copies of this test's thread have moved.
+fn vector_blocks() -> usize {
+    VECTOR_BLOCKS.with(Cell::get)
+}
 
 #[test]
 fn native_selection_respects_feature_permission_and_restores_after_nested_unwind() {
@@ -84,13 +90,14 @@ fn native_raw_copy_keeps_every_bit_for_offsets_strides_zeroes_nans_and_tails() {
     // SAFETY: unsupported-width refusal must access neither pointer.
     assert!(!unsafe { copy(std::ptr::null(), output.as_mut_ptr(), (1, 2)) });
     assert_eq!(output, [0x1234; 2]);
-    assert!(VECTOR_BLOCKS.load(Ordering::Relaxed) > 0);
+    assert!(vector_blocks() > 0);
 }
 
-fn runtime(kernel: (&str, &str), configuration: &str) -> Runtime {
+fn runtime(kernel: (&str, &str), configuration: &str, features: CpuFeatures) -> Runtime {
     Runtime::builder()
         .install(BuiltinCpuProvider)
         .unwrap()
+        .cpu_features(features)
         .dispatch_mode(DispatchMode::force_schedule(kernel, (configuration, 1)))
         .build()
         .unwrap()
@@ -105,14 +112,23 @@ fn bits(tensor: Tensor) -> Vec<u32> {
         .collect()
 }
 
+/// The AVX-512 tiles run the per-tile drivers, whose panels the native copies fill. The AVX2
+/// tile's whole-product driver (`drive_avx2`) feeds its tiles without the per-tile packer, so
+/// native selection leaves an AVX2 product's path unchanged.
 #[test]
 fn native_matmul_pack_matches_incumbent_after_each_changed_input_repack() {
-    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+    let host = CpuFeatures::detect();
+    let (kernel, configuration, native) = if Isa::Avx512.host_available() && host.avx2() {
+        ("matmul_cpu_avx512", "serial-mnk-avx512-14x32-packed", true)
+    } else if Isa::Avx2.host_available() {
+        ("matmul_cpu_avx2", "serial-mnk-avx2-6x16-packed", false)
+    } else {
         return;
-    }
+    };
 
-    let runtime = runtime(("matmul_cpu_avx2", "1.0.0"), "serial-mnk-avx2-6x16-packed");
+    let runtime = runtime((kernel, "1.0.0"), configuration, host);
     runtime.enter(|| {
+        let mut previous = None;
         for revision in [0, 1] {
             let left = Tensor::from_iter(
                 (0..64 * 65).map(|index| ((index + revision) % 17) as f32 / 16.0),
@@ -126,22 +142,25 @@ fn native_matmul_pack_matches_incumbent_after_each_changed_input_repack() {
             .unwrap();
 
             let expected = bits(left.matmul(&right).unwrap());
-            let before = VECTOR_BLOCKS.load(Ordering::Relaxed);
+            let before = vector_blocks();
             let observed = with_native_packing(|| bits(left.matmul(&right).unwrap()));
 
             assert_eq!(observed, expected);
-            assert!(VECTOR_BLOCKS.load(Ordering::Relaxed) > before);
+            assert_eq!(vector_blocks() > before, native);
+            // Each revision's operands reach the product: nothing is served from the last call.
+            assert_ne!(previous.replace(observed), Some(expected));
         }
     });
 }
 
 #[test]
 fn native_conv_weight_pack_matches_incumbent_in_both_layouts_after_repack() {
-    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+    if !Isa::Avx2.host_available() {
         return;
     }
 
-    let runtime = runtime(("conv2d_cpu_avx2", "1.0.0"), "conv-serial-avx2");
+    let features = CpuFeatures::detect().with_avx512f(false);
+    let runtime = runtime(("conv2d_cpu_avx2", "1.0.0"), "conv-serial-avx2", features);
     runtime.enter(|| {
         for channels_last in [false, true] {
             for revision in [0, 1] {
@@ -168,12 +187,12 @@ fn native_conv_weight_pack_matches_incumbent_in_both_layouts_after_repack() {
 
                 let options = || ConvOptions::new().with_padding(ConvPadding::Zeros([1, 1]));
                 let expected = bits(input.conv2d(&weight, None, options()).unwrap());
-                let before = VECTOR_BLOCKS.load(Ordering::Relaxed);
+                let before = vector_blocks();
                 let observed =
                     with_native_packing(|| bits(input.conv2d(&weight, None, options()).unwrap()));
 
                 assert_eq!(observed, expected);
-                assert!(VECTOR_BLOCKS.load(Ordering::Relaxed) > before);
+                assert!(vector_blocks() > before);
             }
         }
     });
