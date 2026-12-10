@@ -189,7 +189,7 @@ fn check_the_fallback(report: &mut Report, tail: &Arc<Executable>) -> Result<(),
     )
 }
 
-/// The profile is the directory the executable runs from: `debug`, `release` or `perf`.
+/// The profile is the directory the executable runs from, such as `debug` or `release`.
 fn profile() -> String {
     let path = std::env::current_exe().unwrap_or_default();
     let directory = path.parent().and_then(|parent| parent.file_name());

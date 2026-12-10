@@ -51,28 +51,12 @@ opt-level = 3
 lto = "thin"
 codegen-units = 16
 
-# Iteration profile for performance work (`cargo build --profile perf --example <probe>`): release
-# optimization with the crate's own cross-unit inlining kept (`lto = false` is thin-local LTO) but
-# without the per-executable LTO pass, and incremental, so the library is optimized once and an
-# edit re-optimizes only the codegen units it touches. Measured 7 December 2026 on the core crate
-# while another build competed for the CPUs: cold 8 min 01 s; rebuild after a one-file kernel edit
-# 2 min 37 s to 5 min 36 s, against 7 min 43 s for one probe under `release`. Timings from this
-# profile have not been compared with `release` yet: check a dozen rows before relying on it.
-# Do not set `lto = "off"` here: with incremental compilation rustc leaves cross-unit inlining of
-# `#[inline]` functions to thin-local LTO, and without it kernel rows measured 11 to 12 times
-# slower.
-[profile.perf]
-inherits = "release"
-lto = false
-incremental = true
-codegen-units = 256
-
-# Profile for the examples crate's tests and for tuning runs of its programs
-# (`cargo test --profile examples-test -p train-station-examples`): release optimization (opt-level 3,
-# 16 codegen units) without the per-executable thin-LTO pass. Under `release` every example and
-# test executable re-optimizes the whole core crate, about 4.7 minutes each; this profile links
-# them in seconds after one build of the core. Final documented timings and expected outputs of the
-# programs are measured under `release`. `lto = false` keeps in-crate inlining (thin-local LTO).
+# Optimized test profile (`cargo test --profile examples-test`): release optimization (opt-level 3,
+# 16 codegen units) without the per-executable thin-LTO pass. CI and contributors run every test
+# suite in it, and the examples crate's tests and tuning runs use it. Under `release` every test
+# executable re-optimizes the whole core crate, about 4.7 minutes each; this profile links them in
+# seconds after one build of the core. Programs, final documented timings and benchmarks run under
+# `release`. `lto = false` keeps in-crate inlining (thin-local LTO).
 [profile.examples-test]
 inherits = "release"
 lto = false

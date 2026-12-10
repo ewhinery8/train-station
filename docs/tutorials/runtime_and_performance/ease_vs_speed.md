@@ -61,11 +61,9 @@ PyTorch version: [`pytorch/runtime_and_performance/ease_vs_speed.py`](../../../c
 ## Timing rules
 
 Lines that start with `host:` depend on this machine and the build profile, and nothing asserts on
-them. The program prints the profile it runs from (the executable's directory: `release`, or `perf`
-for the repository's faster iteration profile, `[profile.perf]` in the root `Cargo.toml`). Run it with `--release`; a
-debug build prints a note, discards one run, times three, and its numbers mean nothing. Compare a
-few `perf` rows against `release` before relying on that profile. Report the median and a spread,
-never one run, and run on an otherwise idle machine.
+them. The program prints the profile it runs from (the executable's directory). Run it with
+`--release`; a debug build prints a note, discards one run, times three, and its numbers mean
+nothing. Report the median and a spread, never one run, and run on an otherwise idle machine.
 
 ## Run
 
