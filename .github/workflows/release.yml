@@ -36,6 +36,9 @@ jobs:
 
       - name: Extract release notes from CHANGELOG.md
         shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+          BLOB: ${{ github.server_url }}/${{ github.repository }}/blob
         run: |
           awk -v version="$VERSION" '
             index($0, "## [" version "]") == 1 { section = 1; next }
@@ -46,6 +49,8 @@ jobs:
             echo "CHANGELOG.md has no section for $VERSION" >&2
             exit 1
           fi
+          # Repository-relative links do not resolve on the release page; point them at the tag.
+          sed -i -E "s#\]\(([^)\#:/][^):]*)\)#](${BLOB}/${TAG}/\1)#g" release-notes.md
           cat release-notes.md
 
       - name: Create the release

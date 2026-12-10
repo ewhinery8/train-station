@@ -52,7 +52,7 @@ BRANCH_NAME="$TYPE/$DESCRIPTION"
 echo "Creating branch: $BRANCH_NAME"
 
 # Verify we're in a git repository
-if [ ! -d ".git" ]; then
+if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     echo "Error: Not in a git repository"
     exit 1
 fi

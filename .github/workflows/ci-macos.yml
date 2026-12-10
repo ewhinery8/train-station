@@ -1,7 +1,7 @@
 name: CI-macOS
 
-# Native build and core library tests on macOS. The package's verified target scope lists
-# native macOS execution as unvalidated; these runs are that evidence.
+# Native build and core library tests on macOS: builds the core library and runs its tests
+# natively on macOS runners.
 on:
   push:
     branches: [ master, "feat/**", "fix/**", "perf/**", "docs/**", "refactor/**", "test/**", "chore/**" ]

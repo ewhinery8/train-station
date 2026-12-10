@@ -94,6 +94,7 @@ echo "" >> "$TEMP_CHANGELOG"
 COMMIT_HASHES=$(git rev-list --reverse $COMMIT_RANGE 2>/dev/null || true)
 
 # Initialize sections
+BREAKING_PATTERN='^[a-z]+(\([^)]*\))?!:'
 FEAT_COMMITS=""
 FIX_COMMITS=""
 PERF_COMMITS=""
@@ -134,8 +135,8 @@ if [ -n "$COMMIT_HASHES" ]; then
             fi
         fi
         
-        # Check for breaking changes first (any commit with !)
-        if [[ "$SUBJECT" =~ ! ]]; then
+        # Check for breaking changes first (`!` before the colon: feat!:, fix(scope)!:)
+        if [[ "$SUBJECT" =~ $BREAKING_PATTERN ]]; then
             if [ -n "$BREAKING_COMMITS" ]; then
                 BREAKING_COMMITS="$BREAKING_COMMITS"$'\n\n'
             fi
@@ -313,15 +314,30 @@ if [ -f "CHANGELOG.md" ]; then
     echo "- " >> "$UPDATED_CHANGELOG"
     echo "" >> "$UPDATED_CHANGELOG"
     
-    # Add the new version section: heading, curated notes, then the generated commit sections
+    # Add the new version section: heading, curated notes, then the generated commit sections.
+    # A generated section whose heading the curated notes already use (for example "### Added")
+    # is appended to the curated one, and its "- No ..." placeholder is dropped.
+    GENERATED_SECTIONS=$(mktemp)
+    tail -n +3 "$TEMP_CHANGELOG" > "$GENERATED_SECTIONS"
     head -1 "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
     echo "" >> "$UPDATED_CHANGELOG"
-    if [ -s "$CURATED_NOTES" ]; then
-        cat "$CURATED_NOTES" >> "$UPDATED_CHANGELOG"
-        echo "" >> "$UPDATED_CHANGELOG"
-    fi
-    tail -n +3 "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
-    rm "$CURATED_NOTES"
+    awk '
+        /^### / {
+            current = $0
+            if (!(current in body)) { order[++count] = current; body[current] = "" }
+            else body[current] = body[current] "\n"
+            next
+        }
+        current == "" { prose = prose $0 "\n"; next }
+        generated && body[current] ~ /[^[:space:]]/ &&
+            /^- No (new features|bug fixes|performance improvements|breaking changes|documentation changes|maintenance changes|other changes)$/ { next }
+        { body[current] = body[current] $0 "\n" }
+        END {
+            printf "%s", prose
+            for (i = 1; i <= count; i++) printf "%s\n%s\n", order[i], body[order[i]]
+        }
+    ' generated=0 "$CURATED_NOTES" generated=1 "$GENERATED_SECTIONS" >> "$UPDATED_CHANGELOG"
+    rm "$CURATED_NOTES" "$GENERATED_SECTIONS"
     
     # Add all existing releases (preserve everything from first release onward)
     sed -n "${FIRST_RELEASE},\$p" CHANGELOG.md >> "$UPDATED_CHANGELOG"
@@ -367,7 +383,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 EOF
     cat "$TEMP_CHANGELOG" >> "CHANGELOG.md"
-    echo "✓ CHANGELOG.md created with new version section"
+    echo "CHANGELOG.md created with new version section"
 fi
 
 # Clean up temporary file
@@ -413,15 +429,17 @@ echo "2. Commit the changelog (copy and paste):"
 echo "   git add CHANGELOG.md"
 echo "   git commit -m \"chore: release version $CURRENT_VERSION\""
 echo ""
-echo "3. Merge this branch to master (via PR or direct merge)"
+echo "3. Push the branch, open a pull request, wait for CI and squash-merge it into master"
 echo ""
-echo "4. After merging to master, create and push the tag:"
+echo "4. Tag the merge commit and push the tag:"
 echo "   git checkout master"
 echo "   git pull origin master"
 echo "   git tag v$CURRENT_VERSION"
-echo "   git push origin master --tags"
+echo "   git push origin v$CURRENT_VERSION"
 echo ""
-echo "5. GitHub Actions will automatically create the release"
+echo "5. release.yml creates the GitHub release from this CHANGELOG section"
+echo ""
+echo "6. Publish to crates.io with the manual Publish workflow (publish.yml) and tag v$CURRENT_VERSION"
 echo ""
 echo "IMPORTANT: This script only modified CHANGELOG.md."
 echo "No other files were changed, and no git commands were executed."

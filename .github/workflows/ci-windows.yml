@@ -1,7 +1,7 @@
 name: CI-Windows
 
-# Native build and core library tests on Windows. The package's verified target scope lists
-# native Windows execution as unvalidated; these runs are that evidence.
+# Native build and core library tests on Windows: builds the core library and runs its tests
+# natively on Windows runners.
 on:
   push:
     branches: [ master, "feat/**", "fix/**", "perf/**", "docs/**", "refactor/**", "test/**", "chore/**" ]

@@ -52,7 +52,7 @@ if [ ! -f "CHANGELOG.md" ]; then
 fi
 
 # Capitalize first letter of type for section matching
-SECTION_NAME=$(echo "$TYPE" | sed 's/^./\U&/')
+SECTION_NAME=$(printf '%s' "$TYPE" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')
 
 echo "Adding entry to CHANGELOG.md..."
 echo "Type: $SECTION_NAME"
