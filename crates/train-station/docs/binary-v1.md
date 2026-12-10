@@ -8,11 +8,11 @@ never by this crate.
 The container is **safetensors framing**, not a new format: an eight-byte little-endian header
 length, a bounded UTF-8 JSON header, then the concatenated little-endian tensor payloads. The
 specification followed is [huggingface/safetensors#format](https://github.com/huggingface/safetensors#format),
-audited against `safetensors/src/tensor.rs` at release **0.8.0** (dtype codes, 100,000,000-byte
+as implemented in `safetensors/src/tensor.rs` at release **0.8.0** (dtype codes, 100,000,000-byte
 header maximum, exact contiguous coverage, sorted-offset validation, space padding). No pickle,
 object deserialization, path extraction or executable payload exists. The Portable profile's
 compatibility contract is equal dtype, shape and canonical bytes in both directions with upstream
-Python `safetensors` **0.8.0**, enforced by the release gate below. The hand-written oracle checks
+Python `safetensors` **0.8.0**, checked by the compatibility test below. The hand-written oracle checks
 the additional Train Station v1 profile semantics separately.
 
 A Tensor archive carries logical values and shapes only: no storage layout, aliasing, gradients,
@@ -67,8 +67,8 @@ The header is one JSON object. Members:
 | `i128` `u128` `c128` | none | 16 | little endian; `c128` is `f64` real then `f64` imaginary |
 | custom | none | codec width | the registered codec's canonical bytes |
 
-The wire bytes are exactly the explicit built-in codecs `le-<dtype>` version `1.0.0` of the
-companion crate, so file data is always little endian: big-endian hosts convert through the
+The wire bytes are exactly the explicit built-in codecs `le-<dtype>` version `1.0.0` of
+`train_station::io`, so file data is always little endian: big-endian hosts convert through the
 codecs. Recognized codes without a Train Station logical type are `F4`, `F6_E2M3`, `F6_E3M2`,
 `F8_E4M3`, `F8_E5M2`, `F8_E8M0`, `F8_E4M3FNUZ` and `F8_E5M2FNUZ`, as defined by
 [safetensors 0.8.0](https://github.com/huggingface/safetensors/blob/v0.8.0/safetensors/src/tensor.rs).
@@ -93,7 +93,7 @@ Native codes only; no `train_station.*` metadata field. Unsupported values (`i12
 `c128`, custom dtypes) fail with `UnsupportedCodec` before the first byte reaches the
 destination; no dtype code is ever invented. Select with `ArchiveOptions::with_profile(Portable)`.
 
-### Upstream compatibility gate
+### Upstream compatibility test
 
 `tests/binary_oracle.rs` invokes the upstream Python package through the crate-local
 `tests/binary_support/safetensors_oracle.py`. Its public raw-byte `deserialize` and
@@ -101,38 +101,35 @@ destination; no dtype code is ever invented. Select with `ArchiveOptions::with_p
 unnecessary. The package is an external reference process, not a Rust dependency.
 The API is pinned to [safetensors 0.8.0](https://github.com/huggingface/safetensors/blob/v0.8.0/bindings/python/src/lib.rs).
 
-The gate exchanges two files in each direction, each containing all 14 native portable dtypes:
+The test exchanges two files in each direction, each containing all 14 native portable dtypes:
 one with vectors and one with scalars, plus zero-extent entries. It compares exact bytes,
 including NaN payloads, signed zero and integer extremes, along with dtype and shape. Upstream
 also reads the permanent portable and empty-archive fixtures. An unindexed payload byte is a
-negative control. The original hand-written profile, digest, custom-codec and fixture-reproduction
-checks remain in the same test target.
+negative control. The same test target also runs the hand-written profile, digest, custom-codec
+and fixture-reproduction checks.
 
 With Python `safetensors==0.8.0` installed in the selected interpreter, run from the repository:
 
 ```sh
 TS_REQUIRE_SAFETENSORS_ORACLE=1 \
-  cargo test -p train-station --features io --test binary_oracle -- --nocapture
+  cargo test --profile examples-test -p train-station --features io --test binary_oracle \
+  -- --nocapture --test-threads=1
 ```
 
 `TS_SAFETENSORS_PYTHON` can select an interpreter by executable path (for example, one in a
 virtual environment); the default is `python3`. Python runs with `-I`. With
-`TS_REQUIRE_SAFETENSORS_ORACLE=1`, a missing interpreter or package fails the gate. An installed
+`TS_REQUIRE_SAFETENSORS_ORACLE=1`, a missing interpreter or package fails the test. An installed
 package with another version, or any oracle error, also fails. Without the requirement variable,
 an unavailable interpreter or package produces an explicit skip for local development.
 
-Repeat the required target from the extracted Cargo package using its manifest and the V3
-dependency setup. Both scripts and the permanent fixtures are inside the package; neither oracle
-reads files outside it. Record the printed upstream version, positive test/file counts, source
-and package identities, and both command results in the W6 execution record. Source inspection
-alone does not supply that execution evidence. Other-platform and filesystem checks (HW-09 in the hardware validation backlog)
-remain separate, and upstream timing belongs to B1–B5.
+Both scripts and the permanent fixtures are inside the Cargo package, so the same target also
+runs from an extracted package; neither oracle reads files outside it. Each test prints whether
+it ran or was skipped and, when it ran, the files and dtypes it exchanged.
 
-W6 verified this gate on Linux x86-64 GNU/WSL2 on 1 December 2026 with safetensors 0.8.0:
-all four tests passed in both the checkout and the extracted Cargo package. Each exchanged file
-contained 16 entries covering the 14 portable dtypes. The two permanent fixtures, malformed
-payload control and missing-interpreter regression passed. Logs and SHA256 identities are kept
-in the maintainers' W6 execution record; HW-09 in the hardware validation backlog retains the other-platform and filesystem limits.
+On Linux x86-64 GNU (WSL2) with safetensors 0.8.0, all four tests pass in both the checkout and
+the extracted package. Each exchanged file holds 16 entries covering the 14 portable dtypes.
+Other platforms and filesystems are not verified, and no timing comparison with upstream is
+made.
 
 ### Train Station v1 (default writer profile)
 
@@ -206,15 +203,13 @@ the crate's public streaming `Sha256` (`new`, `update`, `finalize`) or its one-s
 `Sha256::digest` function, derived from [FIPS 180-4](https://doi.org/10.6028/NIST.FIPS.180-4).
 Portable integer arithmetic is the default. `Sha256::try_new_sha_ni` explicitly selects
 SHA-NI only after detecting both `sha` and `sse4.1` on x86-64; otherwise it returns `None`.
-`Sha256::new_portable` forces the fallback for validation. Default promotion awaits B1/B3
-measurements, with B4 owning its disposition.
+`Sha256::new_portable` forces the portable body. SHA-NI is never selected by default.
 
 Arithmetic per compression block: both bodies consume 64 bytes in 64 rounds. The portable
 body uses a 256-byte message schedule; SHA-NI uses a 64-byte ring, 32 SHA256RNDS2
 instructions and 12 each of SHA256MSG1/SHA256MSG2. Both consume the same 256 bytes of round
 constants. Streams own their state and one 64-byte tail buffer, without allocation or helper
-threads. Tiny/empty messages, padding boundaries, unaligned input and long streams are the
-correctness and future timing controls; no speedup is claimed from these arithmetic counts.
+threads. No speedup is claimed from these arithmetic counts.
 
 * Default writing omits digests. Default reading verifies every digest of a **selected** entry
   while its bytes are decoded (no second read) and fails with `IoErrorKind::Integrity` on mismatch;

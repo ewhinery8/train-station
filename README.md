@@ -83,7 +83,8 @@ cargo run --release -p train-station-examples --bin tensors
 
 The package's [verified target scope](crates/train-station/README.md#verified-target-scope) separates
 native execution from cross-compilation. CPU and `io` execute on x86-64 Linux; Windows MSVC and
-ARM64 Linux and macOS are cross-checked; other targets are deployment candidates. Native CUDA execution supports x86-64 Linux GNU only.
+ARM64 Linux and macOS are cross-checked; other targets are deployment candidates. Native CUDA
+execution supports x86-64 Linux GNU only.
 
 ## Dependencies
 
@@ -108,9 +109,23 @@ development commands from the repository root.
 
 The toolchain is pinned in `rust-toolchain.toml` (Rust 1.98.1, edition 2024). Formatting is
 `rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]` in `Cargo.toml`. The package
-README lists the [test commands](crates/train-station/README.md#tests).
+README lists the [test commands](crates/train-station/README.md#tests), and
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow and the checks CI runs.
 
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT)
 at your option.
+
+Some numerical routines in `train-station` adapt permissively licensed upstream code (fdlibm,
+FreeBSD msun, musl, PyTorch c10/ATen and LLVM compiler-rt). Their notices ship with the crate in
+[THIRD-PARTY-NOTICES.md](crates/train-station/THIRD-PARTY-NOTICES.md).
+
+The unpublished `train-station-validation` and `train-station-examples` crates compare against
+LibTorch and PyTorch, which developers download and install themselves (see the
+[validation README](crates/train-station-validation/README.md#reference-setup)). This repository does
+not include or redistribute either; they remain under their own licences (BSD-3 for PyTorch and
+LibTorch, plus the NVIDIA terms of the CUDA libraries bundled in their CUDA builds).
+
+PyTorch is a trademark of The Linux Foundation. Train Station is an independent project, not
+affiliated with or endorsed by the PyTorch project, Meta or The Linux Foundation.

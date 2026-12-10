@@ -22,8 +22,8 @@ PyTorch version: [`pytorch/runtime_and_performance/ease_vs_speed.py`](../../../c
 
 ## Prerequisites
 
-[Tensors](../basics/tensors.md), [Models](../models_and_training/models.md)
-(fused against composed normalization) and [Runtime configuration](../basics/runtime_configuration.md).
+[Tensors](../basics/tensors.md), [Models](../models_and_training/models.md) and
+[Runtime configuration](../basics/runtime_configuration.md).
 
 ## Shapes
 
@@ -74,7 +74,7 @@ cargo run --release -p train-station-examples --bin ease_vs_speed
 ## Expected output
 
 The counts are fixed by the code; the `host:` rows are one `--release` run on a 24-thread WSL2 host
-while other agents compiled on two of its cores (about 2.6 load). The program times a step in
+while other builds ran on two of its cores (about 2.6 load). The program times a step in
 milliseconds: 10 warm-up runs, then the median, minimum and standard deviation of 50. Over three
 consecutive runs the medians were stable: ease 0.117, 0.118 and 0.121 ms, fast 0.089, 0.091 and 0.090
 ms, tuned 0.088, 0.090 and 0.094 ms. The standard deviation is not: an occasional slow run (another

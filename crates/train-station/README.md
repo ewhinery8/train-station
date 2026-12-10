@@ -131,12 +131,9 @@ for the controls. The [features table](#features) covers optional `io` and
 ## Package contents
 
 Repository paths and development commands below are relative to the workspace
-root. This package includes the core source, public tests, format specifications
-and license texts.
-
-Version 0.4 is a complete redesign written from scratch. It inherits no code, APIs,
-module layout or architecture from 0.3. Aims: simpler code, better architecture, more
-generic types, higher performance.
+root. This package includes the core source, public tests, format specifications,
+license texts and the [third-party notices](THIRD-PARTY-NOTICES.md) of the numerical
+code it adapts.
 
 ## Scope
 
@@ -152,7 +149,7 @@ those bounds. `immediate()` completes pure calls and reports content errors at
 the call, giving up deferred fusion capture without changing values. `unbounded()`
 retains history until observation, which can increase memory use and observation
 latency. Raising the bound above 64 does not widen automatic fusion (at most 64
-nodes); no speed benefit is claimed. B5 experiment 3 owns that measurement.
+nodes); no speed benefit is claimed.
 Backward keeps its internal 64-invocation/16 MiB cut under every forward policy.
 In-place `foo_` methods follow the same timing contract and complete at the call
 under `immediate()`. They may write their own storage when uniquely owned; the
@@ -259,15 +256,13 @@ runtime.enter(|| -> Result<(), train_station::TensorError> {
 The supported domain is F32 equal-shape contiguous Add/Mul and rank-2 strided
 Matmul, with their documented VJPs; unsupported work never silently moves to CPU.
 See the [CUDA guide](src/cuda/README.md) for domain limits, runtime library search,
-completion and failure policy, artifact verification and hardware evidence, and
-the [startup protocol](src/cuda/STARTUP.md) for bounded resident-chain preparation.
-Timing and default-promotion decisions remain with B1–B5.
+completion and failure policy, artifact verification, startup policies and tested hardware.
 
 ## Dependencies
 
 Every workspace crate, published or unpublished, has zero third-party crates. Normal, dev, build and target-specific dependencies may only use paths to workspace members; the Rust standard library is allowed. `Cargo.lock` contains only workspace packages and no registry or git sources.
 
-System and driver libraries accessed through FFI and separate reference-oracle processes (the LibTorch C++ shim and Python `safetensors` check) are outside this crate-dependency rule. Library and test code must not introduce host-utility subprocesses outside the approved oracle/tool list (LibTorch workers, Python `safetensors`, `cmake`, `nvidia-smi`); use portable Rust for work such as SHA-256.
+System and driver libraries accessed through FFI, and the separate reference-oracle processes some tests start (the LibTorch C++ shim and the Python `safetensors` check), are outside this rule. The library starts no subprocesses; work such as SHA-256 is portable Rust.
 
 ## Distinctive ideas
 
@@ -289,15 +284,15 @@ The toolchain is pinned in `rust-toolchain.toml` at the workspace root; edition 
 
 ### Verified target scope
 
-The release-candidate evidence is target-specific. A successful cross-target
-`cargo check` establishes compilation, without native linking or execution.
+Verification differs by target. A successful cross-target `cargo check` establishes
+compilation, without native linking or execution.
 The following limits apply to both the default `parallel` feature and
 `--no-default-features`; `io` and `cuda` remain optional.
 
 | Target triple / ABI | Verified scope for 0.4 |
 |---|---|
-| `x86_64-unknown-linux-gnu` / LP64 | CPU and `io` execute on the recorded WSL2 host. Scalar/SSE2/AVX2 have executed checks; AVX-512 remains opt-in and hardware-deferred. |
-| `x86_64-pc-windows-msvc` / MSVC | Cross-compilation, including optional features; historical native linking. Native execution is unvalidated because host Application Control refused it. |
+| `x86_64-unknown-linux-gnu` / LP64 | CPU and `io` tests run on a WSL2 host. Scalar, SSE2 and AVX2 bodies run in the tests; AVX-512 bodies are opt-in and have not run on AVX-512 hardware. |
+| `x86_64-pc-windows-msvc` / MSVC | Cross-compilation, including optional features. Native execution is unvalidated. |
 | `aarch64-unknown-linux-gnu`, `aarch64-apple-darwin` / LP64 | Library/example cross-checks only. Native linking and execution are unvalidated; CPU bodies are scalar. |
 | `x86_64-apple-darwin`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl` | Native CPU/I/O execution is unvalidated. These are deployment candidates, not verified native targets. |
 | CUDA on `x86_64-unknown-linux-gnu` | F32 Add/Mul/Matmul and resident-chain checks execute on one RTX 5080 Laptop (`sm_120`), driver 592.01, NVRTC 13.0.88. Other GPUs/drivers and physical peer links remain unvalidated. |
@@ -306,9 +301,9 @@ Same-process `Transfer` and `GradientWork` handoffs are implemented. Distributed
 collectives and multi-rank training are outside 0.4. Neither the support ledger's
 declarations nor these target checks certify benchmark performance.
 
-Repository-relative links outside this package (tutorials, workspace profiles,
-design and evidence records) require the source checkout. The standalone tarball
-includes this quick start, API rustdoc, CUDA guide and both format specifications;
+Repository-relative links outside this package (tutorials, workspace profiles)
+require the source checkout. The published package includes this quick start, the
+API documentation in source, the CUDA guide and both format specifications;
 the tutorial programs belong to the unpublished examples package.
 
 **Build.** A stock `cargo build --release`, without CPU-targeting overrides,
@@ -350,8 +345,8 @@ not measured speedup claims; see [Cargo profiles](https://doc.rust-lang.org/carg
 checked independently of AVX2. Weaker x86 CPUs use eligible SSE2/scalar paths.
 AVX-512 is opt-in for 0.4 through `RuntimeBuilder::cpu_features`, for example
 with `CpuFeatures::all()`; requests are intersected with detected hardware.
-The default excludes AVX-512 pending execution of its deferred correctness
-suite. See [`RuntimeBuilder::cpu_features` and catalog freezing](src/runtime/builder.rs).
+The default excludes AVX-512 because its bodies have not run on AVX-512 hardware.
+See [`RuntimeBuilder::cpu_features` and catalog freezing](src/runtime/builder.rs).
 AArch64 uses scalar bodies, with no NEON kernels, and is not an advertised
 native execution target for 0.4. Cross-compilation checks do not establish native
 link/run coverage; see [non-x86 feature detection](src/ops/shared/simd.rs).
@@ -367,7 +362,7 @@ bitwise identical across ISA paths, team sizes and equivalent layouts,
 including strided/offset views. This is configuration invariance, not a promise
 of matching another library's reduction order or a device provider's numerics.
 See the [canonical policy](src/operation/numerics.rs) and
-[shared sum tree](src/ops/shared/canonical.rs).
+[shared sum tree](src/ops/shared/canonical/mod.rs).
 
 Each F32/F64 matrix-product output with more than one output column follows
 one ascending-K FMA chain, starting at `+0.0`, without split-K. A product with
@@ -376,8 +371,8 @@ shared sum tree over its K fused products: it runs on independent accumulators,
 and its bits still depend on K alone. A lone product that underflows to `-0.0`
 is therefore published as `+0.0` there. Empty contractions yield `+0.0`; padded
 K terms are skipped. See the [policy](src/operation/numerics.rs), the
-[matrix-product microkernels](src/ops/matmul/microkernel.rs) and the
-[one-column kernels](src/ops/matmul/column.rs).
+[matrix-product microkernels](src/ops/matmul/kernels/microkernel/mod.rs) and the
+[one-column kernels](src/ops/matmul/column/mod.rs).
 `Numerics::allow_contraction` and `allow_reassociation`, set through
 `RuntimeBuilder::numerics`, are extension permissions; no relaxed built-in
 kernel ships in 0.4. They do not enable approximate reciprocals or flush-to-zero.
@@ -390,9 +385,8 @@ control register on every participating thread, including application callers
 and helpers; the library does not normalize a caller's changed environment.
 See the [numerical permissions](src/operation/numerics.rs) and
 [worker startup](src/runtime/executor/lifecycle.rs).
-Subnormal-heavy inputs can be slow: a recorded classifier variant
-was about 7.7 times slower on subnormal inputs. That historical regression is
-not a bound on shipping kernels or a reason to change FTZ/DAZ.
+Subnormal-heavy inputs can be much slower than normal inputs on x86 hardware;
+the library keeps FTZ and DAZ off so subnormal results follow IEEE 754.
 
 **Threads.** With the default `parallel` feature, runtime capacity defaults to
 the detected physical-core count (logical count when unknown), capped by the
@@ -410,8 +404,7 @@ worker classes. Work size, detected cores, client limits and admission can
 reduce a team further. See [schedule ceilings](src/kernel/configuration/mod.rs),
 [seed caps](src/kernel/configuration/access.rs) and
 [matrix-product proposals](src/kernel/configuration/proposals_matmul.rs).
-These limits are not measured optimal team sizes; timing decisions remain with
-B1–B5. For caller-only execution and serial builds, see [CPU threading](#cpu-threading).
+These limits are not measured optimal team sizes. For caller-only execution and serial builds, see [CPU threading](#cpu-threading).
 
 Fork before first library use. A child forked after helpers start inherits
 executor state without those helper threads; submitting a team can wait
@@ -458,30 +451,30 @@ and values of the decoded positions in preallocated buffers: `decode_step`
 projects only the new tokens and appends in place, and `memory_cache` with
 `cross_step` projects a cross-attention memory once.
 
-The fused-training step record (step 90; removed from the tree, see git history) recorded
-canonical arithmetic, compact-save/fallback boundaries, verified host coverage,
-measured latency losses and unavailable-hardware obligations.
-
 ## Source organization
 
 The root is a virtual Cargo workspace. The zero-dependency core package is this directory, with package name
-`train-station` and library name `train_station`. Bare root Cargo
-commands select only this core member; package-selected companion and tutorial
-commands keep their existing names. Shared profiles, lints, lockfile and toolchain
-remain at the root. Run development commands from the repository root.
+`train-station` and library name `train_station`. Cargo commands run at the root without `-p`
+select only this core member. Shared profiles, lints, lockfile and toolchain live at the root.
+Run development commands from the repository root.
 
-The module map defines shallow owners for core subsystems and named operations with their CPU kernels and VJPs. Small cohesive modules remain single files until children are needed. Public crate-root exports remain stable through these organization steps.
+Each core subsystem has a module under `src/`, and each named operation has a module under
+`src/ops/` holding its CPU kernels and VJP. Small cohesive modules are single files.
 
 ## Tests
 
 Integration tests are separate Cargo targets under `tests/`; each target is a file `tests/<name>.rs` or a directory `tests/<name>/main.rs` and keeps its name. Run commands from the workspace root and select the package, the target kind and the target:
 
 ```text
-cargo test -p train-station --lib -- <module::path>
-cargo test -p train-station --test <target>
-cargo test -p train-station --test <target> -- --exact <test_name>
-cargo test -p train-station --test <target> -- --list
+cargo test --profile examples-test -p train-station --lib -- <module::path> --test-threads=1
+cargo test --profile examples-test -p train-station --test <target> -- --test-threads=1
+cargo test --profile examples-test -p train-station --test <target> -- --exact <test_name>
+cargo test --profile examples-test -p train-station --test <target> -- --list
 ```
+
+`examples-test` (root `Cargo.toml`) is release optimization without the per-executable LTO link;
+plain `cargo test` runs the same tests unoptimized. Run whole suites with `--test-threads=1`: tests
+that force a helper-team size need the process-wide worker budget to themselves.
 
 Library unit tests live beside their module in a sibling `*_tests` or `tests` module and are selected by path (`--lib -- ops::sum::`). Test ids in the directory targets carry the child module as a prefix (`half_dtypes` reports `equality::...`, `division::...`). A filter that matches nothing runs zero tests and passes, so read the `--list` count before trusting a result.
 
@@ -496,18 +489,39 @@ Library unit tests live beside their module in a sibling `*_tests` or `tests` mo
 | Complex dtypes | `complex_add_sub_mul`, `complex_add_sub_mul_vjp`, `cast_c64_source`, `cast_c128_source`, `unary_complex`, `unary_complex_inverse_hyper`, `unary_complex_root_trig`, `unary_complex_sigmoid_silu` |
 | Integer arithmetic | `integer_arithmetic`, `integer_division_bitwise`, `integer_div_floor`, `integer_fmod`, `integer_remainder_destination`, `integer_div_destination`, `integer_div_trunc_destination`, `integer_fmod_destination`, `integer_inplace_destination`, `integer_reductions`, `bitwise_shift` |
 | Float quotients and in-place | `float_quotient`, `float_div_floor`, `float_div_trunc`, `float_fmod`, `float_remainder`, `float_pair_ops`, `float_pow`, `inplace_float_destination`, `inplace_div_destination`, `inplace_div_floor_destination`, `inplace_div_trunc_destination`, `inplace_fmod_destination`, `inplace_remainder_destination` |
-| Comparison and logical | `compare_ops`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `logical_class`, `all_bool`, `any_bool`, `maximum`, `minimum` |
+| Comparison and logical | `compare_ops`, `eq`, `ne`, `lt`, `le`, `gt`, `ge`, `logical_class`, `all_bool`, `any_bool`, `maximum`, `minimum`, `extrema_overloads` |
 | Unary math | `abs_neg_sign_wide`, `exp_family_wide`, `log_family_wide`, `unary_sign_exp_log`, `unary_root_trig`, `unary_root_trig_wide`, `unary_inverse_hyper`, `unary_inverse_hyper_wide`, `unary_erf_sigmoid_relu`, `unary_erf_sigmoid_relu_wide`, `unary_gelu_leaky_clamp`, `unary_gelu_leaky_clamp_wide`, `unary_int_wide`, `unary_cross_family`, `clamp`, `unary_clamp_exact_scalar`, `unary_clamp_integer`, `unary_clamp_one_sided`, `unary_clamp_wide`, `unary_clamp_wide_bound` |
 | Reductions, linear algebra and training ops | `sum_product`, `mean`, `var`, `std_dev`, `matmul_demand`, `matmul_nan`, `bmm`, `linear`, `conv1d`, `conv2d`, `norm_softmax_family`, `layer_norm`, `rms_norm`, `cross_entropy`, `scaled_dot_product_attention` |
-| Runtime, planning and providers | `device_submission`, `operation_kernel`, `kernel_partition`, `compile_bounds`, `compile_declines`, `provider_configuration`, `memory_recipes` |
+| Runtime, planning and providers | `deferral_policy`, `device_submission`, `operation_kernel`, `kernel_partition`, `compile_bounds`, `compile_declines`, `provider_configuration`, `memory_recipes` |
 | Native code emission | `native_emitter`, `native_fallback`, `native_layouts`, `native_lifetime`, `native_numerics` (shared helpers in `tests/native_support/`) |
+| Feature boundaries | `io_feature`, `cuda_feature`, `layering` |
+| Persistence (`--features io`) | `json`, `json_codec`, `json_io`, `json_metadata`, `json_schema`, `binary_format`, `binary_grammar`, `binary_profile`, `binary_io`, `binary_io_faults`, `binary_io_files`, `binary_io_limits`, `binary_oracle`, `bridge`, `adversarial`, `accounting`, `accounting_binary`, `sha256` |
+| CUDA device (`--features cuda`) | `device`, `mul`, `fused`, `fused_graph`, `fused_tails`, `fused_training`, `aot`, `peer` |
 
-Doctests run with `--doc`.
+Persistence and CUDA targets compile to empty targets unless their feature is enabled. The CUDA
+targets need a CUDA device and runtime libraries; see the [CUDA guide](src/cuda/README.md).
+`binary_oracle` also runs the upstream Python `safetensors` check described in
+[binary v1](docs/binary-v1.md). Doctests run with `--doc`.
 
-Targets that vary with the `parallel` feature: `construction`, `integer_division_bitwise`, `matmul_nan`, `provider_configuration`, the random sources `randint`, `randperm`, `uniform` and `normal`, and the quotient and complex targets `integer_div_floor`, `integer_fmod`, `integer_fmod_destination`, `complex_add_sub_mul` and `complex_add_sub_mul_vjp`. With the default feature they also cover helper teams of two and four workers. Run them serially too with `--no-default-features`, where the team cases are skipped and `provider_configuration` drops its multi-worker cases:
+Targets whose cases depend on the `parallel` feature: `construction`, `joins`, `masking`,
+`scan_extreme_mask`, the random sources `randint`, `randperm`, `uniform` and `normal`, the
+integer and float quotient targets `integer_division_bitwise`, `integer_div_floor`,
+`integer_fmod`, `integer_fmod_destination`, `float_fmod` and `inplace_fmod_gradient`, the
+complex targets `complex_add_sub_mul` and `complex_add_sub_mul_vjp`, `unary_inverse_hyper_wide`,
+`matmul_nan`, `linear`, `conv1d`, `conv2d`, `memory_recipes`, `compile_declines` and
+`provider_configuration`. With the default feature they also cover helper teams; without it the
+team cases are skipped, and `compile_declines` adds a serial-only case. Run them with
+`--no-default-features` too, for example:
 
 ```text
-cargo test -p train-station --no-default-features --test provider_configuration
+cargo test --profile examples-test -p train-station --no-default-features --test provider_configuration -- --test-threads=1
 ```
 
 The LibTorch oracle comparisons live in the companion package `train-station-validation`, not in these targets.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT)
+at your option. Some numerical routines adapt permissively licensed upstream code (fdlibm, FreeBSD
+msun, musl, PyTorch c10/ATen and LLVM compiler-rt); their notices are retained in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

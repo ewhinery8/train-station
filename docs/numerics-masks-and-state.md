@@ -194,7 +194,7 @@ running statistics under its own inner `no_grad`. The programs exercise the firs
 Evidence: `tests/norm_statistics.rs::batch_norm_train_inference_and_running_statistics_follow_the_definitions`;
 [Models](tutorials/models_and_training/models.md) step 3.
 
-**3.4 Running statistics are state, not parameters.** `Parameters::add_state` holds Tensors
+**3.4 Running statistics are state, not parameters.** `Parameters::add_buffer` holds Tensors
 that are never differentiated and never handed to an optimizer; `BatchNorm` updates them with
 `mul_` and `add_` under `no_grad` as `running = (1 - momentum) * running + momentum * batch`.
 `Mode::Inference` changes no state (compared bit for bit in the test above).
@@ -266,11 +266,9 @@ The [generated support ledger](support-ledger/README.md) and its
 [machine-readable grid](support-ledger/support-ledger.json) own operation × dtype × device ×
 forward/VJP coverage. Read the exact operation and mode there, including its divergences,
 reference gaps and hardware deferrals. A `supported` cell records obligations, not an
-executed pass for every shape, option or layout. The
-per-operation CPU rule of the 0.4 release scope covers the
-PyTorch 2.14 CPU dtype set for each shipped operation, intersected with the 17 builtin
-dtypes. F32, Bool masks and I64 indices remain the required composition workflow; the
-other CPU dtypes are not restricted to the old step 38/40/41 subsets.
+executed pass for every shape, option or layout. On the CPU, each shipped operation
+supports the PyTorch 2.14 CPU dtype set for that operation, intersected with the 17
+built-in dtypes. The recipes on this page use F32 values, Bool masks and I64 indices.
 
 Choose storage and accumulation precision for the whole path, including its backward
 rules, then cast at the intended boundaries. Half results can use wider internal
@@ -319,11 +317,8 @@ digests detect a changed payload and do not authenticate a file. Evidence: `test
 
 **5.4 Reproducibility limits.** Exact representation round trips (NaN payloads, signed zero,
 integers wider than 32 bits as decimal strings) are specified by the formats
-([JSON v1](../crates/train-station/docs/json-v1.md), [binary v1](../crates/train-station/docs/binary-v1.md);
-plans 99,
-100,
-101) and verified on the host
-below. Resuming
+([JSON v1](../crates/train-station/docs/json-v1.md), [binary v1](../crates/train-station/docs/binary-v1.md))
+and verified on the host below. Resuming
 bit for bit is claimed only for the **same hardware, build profile and thread configuration**:
 `tests/checkpoint.rs::resume_equals_the_uninterrupted_run_for_every_split` compares every split
 point against the uninterrupted run on this host. The verified host is Linux x86-64 GNU,

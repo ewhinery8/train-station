@@ -8,13 +8,10 @@ clocks; the timed benchmark path adds them through the lifecycle ticket describe
 ## Environment
 
 The worker accepts exactly PyTorch `2.14.0+cu132`, the build that matches the reference LibTorch.
-Create `.venv/` and keep the wheel in `target/validation/wheels/` as described in
+`requirements.txt` pins the packages. Create `.venv/` and keep the wheel in
+`target/validation/wheels/` (benchmarks record its hash; it is the `--wheel` argument) as described in
 [Reproduce the Python environment](../README.md#reproduce-the-python-environment);
 `train-station-validate doctor` prints what was resolved.
-
-`requirements.txt` pins the packages. The wheel's own dependencies include the CUDA runtime libraries, so
-the install is about 6 GB; no GPU is needed for CPU runs. Benchmarks record the wheel's hash, so keep the
-wheel file that the environment was installed from (the `--wheel` argument).
 
 ## Run
 
@@ -45,7 +42,7 @@ Benchmarks use this worker through `train-station-validate compare --comparator 
 | `reference.py`, `stdio.py`, `wire.py`, `protocol.py` | The worker entry point (`--stdio`), frame codec and request validation |
 | `compare.py`, `verify_stdio.py`, `provenance.py` | Three-engine launcher and replay, stdio proof checks, Python and torch provenance |
 | `recipes.py`, `operations.py`, `views.py` | Import of typed fixtures, public views and the operation counterparts |
-| `graph_probe.py`, `historical_graph.py`, `functional_item.py`, `practical.py`, `iteration.py`, `construction.py` | Graph probes and multi-step recipes |
+| `graph_probe.py`, `fusion_graph.py`, `functional_item.py`, `practical.py`, `iteration.py`, `construction.py` | Graph probes and multi-step recipes |
 | `handoff_probe.py`, `memory_probe.py` | Ownership handoff and memory lifecycle probes |
 | `workloads.py`, `workload_*.py`, `prepared_mlp.py`, `adamw.py`, `packet_oracle.py` | Packaged training workloads and their update packets |
 | `lifecycle.py`, `timed_lifecycle.py`, `timed_literal.py`, `timed_wire.py`, `proof_wire.py` | The timing ticket: scopes, warm-up, owners and completion proofs |

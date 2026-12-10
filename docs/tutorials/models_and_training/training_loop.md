@@ -45,11 +45,13 @@ its logits `[B*6, 8]`; the loop reshapes labels to `[numel]` so one loss serves 
    update is skipped and the parameters and optimizer state stay untouched; otherwise the
    gradients are clipped with `clip_global_norm` and `optimizer.step` runs. The per-batch loss
    stays a Tensor and is accumulated; only the epoch mean is observed.
-4. **Validation.** `validate` runs under `no_grad` with `Mode::Inference` and observes two
-   scalars (loss, accuracy) per epoch. The loss goes to `metrics.csv`.
-5. **Early stopping.** `EarlyStopping::observe(loss)` returns `Improved`, `Waiting` or `Stop`
+
+   **Validation.** After each epoch `validate` runs under `no_grad` with `Mode::Inference` and
+   observes two scalars (loss, accuracy). Both go to `metrics.csv`.
+
+   **Early stopping.** `EarlyStopping::observe(loss)` returns `Improved`, `Waiting` or `Stop`
    after `patience` epochs without a finite improvement.
-6. **Prove it learned.** The test set was used by no step above (not for gradients, not for
+4. **Prove it learned.** The test set was used by no step above (not for gradients, not for
    stopping). The program prints the untrained and trained test accuracy of the final weights
    and fails with `did not learn` unless the trained accuracy reaches the model's bar and is at
    least 0.25 above the untrained one.
@@ -61,8 +63,8 @@ cargo run --release -p train-station-examples --bin training_loop -- --model mlp
 cargo run --release -p train-station-examples --bin training_loop -- --model transformer
 ```
 
-There is one configuration: up to 30 epochs of 512 samples with early stopping. Accepts `--model`
-and `--output DIRECTORY`.
+There is one configuration: up to 30 epochs of 512 samples with early stopping. Accepts
+`--model NAME` (default `mlp`) and `--output DIRECTORY`.
 
 ## Expected output and artifacts
 
@@ -88,7 +90,7 @@ within 0.02 s. The bars sit below the lowest test
 accuracy measured on three seeds (the seed offsets 0, 1 and 2 moved every seed of the run): mlp
 0.973, 0.965, 0.984; cnn 0.980, 1.000, 1.000; gru 1.000 on all three; transformer 1.000 on all
 three. No bar is below 0.9. Artifacts: `summary.txt` and `metrics.csv` (validation loss and
-accuracy per epoch, named `<model>.validation_loss`).
+accuracy per epoch, named `<model>.validation_loss` and `<model>.validation_accuracy`).
 
 ## Next
 

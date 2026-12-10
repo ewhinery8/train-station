@@ -1,7 +1,8 @@
 # Timing comparison: Train Station examples against their PyTorch twins
 
-Raw per-run numbers: [`timing_comparison.csv`](timing_comparison.csv). Twins:
-[`crates/train-station-examples/pytorch/`](../../crates/train-station-examples/pytorch/README.md).
+Raw per-run numbers: [`timing_comparison.csv`](timing_comparison.csv) (seconds rounded to 0.1 ms,
+so a millisecond-scale median or ratio recomputed from it can differ from the tables below by about
+1%). Twins: [`crates/train-station-examples/pytorch/`](../../crates/train-station-examples/pytorch/README.md).
 
 ## Purpose and summary
 
@@ -51,8 +52,8 @@ The harness waits for an instantaneous idle CPU before each run, not only the 1-
   `python -c pass` 7.9 ms; a Rust hello-world 0.7 ms; `/bin/true` 0.6 ms.
 - Same host and idle conditions, both CPU: Train Station F32 on its own all-core pool; torch CPU with
   the thread counts hard-coded in each twin (ppo 4, dqn 1, td3 1, sac 8; other twins keep the torch
-  default of 24). The twins were not edited. Random streams differ after the world, so curves
-  and qualities differ in the digits; quality is shown for both.
+  default of 24). Random streams differ after the world, so curves and qualities differ in the
+  digits; quality is shown for both.
 - Work is the same by construction (same steps, sizes, budgets), with two visible exceptions:
   `training_loop` Train Station ran 30 epochs, the twin early-stopped after 18; `ease_vs_speed` and
   `from_pytorch` twins include a `torch.compile` first call (about 0.7 s and more in-process).
@@ -137,8 +138,8 @@ Excluding the 14 sub-10 s examples whose ratio is mostly start-up, the five lear
 
 The shipped 4 is best or tied with 8 (within the run-to-run range); 1 thread is 1.9x slower and 24
 threads 3.8x slower. Other twins, one run at 24 threads: `dqn` 304 s against 168 s at the shipped 1
-thread (1.8x slower; quality 0.966 against 0.946). The `td3 --threads 24` run was killed by the user after about 31
-minutes without finishing (no result; shipped 1 thread finishes in 338 s). `sac --threads 24` and
+thread (1.8x slower; quality 0.966 against 0.946). The `td3 --threads 24` run was stopped after
+about 31 minutes without finishing (no result; shipped 1 thread finishes in 338 s). `sac --threads 24` and
 `ppo --actions continuous --threads 24` were never started. So 24 PyTorch threads is not usable for
 these small update steps on this host, and the shipped counts (1 to 8) are not a handicap on an idle
 host: only `ppo` was swept over {1, 4, 8, 24}; for `dqn`, `td3`, `sac` and `ppo` continuous the best of
@@ -163,8 +164,10 @@ target/release/<name> [--actions continuous] --output /tmp/out-rust
 .venv/bin/python -c "import torch"
 ```
 
-The harness and the table generator are in `crates/train-station-examples/pytorch/timing/`
-(`TIMING_SCRATCH=<dir> python3 timing_harness.py jobs|run JOB...|startup`, then `analyze.py`;
-results go to `<dir>/results.jsonl`). Or time each command from launch to exit with `time.perf_counter` around `subprocess.run`, on an idle host
-(check `uptime`; no builds or tests running), with the repetitions above. Printed `host: elapsed`
-figures agree with the wall-clock to within 2 s.
+The harness and the table generator are in `crates/train-station-examples/pytorch/timing/`:
+`TIMING_SCRATCH=<dir> python3 timing_harness.py jobs|run JOB...|startup` appends to
+`<dir>/results.jsonl` (`startup` expects a compiled Rust hello world at `<dir>/hello`), then
+`analyze.py` rewrites `docs/tutorials/timing_comparison.csv` and writes the tables to
+`<dir>/tables.md`. Or time each command from launch to exit with `time.perf_counter` around
+`subprocess.run`, on an idle host (check `uptime`; no builds or tests running), with the repetitions
+above. Printed `host: elapsed` figures agree with the wall-clock to within 2 s.

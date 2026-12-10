@@ -93,5 +93,5 @@ values and text only: no Rust object, graph or code.
 
 ## Next
 
-The Reinforcement learning track. Until it is rebuilt, the current guides are listed in the
-[tutorial index](../README.md).
+The Reinforcement learning track: [Environments](../reinforcement_learning/environments.md), or
+the [track overview](../reinforcement_learning/README.md).

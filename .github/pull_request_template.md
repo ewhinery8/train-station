@@ -28,9 +28,9 @@ Brief description of the changes in this PR.
 - [ ] Performance regression justified by: ___
 
 ## Checklist
-- [ ] Branch name follows convention (`<type>/<description>`)
-- [ ] Commit messages follow conventional commits format
-- [ ] Code follows project style guidelines
+- [ ] Branch name follows `<type>/<short-description>` (see CONTRIBUTING.md)
+- [ ] PR title and commits follow Conventional Commits (the squash commit uses the PR title)
+- [ ] `cargo fmt` and clippy pass with no warnings
 - [ ] Documentation updated (if needed)
 
 ## Additional Notes

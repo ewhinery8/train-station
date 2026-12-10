@@ -73,7 +73,7 @@ so the type or function you would guess is the one that exists. Import paths are
 | `F.mse_loss` / `F.l1_loss` / `F.huber_loss` / `F.smooth_l1_loss` | `mse_loss` / `l1_loss` / `huber_loss` / `smooth_l1_loss` |
 | `F.cross_entropy` / `F.binary_cross_entropy_with_logits` / `F.kl_div` | `cross_entropy` / `bce_with_logits_loss` / `kl_div_loss` |
 | `torch.optim.SGD` / `AdamW` / `RMSprop` / `Adagrad` | `Sgd` / `AdamW` / `RmsProp` / `Adagrad` |
-| `opt.step()` / `opt.zero_grad()` | `optimizer.step(&mut params, &gradients)?` / `parameters.zero_gradients()?` |
+| `opt.step()` / `opt.zero_grad()` | `optimizer.step(parameters.parameters_mut(), &gradients)?` / `parameters.zero_gradients()?` |
 
 ## PyTorch to Train Station
 

@@ -5,19 +5,20 @@
 You can train and serve with no configuration at all. This guide starts there, then shows the two
 things an application configures when it shares a machine:
 
-PyTorch version: [`pytorch/basics/runtime_configuration.py`](../../../crates/train-station-examples/pytorch/basics/runtime_configuration.py)
-
 - **Threading** (the library's `torch.set_num_threads`): how many CPU threads one client may use,
   whether the library may start helper threads at all, and how to narrow the limit while running.
 - **Memory pooling** (the library's allocator cache): how many bytes the shared pool may hold, how
   many freed bytes it keeps ready for reuse, when to give them back, and how to read the pool's
   charges with `memory_stats`.
 
+PyTorch version: [`pytorch/basics/runtime_configuration.py`](../../../crates/train-station-examples/pytorch/basics/runtime_configuration.py)
+
 A last, short step covers the forward deferral policy. Every control is an ordinary builder or
-option type on the public API. There is no global registry and the library reads no environment
-variable. The program prints limits, counts and pool charges, never times and never process RSS
-(a pool charge is the library's accounting of buffers it owns; the operating system's resident
-size moves only if the allocator returns pages).
+option type on the public API. There is no global registry and library configuration reads no
+environment variable (only the optional `cuda` loader reads `CUDA_DRIVER_LIB_DIR` and
+`CUDA_NVRTC_LIB_DIR` as extra search directories). The program prints limits, counts and pool
+charges, never times and never process RSS (a pool charge is the library's accounting of buffers
+it owns; the operating system's resident size moves only if the allocator returns pages).
 
 | PyTorch habit | Here |
 |---|---|

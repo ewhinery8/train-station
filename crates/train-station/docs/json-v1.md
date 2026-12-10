@@ -116,10 +116,8 @@ All limits are the checked `Limits`; reader and context limits intersect.
   A tighter configured `depth` returns `Limit`.
 
 Version 1 excludes a literal object member named `$serde_json::private::Number` where a
-number or application value is expected. This exclusion comes from the original parser
-representation and remains part of the frozen format; it is not a supported number spelling.
-The current dependency-free lexer retains decimal lexemes directly for parsing at the declared
-width and does not use that private representation.
+number or application value is expected; it is not a supported number spelling. The reader
+keeps decimal lexemes and parses them directly at the declared width.
 
 ## Reading algorithm and error policy
 

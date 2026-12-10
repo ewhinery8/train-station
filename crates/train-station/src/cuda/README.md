@@ -4,8 +4,8 @@ Enable the core crate's `cuda` feature to use `train_station::cuda`. It adds the
 providers, runtime loader, pure-Rust PTX emitter and build-time `Artifact` without
 crate dependencies. With the feature off, the module does not exist.
 Building, linking and starting an enabled binary need no CUDA libraries or toolkit.
-The native ABI is restricted to x86-64 Linux GNU (`x86_64-unknown-linux-gnu`), with
-historical execution evidence on WSL2. On other core-supported targets the enabled
+The native ABI is restricted to x86-64 Linux GNU (`x86_64-unknown-linux-gnu`,
+including WSL2). On other core-supported targets the enabled
 module exposes the same API, but provider construction returns `ErrorKind::Device`
 with "CUDA companion supports Linux 64-bit only" and links no native CUDA code.
 This portable API does not establish native CUDA support there. `FusedProbe::new`
@@ -64,7 +64,7 @@ waits and stream drains, including failure/drop cleanup, even when work already
 completed. It excludes queries and explicit backend synchronization. Ordinary
 construction leaves observation off and performs no probe counter updates.
 
-The D7 resident-chain fixture (`cargo test -p train-station --features cuda
+The resident-chain test (`cargo test --profile examples-test -p train-station --features cuda
 --test fused resident_chain_counts_host_waits`) fences uploads before comparing
 ordinary Add→Mul with one generated kernel at 1 and 1,048,579 elements, once and
 four times on resident inputs. It checks bitwise results, native launch/wait
@@ -76,13 +76,8 @@ fallback have existing `device_submission` controls:
 `predecessor_failure_never_reads_or_publishes_downstream_storage` and
 `absent_capability_and_effects_finish_before_the_next_launch`.
 
-Timing decisions stay with B1–B5. Before enabling same-context dependency
-propagation, compare the incumbent and candidate on those sizes and repetition
-counts, including cold setup, warm calls, first-to-last completion and teardown;
-record peak in-flight backing separately from cached/installed capacity and
-check source failure and last-reader retention. Fewer waits alone establishes
-no speedup. This fixture provides counter evidence, not latency or peak-memory
-measurements. The completion boundary follows the
+The test checks counters, not latency or peak memory; fewer waits alone are not a
+speedup. The completion boundary follows the
 [CUDA 13.2 event contract](https://docs.nvidia.com/cuda/archive/13.2.0/cuda-driver-api/group__CUDA__EVENT.html).
 
 | Capability | Supported domain |
@@ -154,19 +149,18 @@ native ABI and runtime loader, and does not prove driver/compiler/device availab
 `CudaProvider::try_new` checks the driver and NVRTC versions and creates the context/module; kernel selection then
 checks the operation, dtype, live layout and context. Shared CPU dtype registration
 does not supply CUDA kernels. The generated [support ledger](../../../../docs/support-ledger/README.md)
-keeps all six F32 forward/VJP cells hardware-deferred; steps 58/74 record historical
-runtime evidence on one Linux x86-64/WSL2 RTX 5080 Laptop GPU. Neither that evidence
-nor a successful build establishes other targets or complete GPU training support.
+marks all six F32 forward/VJP cells hardware-deferred. The device tests have run on one
+RTX 5080 Laptop GPU (`sm_120`) under Linux x86-64/WSL2. Other GPUs, drivers and targets
+are unverified, and a successful build does not establish complete GPU training support.
 
 <a id="completion-and-failure"></a>
 
 One context-owned nonblocking stream serializes its submissions. Per-invocation
 events retain code/context and all last-access resources. The common synchronous
-dependency fallback waits for predecessors; this stage makes no multi-stream
-overlap claim. A failed launch drains before returning. The process aborts if a context
-pop fails while restoring the caller's context, including during construction; if a
-flight cannot enter its context for a blocking wait or destruction; if an event wait
-fails and the subsequent stream drain also fails; or if destruction of an unretired
+dependency fallback waits for predecessors; there is no multi-stream overlap. A failed
+launch drains before returning. The process aborts if a context pop fails while restoring
+the caller's context, including during construction; if a flight cannot enter its context
+for a blocking wait or destruction; if an event wait fails and the subsequent stream drain also fails; or if destruction of an unretired
 flight cannot join its recorded event or partially submitted stream. Returning without
 last-access proof would permit core-owned operand leases to be freed while the device
 might still access them. These paths do not unwind or return `TensorError`.
@@ -271,13 +265,10 @@ driver reports no size; labelled estimate) against a 256 KiB graph budget, talli
 `FusedProbe::graph_bytes`. The probe also counts `graph_launches`, `graph_rebinds`,
 `graph_builds`, `graph_fallbacks` (prelaunch miss, ordinary launch) and
 `graph_busy_ordinary` (pool exhausted), and `graph_instances_live`. Results are bit-identical
-to the ordinary launch. The option is **off by default, decided by measurement** (step 74,
-RTX 5080 Laptop GPU, WSL2, five fresh processes per case, 95% bootstrap intervals): against
-the same kernel launched with `cuLaunchKernel`, graph launches were a gain in 2 of 8 cases
-(65,537 elements 1.069, 1.043 to 1.151; 1,048,579 elements 1.051, 1.018 to 1.119), inconclusive
-in the other six (17 elements 1.025, 0.845 to 1.113) and never a loss. The rule fixed before
-measuring required a gain at 17, 4,097 and 65,537 elements, so graphs stay opt-in; the path
-remains fully tested and bit-identical.
+to the ordinary launch. The option is **off by default**. On an RTX 5080 Laptop GPU
+(WSL2, five fresh processes per case, 95% bootstrap intervals), graph launches were never
+slower than `cuLaunchKernel` of the same kernel, but were measurably faster only at 65,537
+and 1,048,579 elements (speedups 1.069 and 1.051), not at 17 or 4,097 elements.
 
 ### Device tuning (optional)
 
@@ -298,13 +289,33 @@ runtime.prepare(&compiled, &[&x, &y, &z])?;
 
 `Runtime::prepare` bypasses the CPU issued-bytes gate; the shipped automatic mode keeps it
 and searches inside ordinary calls (about 65,536 elements and above for this chain), which
-costs the first calls of a region. Measured on the available device: preparation costs 5.5 ms
+costs the first calls of a region. Measured on an RTX 5080 Laptop GPU, preparation costs 5.5 ms
 (65,537 elements), 0.25 s (1,048,577) and 0.7 to 1.3 s (4,194,304), and the analytical
 default won in 746 of 754 preparations (no measured speedup from a neighbouring schedule), so
 the default is the recommendation. `TuningMode::Disabled` removes the search.
 
-For bounded startup choices and the deferred cold/warm comparison, see the
-[resident-chain startup protocol](STARTUP.md).
+### Startup policies
+
+The strict F32 `(x + y) * z` chain supports three startup policies:
+
+| Policy | Configuration | Generated modules per shape entry |
+|---|---|---|
+| Default only | `FusedOptions::new().with_candidates(false)`; no preparation | One |
+| Prepared family | `FusedOptions::new()`; explicit `Runtime::prepare` | At most three |
+| Application artifact | Matching `Artifact::parse` output; runtime emission disabled; explicit preparation | At most three |
+
+Widths share one module for each distinct block (`schedules` in `fused/schedule.rs`,
+`load_schedules` in `fused/load.rs`); rejected candidate blocks reduce the count. A custom
+default block of 1,024 can add a fourth block; the family still has at most eight schedules.
+Applying a compiled entry loads no further modules. Preparation is optional, bounded work at a
+time the application chooses; it may keep the default schedule or choose the complete ordinary
+expression, and does not guarantee a faster schedule. PTX artifacts keep the driver JIT and any
+lazy first-use work, so compile time alone does not measure startup. The per-module code charge
+(`RESIDENT_ESTIMATE` in `fused/provider/mod.rs`) is an estimate, not measured driver residency.
+
+`tests/startup/mod.rs` (in the `aot` target) shares one `CudaProvider` context across the three
+policies and checks bits, loaded/live module counts and teardown at 1, 10 and 1,000 calls on
+resident inputs. No timing or peak-memory result is established by these tests.
 
 ### Build-produced PTX artifact (optional)
 
@@ -349,10 +360,9 @@ rejects fails the generation like an emitted one. With no fused provider, or wit
 generation declined, the ordinary Add, Mul and Matmul kernels are unchanged.
 
 Limits. Only PTX is carried (the driver JITs it for the installed device at module load);
-cubin AOT needs `ptxas`, which this host does not have, and is recorded as a toolchain
-deferral. The authored kernels of `kernels.cu` still compile through NVRTC when
-`CudaProvider::try_new` constructs the context; a prebuilt-image constructor is a recorded
-refinement, so a deployment with no NVRTC library is not yet possible. The provider
+cubin images are not supported. The authored kernels of `kernels.cu` still compile through
+NVRTC when `CudaProvider::try_new` constructs the context, so every deployment needs the NVRTC
+library. The provider
 adds no shared disk cache or compiler service; the driver may use its own JIT cache.
 
 `with_runtime_emission(false)` forbids this provider's Rust PTX emission during generation;
@@ -424,9 +434,7 @@ LD_LIBRARY_PATH=/path/to/complete/nvrtc/lib \
 timeout 120 ./target/debug/gpu_fusion
 ```
 
-The dependency list must contain neither `libcuda` nor `libnvrtc`. Also inspect the
-exact enabled test binary printed by `cargo test -p train-station --features cuda
---lib --no-run` with `readelf -d`; the same exclusion applies. A successful build or
+The dependency list must contain neither `libcuda` nor `libnvrtc`. A successful build or
 startup alone does not prove native execution.
 
 The `gpu_fusion` example (its `cuda` feature enables the core crate's `cuda` feature) builds
@@ -438,9 +446,9 @@ neither device availability nor successful execution. Require `emitted 0`, posit
 Artifact parsing also regenerates approved PTX for verification; runtime emission
 disabled is neither a ban on all Rust emission nor a ban on runtime compilation.
 
-With the feature off, `train_station::cuda` does not exist. The source-level
-`cuda_feature` target checks the public module's cfg and the optional feature's
-empty dependency list; Y4 owns the complete feature matrix and layering gate.
+With the feature off, `train_station::cuda` does not exist. The `cuda_feature` test target
+checks the public module's cfg and the feature's empty dependency list; the `layering` target
+keeps optional modules on the same public boundary as downstream crates.
 
 With the Windows Rust standard-library target installed, both library
 checks must succeed. These are type-checks, not native Windows CUDA link or execution
@@ -457,30 +465,21 @@ using host metadata. On excluded targets they also cover the portable provider
 and probe API. The first example above is compiled by rustdoc without execution:
 
 ```bash
-cargo test -p train-station --features cuda --doc
+cargo test --profile examples-test -p train-station --features cuda --doc
 ```
 
-For the retained post-enqueue failure/drain regression on a qualified CUDA host:
+The device test targets need a CUDA device and the runtime libraries above, and fail without
+them; cases that need two GPUs return early on a single-GPU host. Run them serially:
 
 ```bash
-cargo test -p train-station --features cuda --lib \
-  launched_work_drains_before_host_failure_returns
+cargo test --profile examples-test -p train-station --features cuda \
+  --test device --test mul --test fused --test fused_graph --test fused_tails \
+  --test fused_training --test aot --test peer -- --test-threads=1
+cargo test --profile examples-test -p train-station --features cuda --lib \
+  cuda:: -- --test-threads=1
 ```
 
-The reviewed APIs are the [CUDA 13.2 driver interface](https://docs.nvidia.com/cuda/archive/13.2.0/cuda-driver-api/index.html)
-and [NVRTC 13.0 interface](https://docs.nvidia.com/cuda/archive/13.0.0/nvrtc/index.html).
-The local compiler source check used installed NVIDIA NVRTC **13.0.88**,
-read-only, with these SHA-256 identities:
-
-| Artifact | SHA-256 |
-|---|---|
-| `libnvrtc.so.13` | `a49e67e8e74590f1e98de55c39c6287efd3f59e3c3797464d7bbe0fe01349b11` |
-| `libnvrtc-builtins.so.13.0` | `91dcd944d01da9c0f08fff5d779db136a47f6d62bdb63bae900d2f481e92c3a2` |
-| Authored `src/cuda/kernels.cu` | `9f46ff53724749066e5c3c7303d7607e61cdfc99b424085cd3b9826f72f18285` |
-
-The pinned LibTorch distribution's NVRTC 13.2 library lacks its matching
-builtins on this host. Validation uses an isolated loader directory containing
-only copies of the complete NVRTC 13.0 pair, located and verified by content hash.
-LibTorch and all its other native libraries remain unchanged. A compiler check alone
-does not establish working CUDA acceptance; device runs are listed in
-the hardware validation backlog (CUDA section).
+The provider uses the [CUDA 13.2 driver interface](https://docs.nvidia.com/cuda/archive/13.2.0/cuda-driver-api/index.html)
+and the [NVRTC 13.0 interface](https://docs.nvidia.com/cuda/archive/13.0.0/nvrtc/index.html),
+and has been tested with NVRTC 13.0.88. A complete NVRTC installation includes its matching
+`libnvrtc-builtins` library; an NVRTC library without it cannot compile the authored kernels.

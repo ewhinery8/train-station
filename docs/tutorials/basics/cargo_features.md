@@ -77,6 +77,7 @@ step 6: build baseline versus run-time detection
 build baseline (RUSTFLAGS): sse2 true, avx2 false, fma false, avx512f false
 detected on this CPU: sse2 true, avx2 true, fma true, avx512f false
 selected by the default runtime: sse2 true, avx2 true, fma true, avx512f false
+artifacts: summary.txt
 ```
 
 **Without `parallel`.** Only the lines that change are shown; step 3 prints the same checksum.

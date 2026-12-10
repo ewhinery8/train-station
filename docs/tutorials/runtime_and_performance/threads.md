@@ -74,7 +74,7 @@ the heads of multi-head attention: a worker can only run backward from its own s
   the queue and the number of concurrent batches yourself.
 - Errors are not `Send`, so a worker thread reports a failure as text and the trainer rebuilds it.
 - To bound the aggregate memory of several request threads, share one pool: see
-  `Runtime::from_shared` in the `Runtime` rustdoc and `tests/runtime_budgets.rs`.
+  `Runtime::from_shared` in the `Runtime` rustdoc and `crates/train-station/tests/memory_recipes.rs`.
 
 ## Run
 
@@ -84,7 +84,8 @@ cargo run --release -p train-station-examples --bin threads
 
 ## Expected output
 
-Each stated figure is asserted. No timing is measured.
+The counts, the two limits and the tracked-forward flag are asserted; the bit-identical flag is
+reported, not required. No timing is measured.
 
 ```text
 figures are addresses, counts and gradient differences; no timing is measured

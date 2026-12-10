@@ -94,6 +94,7 @@ step 5: actor loss 0.1551
    76800    1.528    1.784  0.859    1.000   27.6
          critic loss 0.0008, mean Q 1.295, alpha 0.0012, entropy -1.999, training delivery 1.000
 trained   policy 1.528 +- 0.020 | optimum 1.784 (bound) | ratio 0.859 +- 0.005 | delivery 1.000 vs 1.000 | reference 1.532
+learned: ratio 0.859 of the optimum
 host: elapsed 8m1s, profile release
 ```
 

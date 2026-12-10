@@ -77,7 +77,8 @@ step 1: open CUDA device 0
 no CUDA device: <the driver or NVRTC error>
 ```
 
-Artifacts: `summary.txt`, `fused.manifest` and `fused.ptx` in the output directory.
+Artifacts: `summary.txt`, `fused.manifest` and `fused.ptx` in the output directory; without a
+device only `summary.txt`.
 
 Exit status alone does not show success, because the no-device path also exits with status 0.
 On a CUDA host judge the run by the step 4 line: `emitted 0`, a positive `artifact modules` count, a

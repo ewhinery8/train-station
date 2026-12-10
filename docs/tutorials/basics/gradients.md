@@ -29,8 +29,8 @@ PyTorch version: [`pytorch/basics/gradients.py`](../../../crates/train-station-e
    `zero_grad()` empties it (`None`, not zeros).
 2. **History is consumed.** `backward` releases the graph as it walks it, so a long run keeps
    no old graphs. A second `backward` on the same loss is a `Gradient` error. Pass
-   `BackwardOptions::new().with_retain(true)` to differentiate again. Intermediate values keep
-   no gradient unless you call `retain_grad()` on them.
+   `BackwardOptions::new().with_retain(true)` to `backward_with` to differentiate again.
+   Intermediate values keep no gradient unless you call `retain_grad()` on them.
 3. **Clone versus detach.** `x.clone()` is another handle on the same leaf, so a gradient
    through the clone lands on `x`. `x.detach()` is a constant (`sum(x * detach(x))` has
    gradient `x`). `x.detach().requires_grad(true)` is a new, independent leaf.
@@ -38,8 +38,8 @@ PyTorch version: [`pytorch/basics/gradients.py`](../../../crates/train-station-e
    `let _guard = no_grad();`. `weight.sub_(&step)` gives `[0.8, -1.6]`. Every optimizer in
    [Losses and optimizers](../models_and_training/losses_and_optimizers.md) runs this loop.
 5. **Higher-order.** `Tensor::gradients(&[&y], &[&x], options)` returns gradients as values and
-   never touches `x.grad()`. With `create_graph(true)` the result is differentiable again:
-   `y = x^3` at `x = 2` gives `dy/dx = 12` and `d2y/dx2 = 12`.
+   never touches `x.grad()`. With `GradientOptions::new().with_create_graph(true)` the result is
+   differentiable again: `y = x^3` at `x = 2` gives `dy/dx = 12` and `d2y/dx2 = 12`.
 
 ## Steps: inference
 

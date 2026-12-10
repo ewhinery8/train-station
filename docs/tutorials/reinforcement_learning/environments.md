@@ -31,10 +31,10 @@ PyTorch version: [`pytorch/reinforcement_learning/environments.py`](../../../cra
 
 1. **The configuration.** A `Config` holds the grid (2D plane or 3D volume), the motion, the
    control mode, the reward mode, wall and rough-terrain density, wind strength, the episode
-   limit, the discount `gamma` and four disturbances. `Motion::Cell` moves one grid cell per
-   step; `Motion::Glide` keeps a continuous position and a velocity, so the agent has inertia.
-   Control is independent of motion: `Discrete` picks one command, `Continuous` gives a thrust
-   per axis. The disturbances: `slip` (the chance a command is replaced by a random one),
+   limit, the discount factor `discount` (gamma) and four disturbances. `Motion::Cell` moves one
+   grid cell per step; `Motion::Glide` keeps a continuous position and a velocity, so the agent
+   has inertia. Control is independent of motion: `Discrete` picks one command, `Continuous`
+   gives a thrust per axis. The disturbances: `slip` (the chance a command is replaced by a random one),
    `gust` (random wind noise, glide), `sensor` (noise in cells on the observed position, not on
    the state) and `quadratic_drag` (a drag that grows with speed, glide). Presets: `tiny` (5x5,
    Cell, discrete, sparse, limit 30, slip 0.3, sensor 0.7, mud on 40% of the map), `small`

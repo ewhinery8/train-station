@@ -57,9 +57,9 @@ and [PPO](ppo.md) (continuous actions and the curve columns).
    its online network (Polyak, `tau = 0.005`). Ten times the program evaluates the deterministic
    actor on the held-out episodes and prints a curve row, then the critic loss, the mean Q of a
    replay batch and the mean actor loss.
-7. **Held-out evaluation and the check.** `ensure_near_optimum` runs after the artifacts are
-   written and fails the run unless the ratio reaches 0.8 and exceeds the random and untrained
-   ratios by 0.3, with a higher delivery rate than both. A passing run prints nothing for it.
+7. **Held-out evaluation and the check.** `ensure_near_optimum` fails the run unless the ratio
+   reaches 0.8 and exceeds the random and untrained ratios by 0.3, with a higher delivery rate
+   than both. A passing run prints `learned: ratio ... of the optimum`.
 
 ## Run
 
@@ -90,6 +90,7 @@ step 5: actor loss -mean Q1(s, pi(s)) 0.0476
    76800    1.517    1.784  0.853    0.977   27.7
          critic loss 0.0011, mean Q 1.310, actor loss -1.315
 trained   policy 1.517 +- 0.028 | optimum 1.784 (bound) | ratio 0.853 +- 0.012 | delivery 0.977 vs 1.000 | reference 1.532
+learned: ratio 0.853 of the optimum
 host: elapsed 2m24s, profile release
 ```
 

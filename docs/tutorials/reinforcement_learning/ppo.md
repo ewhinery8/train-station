@@ -141,7 +141,8 @@ at update 45 to 60 against 15; mean curve ratio 0.77 against 0.96; `small` final
 against 0.889). The `tiny` finals differ by less than their standard error (0.022). So GAE
 clearly beats the one-step advantage. It shows no clear win over Monte-Carlo returns here,
 which is expected where episodes are short (30 to 100 steps) and rewards are bounded: the
-variance that `lambda < 1` removes is small. 
+variance that `lambda < 1` removes is small.
+
 ## Deviations from a reference setup
 
 The library has no orthogonal initializer; weights are normal with standard deviation

@@ -4,17 +4,9 @@ The numerical routines below adapt upstream algorithms, coefficients or exceptio
 branches. Their upstream notices remain applicable. These are source attributions, not Rust
 crate dependencies. Train Station's own code is MIT OR Apache-2.0.
 
-This inventory was checked against the source on 29 November 2026. Versions below identify
-the upstream files compared during this audit; the original ports did not consistently record
-their upstream download revision. A matching formula alone does not establish historical
-authorship. Standard mathematical identities, locally evaluated Taylor series, lane plumbing
-and calls to Rust's standard library are not attributed as copied implementations.
-
-**Release disposition:** L2 replaces the previously identified glibc/Moshier complex and
-F32 arcsine implementations and the multiplication of unresolved libgcc provenance.
-The replacements below use permissive FreeBSD/OpenLibm sources, published mathematical
-algorithms, and LLVM compiler-rt's MIT option. Their notices remain applicable alongside
-Train Station's MIT OR Apache-2.0 licence.
+Versions below identify the upstream files each routine corresponds to. Standard mathematical
+identities, locally evaluated Taylor series, lane plumbing and calls to Rust's standard library
+are not attributed as copied implementations.
 
 ## Inventory
 
@@ -40,43 +32,41 @@ Upstream reference roots:
 
 | Our file and routine(s) | Upstream file(s) and version | Licence / attribution scope |
 |---|---|---|
-| `ops/shared/math_trig_f64.rs`: `reduce`, `kernel_sin`, `kernel_cos` | OpenLibm 0.8.7 `src/e_rem_pio2.c`, `k_sin.c`, `k_cos.c` | Sun; split constants and minimax kernels; reduction adapted locally |
-| `ops/shared/math_atan.rs`: `atan_lanes`, `atan_reduce`, `atan_poly`, `atan_correct` | OpenLibm 0.8.7 `src/s_atanf.c` | Sun; coefficients, reductions and reconstruction |
-| `ops/shared/math_atan.rs`: `atan2_lanes`, `exponent_gap`, `quadrant`, `zero_and_inf` | OpenLibm 0.8.7 `src/e_atan2f.c` | Sun; quadrant, exponent and special-value cases; seeded derivatives are local |
-| `ops/shared/math_asin.rs`: `acos_lanes`, `ratio`, `acos_small`, `acos_negative`, `acos_positive` | OpenLibm 0.8.7 `src/e_acosf.c` | Sun; rational coefficients and split-root reconstruction |
-| `ops/shared/math_asin.rs`: `asin_lanes` and reconstruction helpers | OpenLibm 0.8.7 `src/e_asinf.c`, `e_asin.c` | Sun; rational approximation and compensated half-angle reconstruction; replaces Moshier expansion |
-| `ops/shared/math_erf.rs`: `erf_lanes`, `erf_low`, `erf_mid`, `erf_tail`, `pp`, `qq`, `pa`, `qa`, `ra`, `sa`, `rb`, `sb` | OpenLibm 0.8.7 `src/s_erff.c` | Sun; adapted range structure; the shorter F32 fits here differ from the upstream coefficient tables |
-| `ops/shared/math_erf.rs`: `erfc_lanes`, `erfc_low`, `erfc_rational`, `erfc_asymptotic`, `erfc_low_f64`, `erfc_rational_f64`, `erfc_asymptotic_f64`, `ERFC_*` | OpenLibm 0.8.7 `src/s_erff.c`; also musl 1.2.5 `src/math/erff.c` | Sun; F32 coefficients evaluated in F64 here; Taylor exponential helpers and lane maps are local |
-| `ops/shared/math_erf_f64.rs`: `erf_f64`, `erfc_f64`, `small_ratio`, `erfc_middle`, `erfc_tail_from`, `erfc_tail`, `erfc_with_tail`, coefficient tables | FreeBSD 14.3.0 `lib/msun/src/s_erf.c` | Sun; rational approximations and split-square tail; half-square and derivative compositions are local extensions |
-| `ops/shared/math_inverse_f64.rs`: `rational`, `asin_f64`, `acos_f64`, `atan_f64`, coefficient tables | FreeBSD 14.3.0 `lib/msun/src/e_asin.c`, `e_acos.c`, `s_atan.c` | Sun; fixed-order lane adaptations |
-| `ops/shared/math_hyper_f64.rs`: `half_exp`, `sinh_f64`, `cosh_f64`, `tanh_f64`, `asinh_f64`, `acosh_f64`, `atanh_f64` | FreeBSD 14.3.0 `lib/msun/src/e_sinh.c`, `e_cosh.c`, `s_tanh.c`, `s_asinh.c`, `e_acosh.c`, `e_atanh.c` | Sun; range-selected formulas adapted over local exp/log cores, with changed thresholds |
-| `ops/shared/math_exp.rs`: `reduce_ln2`, `exp_pade_fraction`, `exp_kernel`, `exp2_hi_lo` | musl 1.1.12 `src/math/expf.c` (from FreeBSD `e_expf.c`) | Sun; split constants and two-coefficient Padé; base-2 pair reconstruction is local |
-| `ops/shared/math_exp.rs`: `reduce_ln2_expm1`, `expm1_quotient`, `expm1_primary_e`, `expm1_k1`, `expm1_scaled`, `expm1_lanes` | OpenLibm 0.8.7 `src/s_expm1f.c` | Sun; adapted reduction/reconstruction with a different quotient polynomial; `exp_series`, ordinary `exp` and `exp2` use local Taylor coefficients |
-| `ops/shared/math_log.rs`: `reduce_log_arg`, `k_log1p_rem`, `log_from_mant`, `log_mant_hi_lo_ol`, `log2_from_mant`, `log10_from_mant`, `log_finite_positive`, `log_lanes`, `log2_lanes`, `log10_lanes`, `log1p_poly_rem`, `log1p_primary_y`, `log1p_general_y`, `log1p_lanes` | OpenLibm 0.8.7 `src/e_logf.c`, `e_log2f.c`, `e_log10f.c`, `k_logf.h`, `s_log1pf.c` | Sun; constants, coefficients and reconstruction; `log2_positive_pair` uses a local atanh series over the shared reduction |
-| `ops/shared/complex_math.rs`: `exp_pair`, `exp_finite`, `exp` | FreeBSD 14.3.0 `lib/msun/src/s_cexp.c`, `k_exp.c` | BSD-2; David Schultz; scaled exponential and Annex G reductions |
-| `ops/shared/complex_math.rs`: `log_pair`, `log_magnitude`, `log`, `two_sum` | FreeBSD 14.3.0 `lib/msun/src/s_clog.c`, `math_private.h::_2sum` | BSD-2, Bruce D. Evans, and Sun, respectively; cancellation-safe logarithmic magnitude and principal argument |
-| `ops/shared/complex_math.rs`: `log1p`, `expm1`; `dtype/complex.rs`: `Complex::expm1_native` in `complex_canonical!` | PyTorch 2.14.0 `c10/util/complex_math.h`, `log1p` CPU path and `expm1` | BSD-3; `expm1` delegates to the native-width implementation |
-| `ops/shared/complex_math.rs`: `log2` | PyTorch 2.14.0 `aten/src/ATen/cpu/vec/vec256/vec256_complex_double.h`, `Vectorized::log2` | BSD-3; componentwise division by real ln2, rather than c10's complex division; `exp2` and `log10` here are mathematical compositions |
+| `ops/shared/math/trig_f64/mod.rs`: `reduce`, `kernel_sin`, `kernel_cos` | OpenLibm 0.8.7 `src/e_rem_pio2.c`, `k_sin.c`, `k_cos.c` | Sun; split constants and minimax kernels; reduction adapted locally |
+| `ops/shared/math/atan.rs`: `atan_lanes`, `atan_reduce`, `atan_poly`, `atan_correct` | OpenLibm 0.8.7 `src/s_atanf.c` | Sun; coefficients, reductions and reconstruction |
+| `ops/shared/math/atan.rs`: `atan2_lanes`, `exponent_gap`, `quadrant`, `zero_and_inf` | OpenLibm 0.8.7 `src/e_atan2f.c` | Sun; quadrant, exponent and special-value cases; seeded derivatives are local |
+| `ops/shared/math/asin.rs`: `acos_lanes`, `ratio`, `acos_small`, `acos_negative`, `acos_positive` | OpenLibm 0.8.7 `src/e_acosf.c` | Sun; rational coefficients and split-root reconstruction |
+| `ops/shared/math/asin.rs`: `asin_lanes` and reconstruction helpers | OpenLibm 0.8.7 `src/e_asinf.c`, `e_asin.c` | Sun; rational approximation and compensated half-angle reconstruction |
+| `ops/shared/math/erf.rs`: `erf_lanes`, `erf_low`, `erf_mid`, `erf_tail`, `pp`, `qq`, `pa`, `qa`, `ra`, `sa`, `rb`, `sb` | OpenLibm 0.8.7 `src/s_erff.c` | Sun; adapted range structure; the shorter F32 fits here differ from the upstream coefficient tables |
+| `ops/shared/math/erf.rs`: `erfc_lanes`, `erfc_low`, `erfc_rational`, `erfc_asymptotic`, `erfc_low_f64`, `erfc_rational_f64`, `erfc_asymptotic_f64`, `ERFC_*` | OpenLibm 0.8.7 `src/s_erff.c`; also musl 1.2.5 `src/math/erff.c` | Sun; F32 coefficients evaluated in F64 here; Taylor exponential helpers and lane maps are local |
+| `ops/shared/math/erf_f64.rs`: `erf_f64`, `erfc_f64`, `small_ratio`, `erfc_middle`, `erfc_tail_from`, `erfc_tail`, `erfc_with_tail`, coefficient tables | FreeBSD 14.3.0 `lib/msun/src/s_erf.c` | Sun; rational approximations and split-square tail; half-square and derivative compositions are local extensions |
+| `ops/shared/math/inverse_f64.rs`: `rational`, `asin_f64`, `acos_f64`, `atan_f64`, coefficient tables | FreeBSD 14.3.0 `lib/msun/src/e_asin.c`, `e_acos.c`, `s_atan.c` | Sun; fixed-order lane adaptations |
+| `ops/shared/math/hyper_f64.rs`: `half_exp`, `sinh_f64`, `cosh_f64`, `tanh_f64`, `asinh_f64`, `acosh_f64`, `atanh_f64` | FreeBSD 14.3.0 `lib/msun/src/e_sinh.c`, `e_cosh.c`, `s_tanh.c`, `s_asinh.c`, `e_acosh.c`, `e_atanh.c` | Sun; range-selected formulas adapted over local exp/log cores, with changed thresholds |
+| `ops/shared/math/exp.rs`: `reduce_ln2`, `exp_pade_fraction`, `exp_kernel`, `exp2_hi_lo` | musl 1.1.12 `src/math/expf.c` (from FreeBSD `e_expf.c`) | Sun; split constants and two-coefficient Padé; base-2 pair reconstruction is local |
+| `ops/shared/math/exp.rs`: `reduce_ln2_expm1`, `expm1_quotient`, `expm1_primary_e`, `expm1_k1`, `expm1_scaled`, `expm1_lanes` | OpenLibm 0.8.7 `src/s_expm1f.c` | Sun; adapted reduction/reconstruction with a different quotient polynomial; `exp_series`, ordinary `exp` and `exp2` use local Taylor coefficients |
+| `ops/shared/math/log.rs`: `reduce_log_arg`, `k_log1p_rem`, `log_from_mant`, `log_mant_hi_lo_ol`, `log2_from_mant`, `log10_from_mant`, `log_finite_positive`, `log_lanes`, `log2_lanes`, `log10_lanes`, `log1p_poly_rem`, `log1p_primary_y`, `log1p_general_y`, `log1p_lanes` | OpenLibm 0.8.7 `src/e_logf.c`, `e_log2f.c`, `e_log10f.c`, `k_logf.h`, `s_log1pf.c` | Sun; constants, coefficients and reconstruction; `log2_positive_pair` uses a local atanh series over the shared reduction |
+| `ops/shared/complex/math.rs`: `exp_pair`, `exp_finite`, `exp` | FreeBSD 14.3.0 `lib/msun/src/s_cexp.c`, `k_exp.c` | BSD-2; David Schultz; scaled exponential and Annex G reductions |
+| `ops/shared/complex/math.rs`: `log_pair`, `log_magnitude`, `log`, `two_sum` | FreeBSD 14.3.0 `lib/msun/src/s_clog.c`, `math_private.h::_2sum` | BSD-2, Bruce D. Evans, and Sun, respectively; cancellation-safe logarithmic magnitude and principal argument |
+| `ops/shared/complex/math.rs`: `log1p`, `expm1`; `dtype/complex.rs`: `Complex::expm1_native` in `complex_canonical!` | PyTorch 2.14.0 `c10/util/complex_math.h`, `log1p` CPU path and `expm1` | BSD-3; `expm1` delegates to the native-width implementation |
+| `ops/shared/complex/math.rs`: `log2` | PyTorch 2.14.0 `aten/src/ATen/cpu/vec/vec256/vec256_complex_double.h`, `Vectorized::log2` | BSD-3; componentwise division by real ln2, rather than c10's complex division; `exp2` and `log10` here are mathematical compositions |
 | `dtype/complex.rs`: `Complex::quotient` in `complex_canonical!` | PyTorch 2.14.0 `torch/headeronly/util/complex.h`, `complex::operator/=` (included by `c10/util/complex.h`) | BSD-3; c10's NumPy-style scaled division |
 | `dtype/complex_functions/sqrt.rs`: `sqrt_pair`, `sqrt_general` in `sqrt_items!` | FreeBSD 14.3.0 `lib/msun/src/s_csqrt.c`; Algorithm 312 (CACM 10, October 1967) | BSD-2; David Schultz; scaled principal root |
 | `dtype/complex_functions/circular_hyperbolic.rs`: `sin_pair`, `cosh_pair`, `tan_pair`, `sinh_pair`, `tanh_pair` | FreeBSD 14.3.0 `lib/msun/src/s_csinh.c`, `s_ccosh.c`, `s_ctanh.c`, `s_ctanhf.c`; Kahan (1987), Branch Cuts for Complex Elementary Functions | BSD-2; Bruce D. Evans, Steven G. Kargl and David Schultz; rotations, scaled products and tangent formula |
 | `dtype/complex_functions/support.rs`: `half_exp_products` | FreeBSD 14.3.0 `lib/msun/src/k_exp.c`, `k_expf.c` | BSD-2; David Schultz; significand and split power-of-two scaling |
 | `dtype/complex_functions/inverse.rs`: `asinh_pair`, `asin_pair`, `acos_pair`, `acosh_pair`, `atanh_pair`, `atan_pair` | FreeBSD 14.3.0 `lib/msun/src/catrig.c` | BSD-2; Stephen Montgomery-Smith; special values, rotations and factored atanh; fixture-backed c10 acos/acosh conventions retained |
 | `dtype/complex_functions/inverse.rs`: `hull` | T. E. Hull, T. F. Fairgrieve and P. T. P. Tang, 1997, “Implementing the Complex Arcsine and Arccosine Functions Using Exception Handling”, [ACM TOMS 23(3), 299–335](https://doi.org/10.1145/275323.275324) | Mathematical algorithm reference; no licence to copy ACM implementation code is asserted |
-| `ops/pow/complex.rs`: `power` | Principal definition `exp(exponent * log(base))`; ISO C N1570 §7.3.8.2 | Mathematical composition; shared permissive exp/log implementations |
-| `ops/pow/complex.rs`: `annex_product` | LLVM compiler-rt 7.1.0 `lib/builtins/muldc3.c` | MIT option; native-width four-product arithmetic and Annex G infinity recovery |
+| `ops/pow/kernels/complex/mod.rs`: `power` | Principal definition `exp(exponent * log(base))`; ISO C N1570 §7.3.8.2 | Mathematical composition; shared permissive exp/log implementations |
+| `ops/pow/kernels/complex/mod.rs`: `annex_product` | LLVM compiler-rt 7.1.0 `lib/builtins/muldc3.c` | MIT option; native-width four-product arithmetic and Annex G infinity recovery |
 | `ops/div_floor/element.rs`: `floor_quotient` in `floor_element!` | PyTorch 2.14.0 `c10/util/generic_math.h`, `div_floor_floating` | BSD-3; quotient reconstructed from remainder, sign fix and rounding snap |
-| `ops/shared/complex_apply.rs`: `log_add_exp`, `log_add_minmax` | PyTorch 2.14.0 `aten/src/ATen/native/cpu/LogAddExp.h`, complex `_log_add_exp_helper`, `_logcumsumexp_minmax` | BSD-3; NaN ordering and equal-infinity branches |
+| `ops/shared/complex/apply.rs`: `log_add_exp`, `log_add_minmax` | PyTorch 2.14.0 `aten/src/ATen/native/cpu/LogAddExp.h`, complex `_log_add_exp_helper`, `_logcumsumexp_minmax` | BSD-3; NaN ordering and equal-infinity branches |
 
-The inventory also classifies search hits in `dtype/complex.rs` (native operation trait
-declarations, equality and `sgn`), `ops/shared/complex_compare.rs`,
-`ops/add/scalar_kernel/complex.rs`, `ops/shared/complex_apply.rs` (quotient call sites),
-`ops/div_floor/{mod.rs,half/mod.rs}`, `ops/remainder/mod.rs`, `ops/pow/{mod.rs,complex_tests.rs}`
-and `ops/shared/math_screen_tests.rs` as semantic references, delegations or oracle uses.
-Their implemented ports are attributed at the owning routine above. The `glibc` references in
-`ops/shared/math_screen_tests.rs` identify host accuracy oracles, not copied numerical code.
-The unbounded search also matches words such as “supported” and “reported”, hexadecimal
-fixtures containing `c10`, and topology facts “derived from” other facts; those are not ports.
+Upstream names in `dtype/complex.rs` (native operation trait declarations, equality and
+`sgn`), `ops/shared/complex/compare.rs`, `ops/add/kernels/scalar_kernel/complex.rs`,
+`ops/shared/complex/apply.rs` (quotient call sites), `ops/div_floor/{mod.rs,kernels/half/mod.rs}`,
+`ops/remainder/mod.rs`, `ops/pow/{mod.rs,tests/complex_tests.rs}` and
+`ops/shared/tests/math_screen.rs` are semantic references, delegations or test oracles, not
+copied code; the implementations they reach are attributed at the owning routine above. The
+`glibc` references in `ops/shared/tests/math_screen.rs` identify host accuracy oracles.
 
 ## Sun fdlibm notice
 

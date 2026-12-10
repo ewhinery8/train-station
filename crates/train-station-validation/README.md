@@ -1,15 +1,18 @@
 # train-station-validation
 
 Correctness validation and benchmarks for `train-station`, compared against LibTorch (C++) and Python
-PyTorch. It replaces the `libtorch-validation` crate of earlier releases and is not published.
+PyTorch. The crate is not published.
 
 Run every command from the repository root. Outputs go under `target/validation/` by convention; the
-commands below use that layout. `train-station-validate help` lists every command and flag.
+commands below use that layout. `train-station-validate help` lists the commands and the flags of
+`validate`, `bench-list` and `compare`.
 
 ## Reference setup
 
 Correctness compares with LibTorch 2.14.0 (C++); benchmarks also compare with PyTorch 2.14.0
-(Python). Neither is committed (`/libtorch/` and `/.venv/` are ignored).
+(Python). Neither is committed (`/libtorch/` and `/.venv/` are ignored): each developer downloads
+them from pytorch.org, under their own licences (BSD-3, plus NVIDIA's terms for the bundled CUDA
+libraries). The native shim links LibTorch only in local builds and is never published.
 
 | Variable | Meaning |
 |---|---|
@@ -119,21 +122,28 @@ exactly from `bench-list`. `--comparator python` compares with PyTorch eager ins
 ## Rust tests
 
 ```sh
-cargo test -p train-station-validation                                # without LibTorch
-cargo test -p train-station-validation --features libtorch-reference  # with the reference setup
+# without LibTorch (as CI runs it)
+cargo test --profile examples-test -p train-station-validation -- --test-threads=1
+# with the reference setup
+cargo test --profile examples-test -p train-station-validation --features libtorch-reference \
+  -- --test-threads=1
 ```
+
+`--test-threads=1` is required: tests that force a team size need the process-wide worker budget to
+themselves. The `examples-test` profile (root `Cargo.toml`) has release optimization without the slow
+per-executable LTO link.
 
 Tests that start workers use the `train-station-candidate` and `train-station-reference` built by
 the same command and `.venv/bin/python`. That command links LibTorch into its candidate, so the
 benchmark preflight and `ml_workloads` tests, whose admission refuses such a candidate, also need one
 built without the feature: build it with `cargo build -p train-station-validation --bin
-train-station-candidate`, copy it out of `target/`, and name the copy in `FR_CANDIDATE` and
-`TS98_CANDIDATE_WORKER`. The preflight tests that replay packaged workloads run only when
-`FR_WORKLOAD_FIXTURES` names the workload export described under Release panel.
+train-station-candidate`, copy it out of `target/`, and name the copy in `TS_CANDIDATE_WORKER`. The preflight tests that replay packaged workloads run only when
+`TS_WORKLOAD_FIXTURES` names the workload export described under Release panel.
 
 Each test binary builds its own copy of the shipping ledger on one thread, so a serial run leaves most
-CPUs idle; running the binaries from `cargo test --no-run` in parallel is much faster. A test that
-fails under heavy load should be re-run alone before it is reported as failed.
+CPUs idle; running the binaries from `cargo test --no-run` in parallel (each with `--test-threads=1`)
+is much faster. A test that fails under heavy load should be re-run alone before it is reported as
+failed.
 
 ## Release panel
 
@@ -141,8 +151,8 @@ The timed release panel compares the headline families with both engines on an o
 after one correctness bundle per operation and untimed admission of every panel group. The packaged
 workload requests are exported once by the
 `export::export_frozen_workload_requests_after_native_only_conditioning` test of the `ml_workloads`
-target, which runs only when `B3_WORKLOAD_EXPORT` names the output directory
-(`TS98_CANDIDATE_WORKER` and `TS98_REFERENCE_WORKER` name the workers), and passed with
+target, which runs only when `TS_WORKLOAD_EXPORT` names the output directory
+(`TS_CANDIDATE_WORKER` and `TS_REFERENCE_WORKER` name the workers), and passed with
 `--workload-fixtures`.
 
 | Group | Case id prefixes | Scopes |
@@ -185,7 +195,7 @@ kernel-promotion rows, `contraction-*` the single-contraction cases and `cuda-*`
 
 `train-station-validate` provides `doctor`, `operations`, `validate`, `benchmark`, `bench-list`,
 `compare`, `preflight`, `ledger`, `report --verify` and `replay`. `train-station-validate help`
-documents their flags.
+documents the flags of `validate`, `bench-list` and `compare`.
 
 ## Reading results
 
