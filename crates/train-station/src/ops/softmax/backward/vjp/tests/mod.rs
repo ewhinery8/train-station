@@ -107,33 +107,92 @@ fn load<F: Copy>(buffer: &[F], (origin, stride): (usize, isize), index: usize) -
     buffer[along(origin, stride, index) / size_of::<F>()]
 }
 
+/// `result` with the canonical NaN of one primitive on `(left, right)`: the first NaN operand,
+/// quieted, or the default NaN when neither is NaN.
+fn canonical(left: f32, right: f32, result: f32) -> f32 {
+    if !result.is_nan() {
+        return result;
+    }
+
+    [left, right]
+        .into_iter()
+        .find(|operand| operand.is_nan())
+        .map_or(f32::from_bits(0xffc0_0000), |operand| {
+            f32::from_bits(operand.to_bits() | 0x0040_0000)
+        })
+}
+
+/// Whether the dot's NaN bits are open: two NaN sources meet in its sum, and IEEE 754 and
+/// Rust leave the surviving payload to the compiled operand order (as in `canonical_sum_row`).
+/// A source is a NaN payload of a summed operand, or the default NaN that `inf * 0` or
+/// infinite terms of both signs make.
+fn dot_is_open(operands: &[(f32, Option<f32>)]) -> bool {
+    let mut payloads = Vec::new();
+    let mut infinities = [false; 2];
+    let mut invalid = false;
+    for &(seed, value) in operands {
+        for operand in std::iter::once(seed).chain(value) {
+            if operand.is_nan() {
+                payloads.push(operand.to_bits() | 0x0040_0000);
+            }
+        }
+
+        let term = value.map_or(seed, |value| seed * value);
+        if seed.is_nan() || value.is_some_and(f32::is_nan) {
+            continue;
+        }
+        invalid |= term.is_nan();
+        if term.is_infinite() {
+            infinities[usize::from(term.is_sign_negative())] = true;
+        }
+    }
+
+    payloads.sort_unstable();
+    payloads.dedup();
+    payloads.len() + usize::from(invalid || infinities == [true; 2]) > 1
+}
+
+/// Each output's canonical bits, and whether only its NaN class is fixed: it takes the dot's
+/// NaN, whose bits are open.
 fn expect32<const LOG: bool>(
     buffers: (&[f32], &[f32]),
     binding: Binding,
     norm: Option<(f32, f32)>,
-) -> Vec<f32> {
+) -> Vec<(f32, bool)> {
     let (seed, value) = buffers;
+    let operand = |index| {
+        (
+            load(seed, (binding.origin, binding.seed_stride), index),
+            load(value, (binding.origin, binding.stride), index),
+        )
+    };
 
     let dot = reduce_blocks((0, binding.extent.div_ceil(BLOCK)), |block| {
         strided_block(binding.extent, block, |index| {
-            let sample = load(seed, (binding.origin, binding.seed_stride), index);
-            if LOG {
-                sample
-            } else {
-                sample * load(value, (binding.origin, binding.stride), index)
-            }
+            let (sample, value) = operand(index);
+            if LOG { sample } else { sample * value }
         })
     });
+    let summed: Vec<(f32, Option<f32>)> = (0..binding.extent)
+        .map(|index| {
+            let (seed, value) = operand(index);
+            (seed, (!LOG).then_some(value))
+        })
+        .collect();
+    let open = dot.is_nan() && dot_is_open(&summed);
 
     (0..binding.extent)
         .map(|index| {
-            let seed = load(seed, (binding.origin, binding.seed_stride), index);
-            let value = load(value, (binding.origin, binding.stride), index);
-            if LOG {
-                seed - exp32(project(value, norm)) * dot
+            let (seed, value) = operand(index);
+            let output = if LOG {
+                let term = exp32(project(value, norm));
+                let product = canonical(term, dot, term * dot);
+                canonical(seed, product, seed - product)
             } else {
-                value * (seed - dot)
-            }
+                let difference = canonical(seed, dot, seed - dot);
+                canonical(value, difference, value * difference)
+            };
+            (output, open && output.to_bits() == dot.to_bits())
         })
         .collect()
 }
@@ -156,9 +215,12 @@ fn check32<const LOG: bool>(buffers: (&[f32], &[f32]), binding: Binding, norm: O
         );
 
         let mut written = vec![false; destination.len()];
-        for (index, expected) in expected.iter().enumerate() {
+        for (index, &(expected, open)) in expected.iter().enumerate() {
             let slot = along(binding.origin, binding.stride, index) / 4;
             written[slot] = true;
+            if open && destination[slot].is_nan() {
+                continue;
+            }
             assert_eq!(
                 destination[slot].to_bits(),
                 expected.to_bits(),
@@ -417,10 +479,10 @@ fn check_half<S: HalfBits, const LOG: bool>(count: usize) {
         assert_eq!(destination[0].bits(), canary.bits());
         assert_eq!(destination[count + 1].bits(), canary.bits());
 
-        for (index, gradient) in expected.iter().enumerate() {
+        for (index, &(gradient, _)) in expected.iter().enumerate() {
             assert_eq!(
                 destination[index + 1].bits(),
-                S::from_sample(*gradient).bits(),
+                S::from_sample(gradient).bits(),
                 "{isa:?} log {LOG} len {count} index {index}"
             );
         }

@@ -53,7 +53,7 @@ pub(in crate::ops::shared) fn write_rows<M: SumMapBody>(
             publish_blocks(body, work, (origin, slice, blocks), scratch);
         } else {
             fill_rows(body, work, origin, 0, work.per_destination, slice);
-            publish(work, origin, slice);
+            publish(body, work, origin, slice);
         }
 
         offset += width;
@@ -74,13 +74,11 @@ impl PanelScratch {
     }
 }
 
-fn publish(work: &SumWork<'_>, start: usize, partial: &[f32]) {
+fn publish<M: SumMapBody>(body: M, work: &SumWork<'_>, start: usize, partial: &[f32]) {
     let count = partial.len() / LANES;
-    // SAFETY: slot 0 holds the folded panel; the destination covers `[start, start + count)`.
-    unsafe {
-        partial
-            .as_ptr()
-            .copy_to_nonoverlapping(work.destination.add(start), count);
+    for (index, &sum) in partial[..count].iter().enumerate() {
+        // SAFETY: slot 0 holds the folded panel; the destination covers `[start, start + count)`.
+        unsafe { work.destination.add(start + index).write(body.total(sum)) }
     }
 }
 
@@ -106,7 +104,7 @@ fn publish_blocks<M: SumMapBody>(
     }
 
     for index in 0..count {
-        let total = finish(&scratch.stacks[index], scratch.occupied[index]);
+        let total = body.total(finish(&scratch.stacks[index], scratch.occupied[index]));
         // SAFETY: the address is an aligned, initialized f32 in this reduction.
         unsafe { work.destination.add(start + index).write(total) }
     }
@@ -118,7 +116,7 @@ pub(in crate::ops::shared) fn row_single<M: SumMapBody>(
     work: &SumWork<'_>,
     destination: usize,
 ) -> f32 {
-    body.at_row(scalar_row_seed(work, 0, destination), 0, destination)
+    body.single(body.at_row(scalar_row_seed(work, 0, destination), 0, destination))
 }
 
 pub(in crate::ops::shared) fn row_all<M: SumMapBody>(
@@ -126,7 +124,7 @@ pub(in crate::ops::shared) fn row_all<M: SumMapBody>(
     work: &SumWork<'_>,
     destination: usize,
 ) -> f32 {
-    row_span(
+    body.total(row_span(
         body,
         work,
         destination,
@@ -134,7 +132,7 @@ pub(in crate::ops::shared) fn row_all<M: SumMapBody>(
             lo: 0,
             hi: blocks_of(work),
         },
-    )
+    ))
 }
 
 pub(in crate::ops::shared) fn row_span<M: SumMapBody>(
@@ -326,7 +324,7 @@ pub(in crate::ops::shared) fn packed_all<M: SumMapBody>(
     count: usize,
     kind: LeafKind,
 ) -> f32 {
-    packed_span(
+    body.total(packed_span(
         body,
         pointer,
         count,
@@ -335,7 +333,7 @@ pub(in crate::ops::shared) fn packed_all<M: SumMapBody>(
             hi: count.div_ceil(BLOCK),
         },
         kind,
-    )
+    ))
 }
 
 pub(in crate::ops::shared) fn packed_span<M: SumMapBody>(

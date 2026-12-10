@@ -177,6 +177,31 @@ pub(crate) fn canonical_nan<L: LaneOps>(inputs: (L, L), result: L) -> L {
     repair_nan(inputs, result, output_nan)
 }
 
+/// `left + right` with [`canonical_nan`], in the scalar register.
+#[inline(always)]
+pub(crate) fn canonical_add<T: LaneElement>(left: T, right: T) -> T {
+    scalar_canonical(left, right, |left, right| left.add(right))
+}
+
+/// `left * right` with [`canonical_nan`], in the scalar register.
+#[inline(always)]
+pub(crate) fn canonical_mul<T: LaneElement>(left: T, right: T) -> T {
+    scalar_canonical(left, right, |left, right| left.mul(right))
+}
+
+#[inline(always)]
+fn scalar_canonical<T: LaneElement>(
+    left: T,
+    right: T,
+    primitive: impl Fn(T::Scalar, T::Scalar) -> T::Scalar,
+) -> T {
+    let lanes = (T::Scalar::splat(left), T::Scalar::splat(right));
+    let mut output = left;
+    // SAFETY: `output` is one exclusive element slot.
+    unsafe { canonical_nan(lanes, primitive(lanes.0, lanes.1)).store(&mut output) };
+    output
+}
+
 /// Finite and infinite lanes keep `computed`. A NaN input or result is replaced
 /// by `scalar`, because a vector mul or div may quiet a different payload than
 /// the same scalar operator.

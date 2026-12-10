@@ -6,6 +6,7 @@ use crate::layout::Layout;
 use crate::ops::shared::adjoint::pointwise::preferred_isa;
 use crate::ops::shared::adjoint::schedule::{checkout_f32, checkout_for, publish_checked};
 use crate::ops::shared::canonical::logical_offset;
+use crate::ops::shared::lane_ops::canonical_mul;
 use crate::ops::shared::reduction::{ReduceOptions, Reduction};
 use crate::ops::shared::row_walk::logical_index;
 use crate::ops::shared::simd::Isa;
@@ -154,7 +155,9 @@ fn scatter_row<H: crate::dtype::F32Storage>(row: Scatter<'_, H>, coords: &mut [u
     }
 
     for step in 0..row.extent {
-        write_logical(&row, (step, row.scale * (product / read(step))), coords);
+        // The packed lanes' NaN repair (`vjp_lanes`): the multiply's canonical NaN.
+        let gradient = canonical_mul(row.scale, product / read(step));
+        write_logical(&row, (step, gradient), coords);
     }
 }
 

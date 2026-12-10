@@ -1,13 +1,14 @@
 //! Packed broadcast of one moment coefficient across a reduced row.
 //!
-//! The scalar formula stays `(coefficient * (value - mean))`, or `seed * limit`
-//! when a whole-tensor reduction has a nonpositive degree of freedom. Lanes use
-//! the same two IEEE operations and never an FMA. Strided rows stay scalar.
+//! The formula stays `(coefficient * (value - mean))`, or `seed * limit`
+//! when a whole-tensor reduction has a nonpositive degree of freedom: the same two IEEE
+//! operations at every width, never an FMA, with canonical NaNs. Strided rows stay scalar.
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::canonical::CanonicalFloat;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-use crate::ops::shared::lane_ops::{LaneElement, LaneOps, scalar_nan_lanes};
+use crate::ops::shared::lane_ops::LaneElement;
+use crate::ops::shared::lane_ops::{LaneOps, canonical_nan};
+use crate::ops::shared::lanes::LaneMask;
 use crate::ops::shared::row_walk::logical_index;
 use crate::ops::shared::simd::Isa;
 use crate::ops::var::kernels::typed_leaf::MomentRow;
@@ -105,18 +106,13 @@ fn write_scalar<E: MomentStorage>(
     }
 }
 
+/// [`apply_lanes`] in the scalar register, so every width shares its NaN bits.
 #[inline(always)]
 fn apply_scalar<F: MomentFloat>(value: F, center: MomentCenter<F>) -> F {
-    if center.limit {
-        let limit = if value == center.mean {
-            f64::NAN
-        } else {
-            f64::INFINITY
-        };
-        return center.coefficient * F::from_f64(limit);
-    }
-
-    center.coefficient * (value - center.mean)
+    let mut output = F::ZERO;
+    // SAFETY: the scalar register needs no ISA extension and `output` is one exclusive slot.
+    unsafe { apply_lanes(F::Scalar::splat(value), center).store(&mut output) };
+    output
 }
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
@@ -206,25 +202,35 @@ fn write_lanes<E: MomentStorage, L: LaneOps<Elem = E::Float>>(job: &PackedJob<'_
     }
 }
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+/// `coefficient * (value - mean)`, or `coefficient * limit`. A NaN lane takes each primitive's
+/// canonical NaN, the first NaN operand in written order ([`canonical_nan`]): with two NaN
+/// operands the bare multiply leaves the payload to the compiler, which may swap its operands
+/// at one width and not another. A finite register pays one compare and one branch; a non-NaN
+/// lane has no NaN intermediate, so only a NaN lane repairs.
 #[inline(always)]
 fn apply_lanes<L: LaneOps>(values: L, center: MomentCenter<L::Elem>) -> L
 where
     L::Elem: MomentFloat,
 {
     let coefficient = L::splat(center.coefficient);
-    let computed = if center.limit {
+    if center.limit {
         let limit = L::select(
             values.cmpeq(L::splat(center.mean)),
             L::splat(L::Elem::from_f64(f64::NAN)),
             L::splat(L::Elem::from_f64(f64::INFINITY)),
         );
-        coefficient.mul(limit)
-    } else {
-        coefficient.mul(values.sub(L::splat(center.mean)))
-    };
+        return canonical_nan((coefficient, limit), coefficient.mul(limit));
+    }
 
-    scalar_nan_lanes(values, computed, |value| apply_scalar(value, center))
+    let mean = L::splat(center.mean);
+    let difference = values.sub(mean);
+    let gradient = coefficient.mul(difference);
+    if !gradient.cmpne(gradient).any() {
+        return gradient;
+    }
+
+    let difference = canonical_nan((values, mean), difference);
+    canonical_nan((coefficient, difference), coefficient.mul(difference))
 }
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

@@ -22,6 +22,10 @@ trait Float: GemmElement + TreeFloat + PartialEq + core::fmt::Debug {
     /// A magnitude whose square underflows to zero, with the sign of `sign`.
     fn tiny(sign: f64) -> Self;
     fn bits(self) -> u64;
+    /// The quiet-NaN bit of [`Self::bits`].
+    const QUIET: u64;
+    /// The value in F64, exactly for every non-NaN value.
+    fn wide(self) -> f64;
     fn tensor(values: Vec<Self>, shape: &[usize]) -> Tensor;
     fn values(tensor: &Tensor) -> Vec<Self>;
 }
@@ -39,6 +43,12 @@ impl Float for f32 {
 
     fn bits(self) -> u64 {
         u64::from(self.to_bits())
+    }
+
+    const QUIET: u64 = 0x0040_0000;
+
+    fn wide(self) -> f64 {
+        f64::from(self)
     }
 
     fn tensor(values: Vec<f32>, shape: &[usize]) -> Tensor {
@@ -63,6 +73,12 @@ impl Float for f64 {
 
     fn bits(self) -> u64 {
         self.to_bits()
+    }
+
+    const QUIET: u64 = 0x0008_0000_0000_0000;
+
+    fn wide(self) -> f64 {
+        self
     }
 
     fn tensor(values: Vec<f64>, shape: &[usize]) -> Tensor {
@@ -111,6 +127,38 @@ fn right_term<T: Float>(term: usize) -> T {
     }
 }
 
+/// Whether the tree's NaN bits are open for these terms: two NaN sources can meet in one
+/// operation, and IEEE 754 and Rust leave the surviving payload to the compiled operand order,
+/// so only the NaN class is fixed (the one-column contraction is the sum tree; see
+/// `canonical_sum_row`). A source is an input NaN payload, or the default NaN that `inf * 0`
+/// or infinite products of both signs make.
+fn open<T: Float>(pairs: &[(T, T)]) -> bool {
+    let mut payloads = Vec::new();
+    let mut infinities = [false; 2];
+    let mut invalid = false;
+    for &(left, right) in pairs {
+        let (wide_left, wide_right) = (left.wide(), right.wide());
+        for (value, wide) in [(left, wide_left), (right, wide_right)] {
+            if wide.is_nan() {
+                payloads.push(value.bits() | T::QUIET);
+            }
+        }
+        if wide_left.is_nan() || wide_right.is_nan() {
+            continue;
+        }
+
+        let product = wide_left * wide_right;
+        invalid |= product.is_nan();
+        if product.is_infinite() {
+            infinities[usize::from(product.is_sign_negative())] = true;
+        }
+    }
+
+    payloads.sort_unstable();
+    payloads.dedup();
+    payloads.len() + usize::from(invalid || infinities == [true; 2]) > 1
+}
+
 /// How a leaf reads its operands.
 #[derive(Clone, Copy, Debug)]
 enum Reads {
@@ -157,12 +205,12 @@ fn one_product<T: Float>(leaf: (Leaf<T>, &str), reads: Reads, shape: (usize, usi
     }
 
     let size = size_of::<T>() as isize;
-    let wants: Vec<T> = (0..rows)
+    let wants: Vec<(T, bool)> = (0..rows)
         .map(|row| {
             let pairs: Vec<(T, T)> = (0..terms)
                 .map(|term| (left_term(row, term), right_term(term)))
                 .collect();
-            contraction_tree(&pairs)
+            (contraction_tree(&pairs), open(&pairs))
         })
         .collect();
 
@@ -189,8 +237,12 @@ fn one_product<T: Float>(leaf: (Leaf<T>, &str), reads: Reads, shape: (usize, usi
             T::of(GUARD).bits(),
             "{case} wrote past"
         );
-        for (row, want) in wants.iter().enumerate() {
-            assert_eq!(out[row + 1].bits(), want.bits(), "{case} row {row}");
+        for (row, &(want, open)) in wants.iter().enumerate() {
+            let got = out[row + 1];
+            if open && got.wide().is_nan() && want.wide().is_nan() {
+                continue;
+            }
+            assert_eq!(got.bits(), want.bits(), "{case} row {row}");
         }
     }
 }

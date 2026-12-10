@@ -39,17 +39,28 @@ fn parity<F: Float>() {
                 let vector = mapped(count, isa, load);
                 assert_eq!(vector.count, scalar.count);
                 assert_eq!(
-                    vector.mean.to_f64().to_bits(),
-                    scalar.mean.to_f64().to_bits(),
+                    published(vector.mean),
+                    published(scalar.mean),
                     "mean {count} {fixture} {isa:?}"
                 );
                 assert_eq!(
-                    vector.centered.to_f64().to_bits(),
-                    scalar.centered.to_f64().to_bits(),
+                    published(vector.centered),
+                    published(scalar.centered),
                     "centered {count} {fixture} {isa:?}"
                 );
             }
         }
+    }
+}
+
+/// A moment's bits as layer norm publishes them: every NaN is one pattern (`Output::store`).
+/// A merge that meets infinities and NaNs subtracts and multiplies NaNs, whose sign and
+/// payload IEEE 754 and Rust leave to the compiled operand order, so only the class is fixed.
+fn published<F: Float>(value: F) -> u64 {
+    if value.is_nan() {
+        f64::NAN.to_bits()
+    } else {
+        value.to_f64().to_bits()
     }
 }
 

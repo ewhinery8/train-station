@@ -13,10 +13,12 @@ use crate::ops::shared::adjoint::pointwise::preferred_isa;
 use crate::ops::shared::adjoint::schedule::{RowWork, checkout_for, for_rows, publish_checked};
 use crate::ops::shared::axis_rows::{along, row_origin};
 use crate::ops::shared::canonical::{CanonicalFloat, reduce_blocks};
+use crate::ops::shared::lane_ops::{LaneElement, LaneOps, canonical_nan};
+use crate::ops::shared::lanes::LaneMask;
 use crate::ops::shared::simd::Isa;
 use crate::tensor::Tensor;
 
-use crate::ops::softmax::kernels::float::{RowFloat, RowStorage, read, write};
+use crate::ops::softmax::kernels::float::{Exponential, RowFloat, RowStorage, read, write};
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 mod packed;
@@ -413,16 +415,71 @@ fn fold<F: RowFloat>(lanes: &mut [F; 64]) -> F {
     lanes[0]
 }
 
+/// One output in the scalar register: the lane formula, so every width shares its NaN bits.
 #[inline(always)]
 fn gradient<S: RowStorage, const LOG: bool>(factors: Factors<S::Float>) -> S::Float {
+    let Factors {
+        seed,
+        value,
+        dot,
+        norm,
+    } = factors;
+    let splat = <S::Float as LaneElement>::Scalar::splat;
+    let mut output = S::Float::ZERO;
+
+    // SAFETY: the scalar register needs no ISA extension and `output` is one exclusive slot.
+    unsafe {
+        gradient_lanes::<_, LOG>(splat(seed), splat(value), Scale { dot, norm }).store(&mut output)
+    };
+
+    output
+}
+
+/// The row's dot and, for the log form, its saved normalization.
+#[derive(Clone, Copy)]
+struct Scale<F> {
+    dot: F,
+    norm: Option<(F, F)>,
+}
+
+/// `seed - exp(projected) * dot` (log) or `value * (seed - dot)`. A NaN output takes each
+/// primitive's canonical NaN, the first NaN operand in written order
+/// ([`canonical_nan`]): with two NaN operands the bare multiply leaves the payload to the
+/// compiler, which may swap its operands at one width and not another. A finite output pays one
+/// compare and one branch; a non-NaN output has no NaN intermediate, so only a NaN output repairs.
+#[inline(always)]
+fn gradient_lanes<L: LaneOps, const LOG: bool>(seed: L, value: L, scale: Scale<L::Elem>) -> L
+where
+    L::Elem: RowFloat,
+{
+    let Scale { dot, norm } = scale;
+    let dot = L::splat(dot);
+
     if LOG {
-        let projected = match factors.norm {
-            Some((maximum, shift)) if maximum.is_finite() => factors.value - maximum - shift,
-            Some(_) => S::Float::NAN,
-            None => factors.value,
+        let projected = match norm {
+            Some((maximum, shift)) if maximum.is_finite() => {
+                value.sub(L::splat(maximum)).sub(L::splat(shift))
+            }
+            Some(_) => L::splat(L::Elem::NAN),
+            None => value,
         };
-        factors.seed - RowFloat::exp(projected) * factors.dot
+        let term = L::run_unary(Exponential, projected);
+        let product = term.mul(dot);
+        let output = seed.sub(product);
+        if !output.cmpne(output).any() {
+            return output;
+        }
+
+        let product = canonical_nan((term, dot), product);
+        canonical_nan((seed, product), seed.sub(product))
     } else {
-        factors.value * (factors.seed - factors.dot)
+        let difference = seed.sub(dot);
+        let output = value.mul(difference);
+        if !output.cmpne(output).any() {
+            return output;
+        }
+
+        let difference = canonical_nan((seed, dot), difference);
+        canonical_nan((value, difference), value.mul(difference))
     }
 }

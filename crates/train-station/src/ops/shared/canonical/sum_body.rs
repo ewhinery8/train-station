@@ -4,6 +4,7 @@
 
 use crate::layout::Layout;
 use crate::ops::shared::canonical::sum_map::read_broadcast;
+use crate::ops::shared::lane_ops::{canonical_mul, canonical_nan};
 use crate::ops::shared::lanes::Lanes;
 
 /// Pointwise map. The concrete type is the hot-path specialization.
@@ -19,6 +20,18 @@ pub(crate) trait SumMapBody: Copy + Sync {
     fn at_row(self, seed: f32, step: usize, dest: usize) -> f32;
 
     fn focus(self, dest: usize, per_dest: usize) -> Self;
+
+    /// A destination's value from the canonical sum of its contributions.
+    #[inline(always)]
+    fn total(self, sum: f32) -> f32 {
+        sum
+    }
+
+    /// A destination's value from its one contribution, which a same-shape map does not sum.
+    #[inline(always)]
+    fn single(self, contribution: f32) -> f32 {
+        contribution
+    }
 
     /// Pull a later row of this map into cache. Invalid addresses are ignored.
     #[inline(always)]
@@ -61,33 +74,49 @@ impl SumMapBody for IdentityBody {
     }
 }
 
+/// The sum of `-seed`, as `-(sum of seed)`. Lanes start from `+0`, so no partial sum is `-0`
+/// and rounding is symmetric: the tree over negated seeds is exactly the negated tree, except
+/// that a zero is `+0`. Negating each contribution instead reaches the compiler as
+/// `sum + (-seed)`, which it may rewrite as `sum - seed`, whose NaN keeps the seed's sign.
+/// Only `+inf` meeting `-inf` differs (the default NaN, negated), where the NaN bits are open.
+/// Contributions are the seeds; one negation per destination replaces one per element.
 #[derive(Clone, Copy)]
 pub(crate) struct NegateBody;
 
 impl SumMapBody for NegateBody {
     #[inline(always)]
     fn scalar(self, seed: f32, _: &[usize], _: usize) -> f32 {
-        -seed
+        seed
     }
 
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, _: usize) -> L {
-        seed.neg()
+        seed
     }
 
     #[inline(always)]
     fn row<L: Lanes>(self, seed: L, _: usize, _: usize) -> L {
-        seed.neg()
+        seed
     }
 
     #[inline(always)]
     fn at_index(self, seed: f32, _: usize) -> f32 {
-        -seed
+        seed
     }
 
     #[inline(always)]
     fn at_row(self, seed: f32, _: usize, _: usize) -> f32 {
-        -seed
+        seed
+    }
+
+    #[inline(always)]
+    fn total(self, sum: f32) -> f32 {
+        if sum == 0.0 { 0.0 } else { -sum }
+    }
+
+    #[inline(always)]
+    fn single(self, contribution: f32) -> f32 {
+        -contribution
     }
 
     #[inline(always)]
@@ -219,12 +248,12 @@ impl<const MODE: u8, const LEFT: u8, const RIGHT: u8> DivRightBody<MODE, LEFT, R
 
     #[inline(always)]
     fn apply<L: Lanes>(seed: L, left: L, right: L) -> L {
-        seed.neg().mul(left.div(right).div(right))
+        negated_product(seed, left.div(right).div(right))
     }
 
     #[inline(always)]
     fn apply_f32(seed: f32, left: f32, right: f32) -> f32 {
-        (-seed) * ((left / right) / right)
+        negated_product_f32(seed, (left / right) / right)
     }
 }
 
@@ -351,6 +380,23 @@ impl<const OP: u8> SumMapBody for LayoutOp<'_, OP> {
     }
 }
 
+/// `(-seed) * slope` with the multiply's canonical NaN: the first NaN of `(-seed, slope)`,
+/// quieted, or the default NaN. A bare product reaches the compiler as `-(seed * slope)` inside
+/// `sum + product`, which it may rewrite as `sum - seed * slope`, whose NaN keeps the seed's
+/// sign. The repaired lanes are a select the rewrite cannot see through; a finite register pays
+/// one compare and one branch.
+#[inline(always)]
+fn negated_product<L: Lanes>(seed: L, slope: L) -> L {
+    let negated = seed.neg();
+    canonical_nan((negated, slope), negated.mul(slope))
+}
+
+/// [`negated_product`] in the scalar register.
+#[inline(always)]
+fn negated_product_f32(seed: f32, slope: f32) -> f32 {
+    canonical_mul(-seed, slope)
+}
+
 /// Scalar `(-seed) * ((left / right) / right)`.
 #[derive(Clone, Copy)]
 pub(crate) struct LayoutRight<'a> {
@@ -388,7 +434,7 @@ impl SumMapBody for LayoutRight<'_> {
         let left = read_broadcast(self.left, self.left_layout, coords, rank);
         let right = read_broadcast(self.right, self.right_layout, coords, rank);
 
-        (-seed) * ((left / right) / right)
+        negated_product_f32(seed, (left / right) / right)
     }
 
     #[inline(always)]

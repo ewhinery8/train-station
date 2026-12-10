@@ -6,6 +6,7 @@ use crate::execution::Value;
 use crate::gradtrack::{InputGradient, RequestedInputs, RequestedVjp, SaveKind, SavedOrigin};
 use crate::ops::shared::adjoint::pointwise::preferred_isa;
 use crate::ops::shared::adjoint::schedule::{checkout_for, publish_checked};
+use crate::ops::shared::lane_ops::canonical_mul;
 use crate::ops::shared::reduction::Reduction;
 use crate::ops::shared::reduction::family::first_cotangent;
 use crate::ops::shared::row_walk::{RowSource, logical_index};
@@ -251,7 +252,8 @@ pub(crate) fn fill_loaded<F: NormFloat>(
     } else if order == 1.0 {
         fill!(|value| value.sign_zero() * grad);
     } else if order == 2.0 {
-        fill!(|value| grad * if norm == zero { zero } else { value / norm });
+        // The packed lanes' NaN repair (`vjp_lanes`): the multiply's canonical NaN.
+        fill!(|value| canonical_mul(grad, if norm == zero { zero } else { value / norm }));
     } else if order.is_infinite() {
         let tied = |value: F| value.abs() == norm || value.is_nan();
         let share = grad / F::count((0..extent).filter(|&index| tied(load(index))).count());

@@ -180,7 +180,8 @@ impl Work<'_> {
                 let right = read(right, right_layout);
                 let ratio = H::narrow(read(left, left_layout) / right).widen();
                 let slope = H::narrow(ratio / right).widen();
-                -seed * slope
+                // The multiply's canonical NaN, as the F32 `DivRightBody` keeps it.
+                crate::ops::shared::lane_ops::canonical_mul(-seed, slope)
             }
         };
 

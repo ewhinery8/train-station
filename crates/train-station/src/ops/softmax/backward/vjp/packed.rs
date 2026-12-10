@@ -7,8 +7,8 @@ use crate::ops::shared::canonical::{CanonicalFloat, reduce_blocks};
 use crate::ops::shared::lane_ops::{LaneElement, LaneOps};
 use crate::ops::shared::simd::Isa;
 
-use super::{Factors, fold, gradient};
-use crate::ops::softmax::kernels::float::{Exponential, RowFloat, RowStorage, read, write};
+use super::{Factors, Scale, fold, gradient, gradient_lanes};
+use crate::ops::softmax::kernels::float::{RowFloat, RowStorage, read, write};
 
 pub(super) struct Work<S: RowStorage> {
     pub(super) seed: *const S,
@@ -243,32 +243,5 @@ where
                 norm: store.norm,
             }),
         );
-    }
-}
-
-struct Scale<F> {
-    dot: F,
-    norm: Option<(F, F)>,
-}
-
-#[inline(always)]
-fn gradient_lanes<L: LaneOps, const LOG: bool>(seed: L, value: L, scale: Scale<L::Elem>) -> L
-where
-    L::Elem: RowFloat,
-{
-    let Scale { dot, norm } = scale;
-    let dot = L::splat(dot);
-
-    if LOG {
-        let projected = match norm {
-            Some((maximum, shift)) if maximum.is_finite() => {
-                value.sub(L::splat(maximum)).sub(L::splat(shift))
-            }
-            Some(_) => L::splat(L::Elem::NAN),
-            None => value,
-        };
-        seed.sub(L::run_unary(Exponential, projected).mul(dot))
-    } else {
-        value.mul(seed.sub(dot))
     }
 }

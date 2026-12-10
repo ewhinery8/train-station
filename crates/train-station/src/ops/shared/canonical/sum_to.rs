@@ -183,7 +183,9 @@ fn run_tree(
     work: &SumWork<'_>,
 ) -> Result<(), TensorError> {
     if work.uniform && work.map.is_identity() {
-        return fill_value(grant, configuration, work, uniform_seed(work));
+        let sum =
+            crate::ops::shared::canonical::repeated_sum(uniform_seed(work), work.per_destination);
+        return fill_value(grant, configuration, work, sum);
     }
 
     // A leading reduction (a bias gradient) reads rows of adjacent destinations: lanes run
@@ -420,13 +422,13 @@ fn uniform_seed(work: &SumWork<'_>) -> f32 {
     }
 }
 
+/// Writes `sum`, the reduction of a uniform seed, to every destination.
 pub(in crate::ops::shared) fn fill_value(
     grant: &TeamGrant<'_>,
     configuration: KernelConfiguration,
     work: &SumWork<'_>,
-    seed: f32,
+    sum: f32,
 ) -> Result<(), TensorError> {
-    let sum = crate::ops::shared::canonical::repeated_sum(seed, work.per_destination);
     let workers = configuration.workers().max(1) as usize;
 
     if work.destination_count >= workers && workers > 1 {

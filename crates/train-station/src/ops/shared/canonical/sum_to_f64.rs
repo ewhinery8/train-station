@@ -21,6 +21,7 @@ use crate::ops::shared::canonical::{
     BLOCK_F64, BlockSpan, ContiguousLeafF64, LeafKind, block_spans, combine_planned,
     contiguous_block_f64, reduce_blocks, reduce_contiguous_f64, spans_cover, strided_block_f64,
 };
+use crate::ops::shared::lane_ops::canonical_mul;
 use crate::runtime::TeamGrant;
 use crate::tensor::Tensor;
 
@@ -129,7 +130,10 @@ fn write_destinations(
         let blocks = work.per_destination.div_ceil(BLOCK_F64);
 
         for destination in start..end {
-            let sum = span_sum(work, (destination, BlockSpan { lo: 0, hi: blocks }), coords);
+            let sum = total(
+                work,
+                span_sum(work, (destination, BlockSpan { lo: 0, hi: blocks }), coords),
+            );
             // SAFETY: destination partitions are disjoint and the owner joins before publication.
             unsafe { work.destination.add(destination).write(sum) }
         }
@@ -148,7 +152,10 @@ fn write_serial(work: &SumWorkF64<'_>, rank: usize) {
     let blocks = work.per_destination.div_ceil(BLOCK_F64);
 
     for destination in 0..work.destination_count {
-        let sum = span_sum(work, (destination, BlockSpan { lo: 0, hi: blocks }), coords);
+        let sum = total(
+            work,
+            span_sum(work, (destination, BlockSpan { lo: 0, hi: blocks }), coords),
+        );
         // SAFETY: rank 0 owns the exclusive output; the owner joins first.
         unsafe { work.destination.add(destination).write(sum) }
     }
@@ -196,9 +203,12 @@ fn write_block_spans(
 
     for destination in 0..work.destination_count {
         let start = destination * count;
-        let total = combine_planned(blocks, &partials[start..start + count]);
+        let sum = total(
+            work,
+            combine_planned(blocks, &partials[start..start + count]),
+        );
         // SAFETY: workers joined; the caller owns this exclusive output element.
-        unsafe { work.destination.add(destination).write(total) }
+        unsafe { work.destination.add(destination).write(sum) }
     }
 
     Ok(())
@@ -249,7 +259,12 @@ fn mapped_blocks(work: &SumWorkF64<'_>, place: (usize, BlockSpan), coords: &mut 
         });
         // SAFETY: offset is a layout-proven initialized f64; leases outlive the join.
         let seed = unsafe { work.source.add(offset).cast::<f64>().read() };
-        return mapped(work.map, seed, coords, rank);
+        let value = mapped(work.map, seed, coords, rank);
+        return if matches!(work.map, SumMap::Negate) {
+            -value
+        } else {
+            value
+        };
     }
 
     let start = span.lo.saturating_mul(BLOCK_F64);
@@ -283,13 +298,24 @@ fn mapped_blocks(work: &SumWorkF64<'_>, place: (usize, BlockSpan), coords: &mut 
     })
 }
 
+/// A destination's value from the canonical sum of its contributions: a negated map sums the
+/// seeds and negates the total, as the F32 `NegateBody` does (and for the same reason).
+#[inline(always)]
+fn total(work: &SumWorkF64<'_>, sum: f64) -> f64 {
+    if work.single || !matches!(work.map, SumMap::Negate) {
+        return sum;
+    }
+
+    if sum == 0.0 { 0.0 } else { -sum }
+}
+
 /// The contribution of `seed` at source coordinates `coords`: one IEEE rounding per
-/// operation, in the order the F32 mapped bodies use.
+/// operation, in the order the F32 mapped bodies use. A negated map contributes the seed;
+/// [`total`] and a single contribution negate.
 #[inline(always)]
 fn mapped(map: SumMap<'_>, seed: f64, coords: &[usize], rank: usize) -> f64 {
     match map {
-        SumMap::Identity => seed,
-        SumMap::Negate => -seed,
+        SumMap::Identity | SumMap::Negate => seed,
         SumMap::Mul { layout, pointer } => seed * read_broadcast_f64(pointer, layout, coords, rank),
         SumMap::Div { layout, pointer } => seed / read_broadcast_f64(pointer, layout, coords, rank),
         SumMap::DivRight {
@@ -300,7 +326,8 @@ fn mapped(map: SumMap<'_>, seed: f64, coords: &[usize], rank: usize) -> f64 {
         } => {
             let left = read_broadcast_f64(left, left_layout, coords, rank);
             let right = read_broadcast_f64(right, right_layout, coords, rank);
-            (-seed) * ((left / right) / right)
+            // The multiply's canonical NaN, as the F32 `DivRightBody` keeps it.
+            canonical_mul(-seed, (left / right) / right)
         }
     }
 }

@@ -204,7 +204,7 @@ fn single<M: SumMapBody, const MODE: u8>(
     if MODE == WALK_PACKED {
         // SAFETY: the address is an aligned, initialized f32 in this reduction.
         let seed = unsafe { source_f32(work).add(destination).read() };
-        return body.focus(destination, 1).at_index(seed, 0);
+        return body.single(body.focus(destination, 1).at_index(seed, 0));
     }
 
     if MODE == WALK_ROW {
@@ -220,7 +220,7 @@ fn single<M: SumMapBody, const MODE: u8>(
 
     // SAFETY: the address is an aligned, initialized f32 in this reduction.
     let seed = unsafe { work.source.add(offset).cast::<f32>().read() };
-    body.scalar(seed, coords, work.layout.rank())
+    body.single(body.scalar(seed, coords, work.layout.rank()))
 }
 
 fn write_spans<M: SumMapBody, const MODE: u8>(
@@ -259,7 +259,7 @@ fn write_spans<M: SumMapBody, const MODE: u8>(
 
     for destination in 0..work.destination_count {
         let start = destination * count;
-        let total = combine_planned(blocks, &partials[start..start + count]);
+        let total = body.total(combine_planned(blocks, &partials[start..start + count]));
         // SAFETY: the address is an aligned, initialized f32 in this reduction.
         unsafe { work.destination.add(destination).write(total) }
     }
@@ -282,7 +282,7 @@ fn full_sum<M: SumMapBody, const MODE: u8>(
         return canonical::sum_leaf::row_all(body, work, destination);
     }
 
-    scalar_blocks(
+    body.total(scalar_blocks(
         body,
         work,
         destination,
@@ -291,7 +291,7 @@ fn full_sum<M: SumMapBody, const MODE: u8>(
             hi: blocks_of(work),
         },
         coords,
-    )
+    ))
 }
 
 fn span_sum<M: SumMapBody, const MODE: u8>(

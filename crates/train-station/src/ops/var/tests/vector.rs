@@ -326,11 +326,72 @@ fn moment_bits(runtime: &Runtime, case: MomentCase<'_>) -> Vec<u32> {
     })
 }
 
+/// Every feature set publishes the first runtime's bits, except where the sum contract leaves
+/// them open: a NaN reduction (mean, variance) over a row with more than one NaN source fixes
+/// only the NaN class, and the gradient inherits it through the standard deviation (`std`) or
+/// through `value - mean` at a number `value`.
 fn assert_moment_sets(runtimes: &[Runtime], case: MomentCase<'_>) {
     let expected = moment_bits(&runtimes[0], case);
+    let open = open_lanes(case);
     for runtime in runtimes.iter().skip(1) {
-        assert_eq!(moment_bits(runtime, case), expected);
+        let actual = moment_bits(runtime, case);
+        assert_eq!(actual.len(), expected.len());
+        for (index, (&actual, &expected)) in actual.iter().zip(&expected).enumerate() {
+            let nan = |bits: u32| f32::from_bits(bits).is_nan();
+            if open[index] && nan(actual) && nan(expected) {
+                continue;
+            }
+            assert_eq!(actual, expected, "lane {index}");
+        }
     }
+}
+
+/// Lanes whose gradient bits the sum contract leaves open. A row's NaN sources are its distinct
+/// quieted NaN payloads, plus the default NaN of `inf + -inf` when it holds both infinities.
+fn open_lanes(case: MomentCase<'_>) -> Vec<bool> {
+    let row_of = |mut index: usize| {
+        let mut row = 0;
+        for (axis, &extent) in case.shape.iter().enumerate().rev() {
+            let coordinate = index % extent;
+            index /= extent;
+            let reduced = case.dims.is_empty()
+                || case
+                    .dims
+                    .iter()
+                    .any(|&dim| dim.rem_euclid(case.shape.len() as isize) as usize == axis);
+            if !reduced {
+                row = row * extent + coordinate;
+            }
+        }
+        row
+    };
+
+    let mut sources = std::collections::HashMap::<usize, Vec<u32>>::new();
+    let mut infinities = std::collections::HashMap::<usize, (bool, bool)>::new();
+    for (index, value) in case.values.iter().enumerate() {
+        let row = row_of(index);
+        if value.is_nan() {
+            let payload = value.to_bits() | 0x0040_0000;
+            let row_sources = sources.entry(row).or_default();
+            if !row_sources.contains(&payload) {
+                row_sources.push(payload);
+            }
+        }
+        let signs = infinities.entry(row).or_default();
+        signs.0 |= *value == f32::INFINITY;
+        signs.1 |= *value == f32::NEG_INFINITY;
+    }
+
+    case.values
+        .iter()
+        .enumerate()
+        .map(|(index, value)| {
+            let row = row_of(index);
+            let pair = infinities.get(&row).is_some_and(|signs| signs.0 && signs.1);
+            let count = sources.get(&row).map_or(0, Vec::len) + usize::from(pair);
+            count > 1 && (case.take_sqrt || !value.is_nan())
+        })
+        .collect()
 }
 
 #[test]

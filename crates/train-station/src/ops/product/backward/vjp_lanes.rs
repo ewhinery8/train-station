@@ -5,7 +5,7 @@
 
 use crate::dtype::F32Storage;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-use crate::ops::shared::lane_ops::{LaneElement, LaneOps, scalar_nan_lanes};
+use crate::ops::shared::lane_ops::{LaneElement, LaneOps, canonical_mul, scalar_nan_lanes};
 use crate::ops::shared::simd::Isa;
 
 #[allow(clippy::too_many_arguments)] // Source, lease, extent, product, seed, and ISA.
@@ -103,8 +103,10 @@ fn scale_lanes<H: F32Storage, L: LaneOps<Elem = f32>>(job: &Quotient<H>) {
     while step + L::WIDTH <= job.extent {
         let value = load_lanes::<H, L>(job.source, step);
         // `scale * (product / value)`, the scalar row's association.
+        // NaN lanes take the multiply's canonical NaN: with a NaN scale and a NaN quotient,
+        // the bare product's payload follows the operand order the compiler picks.
         let gradient = scalar_nan_lanes(value, scale.mul(product.div(value)), |value| {
-            job.scale * (job.product / value)
+            canonical_mul(job.scale, job.product / value)
         });
         store_lanes::<H, L>(job.destination, step, gradient);
         step += L::WIDTH;
@@ -116,7 +118,7 @@ fn scale_lanes<H: F32Storage, L: LaneOps<Elem = f32>>(job: &Quotient<H>) {
         unsafe {
             job.destination
                 .add(step)
-                .write_unaligned(H::compress(job.scale * (job.product / value)));
+                .write_unaligned(H::compress(canonical_mul(job.scale, job.product / value)));
         }
         step += 1;
     }

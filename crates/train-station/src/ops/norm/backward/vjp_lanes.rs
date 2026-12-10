@@ -10,7 +10,7 @@ use crate::ops::norm::row::{NormOutput, NormRow};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::canonical::CanonicalFloat;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-use crate::ops::shared::lane_ops::{LaneElement, LaneOps, scalar_nan_lanes};
+use crate::ops::shared::lane_ops::{LaneElement, LaneOps, canonical_mul, scalar_nan_lanes};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::LaneMask;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
@@ -169,7 +169,9 @@ fn fill_euclidean<S: NormStorage, L: LaneOps<Elem = S::Accumulator>>(job: &Packe
     walk::<S, L>(
         job,
         |value| L::splat(grad).mul(value.div(L::splat(norm))),
-        |value| grad * (value / norm),
+        // NaN lanes and the tail take the multiply's canonical NaN: with a NaN seed and a NaN
+        // norm, the bare product's payload follows the operand order the compiler picks.
+        |value| canonical_mul(grad, value / norm),
     );
 }
 

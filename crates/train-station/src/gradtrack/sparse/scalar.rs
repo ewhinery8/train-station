@@ -6,6 +6,7 @@
 //! Half formats retain their existing F32 add and per-contribution narrowing. B1–B5 own timing.
 
 use crate::dtype::{Bf16, C64, C128, Element, F16, F32Storage};
+use crate::ops::shared::lane_ops::canonical_add;
 
 pub(super) trait ItemScalar: Element {
     const ZERO: Self;
@@ -13,10 +14,29 @@ pub(super) trait ItemScalar: Element {
     fn plus(self, other: Self) -> Self;
 }
 
-macro_rules! native_scalar {
-    ($element:ty, $zero:expr) => {
+/// The add kernel's sum: a NaN result is the first NaN of `(self, other)`, quieted, or the
+/// default NaN. The bare `+` leaves that choice to the compiler, which may swap the operands.
+/// The finite path adds one compare and one branch.
+macro_rules! float_scalar {
+    ($element:ty) => {
         impl ItemScalar for $element {
-            const ZERO: Self = $zero;
+            const ZERO: Self = 0.0;
+
+            #[inline]
+            fn plus(self, other: Self) -> Self {
+                canonical_add(self, other)
+            }
+        }
+    };
+}
+
+float_scalar!(f32);
+float_scalar!(f64);
+
+macro_rules! complex_scalar {
+    ($element:ty) => {
+        impl ItemScalar for $element {
+            const ZERO: Self = <$element>::new(0.0, 0.0);
 
             #[inline]
             fn plus(self, other: Self) -> Self {
@@ -26,10 +46,8 @@ macro_rules! native_scalar {
     };
 }
 
-native_scalar!(f32, 0.0);
-native_scalar!(f64, 0.0);
-native_scalar!(C64, C64::new(0.0, 0.0));
-native_scalar!(C128, C128::new(0.0, 0.0));
+complex_scalar!(C64);
+complex_scalar!(C128);
 
 macro_rules! half_scalar {
     ($element:ty) => {
@@ -38,7 +56,7 @@ macro_rules! half_scalar {
 
             #[inline]
             fn plus(self, other: Self) -> Self {
-                Self::compress(self.expand() + other.expand())
+                Self::compress(self.expand().plus(other.expand()))
             }
         }
     };

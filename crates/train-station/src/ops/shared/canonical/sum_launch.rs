@@ -6,7 +6,7 @@ use crate::kernel::KernelConfiguration;
 use crate::ops::shared::canonical::sum_fast::{DivInputs, WALK_PACKED, WALK_ROW, WALK_SCALAR, run};
 use crate::ops::shared::canonical::sum_map::{
     DIV_LEADING, DIV_PACKED, DivRightBody, FactorBody, FactorPlace, LayoutOp, LayoutRight,
-    NegateBody, PlaceGeom, factor_f32, factor_place,
+    NegateBody, PlaceGeom, SumMapBody, factor_f32, factor_place,
 };
 use crate::ops::shared::canonical::sum_to::SumWork;
 use crate::runtime::TeamGrant;
@@ -19,13 +19,14 @@ pub(in crate::ops::shared) fn launch_negate(
 ) -> Result<(), crate::error::TensorError> {
     if work.uniform && !work.single {
         // SAFETY: a uniform seed is one aligned f32 at the layout's byte offset.
-        let seed = -unsafe {
+        let seed = unsafe {
             work.source
                 .add(work.layout.byte_offset())
                 .cast::<f32>()
                 .read()
         };
-        return crate::ops::shared::canonical::sum_to::fill_value(grant, configuration, work, seed);
+        let sum = NegateBody.total(super::repeated_sum(seed, work.per_destination));
+        return crate::ops::shared::canonical::sum_to::fill_value(grant, configuration, work, sum);
     }
 
     if geom.row {

@@ -12,7 +12,7 @@ fn check<const LOG: bool>(values: &[f32], isa: Option<Isa>) {
     let actual = unsafe { packed_max_sum(values.as_ptr(), values.len(), isa) };
 
     assert_eq!(actual.max.to_bits(), expected.max.to_bits());
-    assert_eq!(actual.sum.to_bits(), expected.sum.to_bits());
+    assert_sum(actual.sum, expected.sum, values);
     let shift = expected.sum.ln();
 
     let canary = f32::from_bits(0x7fc1_2345);
@@ -59,6 +59,33 @@ fn check<const LOG: bool>(values: &[f32], isa: Option<Isa>) {
     }
 }
 
+/// The row sum keeps the ordered walk's bits, except its NaN payload when the row holds two:
+/// the first NaN is the maximum, every term is then a NaN, and the terms of another payload
+/// meet it in the canonical sum, where IEEE 754 and Rust leave the surviving payload to the
+/// compiled operand order (as in `canonical_sum_row`). The maximum and every published
+/// element still keep exact bits; the row's NaN sum is never published.
+fn assert_sum(actual: f32, expected: f32, values: &[f32]) {
+    if actual.to_bits() == expected.to_bits() {
+        return;
+    }
+
+    let mut payloads: Vec<u32> = values
+        .iter()
+        .filter(|value| value.is_nan())
+        .map(|value| value.to_bits() | 0x0040_0000)
+        .collect();
+    payloads.sort_unstable();
+    payloads.dedup();
+
+    assert!(
+        payloads.len() > 1 && actual.is_nan() && expected.is_nan(),
+        "sum {:#010x}, expected {:#010x}, length {}",
+        actual.to_bits(),
+        expected.to_bits(),
+        values.len()
+    );
+}
+
 /// The statistics pass that keeps its exponentials, then the in-place division, against
 /// the two-pass row in `output` (canary, row, canary).
 fn kept_terms_divide_to_the_same_row(values: &[f32], isa: Option<Isa>, output: &[f32]) {
@@ -76,7 +103,7 @@ fn kept_terms_divide_to_the_same_row(values: &[f32], isa: Option<Isa>, output: &
     };
 
     assert_eq!(statistics.max.to_bits(), expected.max.to_bits());
-    assert_eq!(statistics.sum.to_bits(), expected.sum.to_bits());
+    assert_sum(statistics.sum, expected.sum, values);
     // Kept exactly when one vector block took the lane path.
     assert_eq!(
         kept,
