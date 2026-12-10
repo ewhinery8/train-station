@@ -1,4 +1,4 @@
-//! The two frozen S17.45 reference-path conflicts; no other projection result is exempt.
+//! The two reference-path conflicts; no other projection result is exempt.
 
 use std::path::Path;
 
@@ -16,14 +16,14 @@ use crate::report::{JsonObject, JsonValue, parse_json};
 const PROOFS: &[ProofFile] = &[
     ProofFile {
         name: "projection-bmm-proof-v1.json",
-        byte_length: 18_305,
-        sha256: "10e0b0c6018223dabc13248e4d5101412292726f445e1666717548b3136dc7d3",
+        byte_length: 16_710,
+        sha256: "0107c9a759911d0826947a6c4e2445e6aef18a85842f4dbde90a9efaf4262946",
         format: "json",
     },
     ProofFile {
         name: "projection-linear-proof-v1.json",
-        byte_length: 19_367,
-        sha256: "16301472b20eff216f91f6754e1094c63fae5f904839b037ee3ac78f3c384d7c",
+        byte_length: 17_840,
+        sha256: "3049c86d0bff366f18daff3cdad1bfa8d13b6c9716cf37263cf12fd5c9022806",
         format: "json",
     },
 ];

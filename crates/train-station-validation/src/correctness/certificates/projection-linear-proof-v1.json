@@ -10,144 +10,144 @@
   ],
   "source_identities": [
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/crates/train-station/src/ops/linear/backward.rs",
+      "path": "crates/train-station/src/ops/linear/backward.rs",
       "byte_length": 5478,
       "sha256": "b1b4aa84e4bb2bfd19b11bdc4dca239c2c757f7b5cd4b93232e456a4041bafc2"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/crates/train-station/src/ops/shared/canonical/sum_to_f64.rs",
+      "path": "crates/train-station/src/ops/shared/canonical/sum_to_f64.rs",
       "byte_length": 12255,
       "sha256": "88194ffa6f8dde763c0fa791598b13b17d32f502c51dff14cdcd290ca647966f"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/crates/train-station/src/ops/shared/canonical/mod.rs",
+      "path": "crates/train-station/src/ops/shared/canonical/mod.rs",
       "byte_length": 13500,
       "sha256": "8c0767c95fdfa0f5c9c717599dccce3c25302235db6c514388dba16fdbf5fe07"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/crates/train-station-validation/src/correctness/dtype_f64/projection.rs",
+      "path": "crates/train-station-validation/src/correctness/dtype_f64/projection.rs",
       "byte_length": 6535,
       "sha256": "a6b18515dff124a1bd8c9646d1f56192d7d2324e1f6313a8fc9e435d8c484610"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/crates/train-station-validation/src/correctness/dtype_f64/projection/tests.rs",
+      "path": "crates/train-station-validation/src/correctness/dtype_f64/projection/tests.rs",
       "byte_length": 2955,
       "sha256": "c4ebdc5f1730cc4889baf6305279efe2c718f2a68de3607d842c61b4dd2c28c2"
     }
   ],
   "artifact_identities": [
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/linear-canonical-tree-diagnosis.json",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/linear-canonical-tree-diagnosis.json",
       "byte_length": 67481,
       "sha256": "5be1c2514b363e9c157db1a8ddc3eba8ffabb860c741407e9c37d935a1e83b63"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/f64-linear-fixed-gate-counterexamples.json",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/f64-linear-fixed-gate-counterexamples.json",
       "byte_length": 28284,
       "sha256": "d48431d55db66fe58090d59b3736b1e2ab14722015ea5e5044db0a1a3ab6da55"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/results/linear_f64-large_team-1-linear_cpu_scalar-vjp.bin",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/results/linear_f64-large_team-1-linear_cpu_scalar-vjp.bin",
       "byte_length": 264232,
       "sha256": "3baa67136bb9dd4941e3ec3168bff6b2127f0b590412f70556a95a23e11d2c3b"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/report.jsonl",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/report.jsonl",
       "byte_length": 73566771,
       "sha256": "f676bcb3451c148e609f66574fbf61b16f556e03ec0e499d72ad261489e3fea3"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/domain-role-identities.json",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/domain-role-identities.json",
       "byte_length": 5888,
       "sha256": "1a82aad4703ebcb01273563e041b229123ddecd4399edafccaf8dfed9e0cbc32"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/linear-c0-recorded-operands.tsv",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/linear-c0-recorded-operands.tsv",
       "byte_length": 280728,
       "sha256": "4528ac3b9b20a11373ceaee1573eead51710b18c92dcdbb0c5732c80ba2d697a"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/fixture.bin",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/fixture.bin",
       "byte_length": 132512,
       "sha256": "2285acfc4220037bd206a52743ee79bbbdc1797fe03f7c94febb4bda3fb55c57"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/attributes.bin",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/attributes.bin",
       "byte_length": 0,
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/seed.bin",
+      "path": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/cases/linear_f64-large_team-1/seed.bin",
       "byte_length": 131072,
       "sha256": "abf4f1e0244fa8a61266931efecc6a75bb5a3e838d8d1f40900f1d97854aefe1"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.initial.cpp",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.initial.cpp",
       "byte_length": 5865,
       "sha256": "b043e1dd7008552fe8c71cd0fb39f287ccc189d3e07e254d6f870d5a8c5ad5a8"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.cpp",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.cpp",
       "byte_length": 6345,
       "sha256": "368a7aa3c38f0f9527151d4cb1ed3cc53318f9ca98bb5dcc977138a25b2e4efc"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe",
       "byte_length": 66632,
       "sha256": "321a7a2ee78b0da6538f5761a5170ad4cf4af0551f5757382c4debbd2f5ddfd8"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection",
       "byte_length": 71024,
       "sha256": "a1a08daa7712f04e8fca2ff82359ff4c46642c50cb8d7e17c3c51186da321e57"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-build.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-build.log",
       "byte_length": 1286,
       "sha256": "5af6deb5c30dde22c63fcfad2af6a10754596a02f32d17e2b9468619a663efec"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-run.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-run.log",
       "byte_length": 2187,
       "sha256": "44310f00174c46c0cc7a57d5019c93c9a0a3c04ab7fb469d00cbab6991685d97"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-build.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-build.log",
       "byte_length": 1290,
       "sha256": "e72cda94adc92ba9e253b62025b2a44ee496d82cdefa83af1db118606a26e064"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-run.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-run.log",
       "byte_length": 2563,
       "sha256": "c8a5882765d52f1eb2f0c27e19eace83ae4319584741bd93db13007811df354b"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-linked.txt",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-linked.txt",
       "byte_length": 3592,
       "sha256": "cca8d1163a6270e4b8cd7ebba815de0d41f2f758948e30c1f5fb17a03b9383a4"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib/libtorch_cpu.so",
+      "path": "libtorch/libtorch/lib/libtorch_cpu.so",
       "byte_length": 445935224,
       "sha256": "f4716d9b797776b4fc29a7db5cc1b508f17cd170d59dbe99f22759cb9ad60467"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib/libtorch.so",
+      "path": "libtorch/libtorch/lib/libtorch.so",
       "byte_length": 145745,
       "sha256": "b520ceefeee7e6501a45d6a4558260b24ed43e96e72a09ed26a97ccdd6f3088a"
     },
     {
-      "path": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib/libc10.so",
+      "path": "libtorch/libtorch/lib/libc10.so",
       "byte_length": 1649953,
       "sha256": "fd57ddd9629358b0a56f6ff115bc4a4949a1f311c5b99886ad47a371ed2298e4"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
       "byte_length": 1279,
       "sha256": "dbf84535893990418c32ed5da9114c9f778396c6faa8790077ac037350fd77fc"
     },
     {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/validation-packets-default-artifact.json",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/validation-packets-default-artifact.json",
       "byte_length": 800,
       "sha256": "a410206ba7210646a95e368809eec3aab4dc7f50bb7e4c01113afd7299c182e2"
     }
@@ -158,7 +158,7 @@
     "MKL_NUM_THREADS": null,
     "ONEDNN_MAX_CPU_ISA": "AVX2",
     "DNNL_MAX_CPU_ISA": "AVX2",
-    "LD_LIBRARY_PATH": "/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib",
+    "LD_LIBRARY_PATH": "libtorch/libtorch/lib",
     "thread_counts": [
       1,
       4
@@ -168,11 +168,11 @@
   },
   "commands": [
     {
-      "command": ".cursor/human-help/capped-run.sh /home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-build.log c++ -std=c++20 -O1 -D_GLIBCXX_USE_CXX11_ABI=1 -Ilibtorch/libtorch/include -Ilibtorch/libtorch/include/torch/csrc/api/include /home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.cpp -Llibtorch/libtorch/lib -Wl,-rpath,/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib -ltorch_cpu -ltorch -lc10 -o /home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection",
+      "command": ".cursor/human-help/capped-run.sh <runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-build.log c++ -std=c++20 -O1 -D_GLIBCXX_USE_CXX11_ABI=1 -Ilibtorch/libtorch/include -Ilibtorch/libtorch/include/torch/csrc/api/include <runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native_f64_unfold_probe.cpp -Llibtorch/libtorch/lib -Wl,-rpath,libtorch/libtorch/lib -ltorch_cpu -ltorch -lc10 -o <runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection",
       "exit_code": 0
     },
     {
-      "command": "env -u ATEN_CPU_CAPABILITY -u OMP_NUM_THREADS -u MKL_NUM_THREADS LD_LIBRARY_PATH=/home/ewhinery/Code/train-station-suite/train-station-new-framework/libtorch/libtorch/lib ONEDNN_MAX_CPU_ISA=AVX2 DNNL_MAX_CPU_ISA=AVX2 .cursor/human-help/capped-run.sh /home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-run.log /home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection /home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume",
+      "command": "env -u ATEN_CPU_CAPABILITY -u OMP_NUM_THREADS -u MKL_NUM_THREADS LD_LIBRARY_PATH=libtorch/libtorch/lib ONEDNN_MAX_CPU_ISA=AVX2 DNNL_MAX_CPU_ISA=AVX2 .cursor/human-help/capped-run.sh <runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection-run.log <runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/native-f64-unfold-probe-projection <runs>/refinement-2-final/session-20261128T001558Z-resume",
       "exit_code": 0
     }
   ],
@@ -200,7 +200,7 @@
     {
       "case_id": "linear_f64-large_team-1",
       "check_kind": "vjp",
-      "origin": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/report.jsonl",
+      "origin": "<runs>/refinement-2-final/session-20261128T001558Z-resume/cli-06-linalg-training-part1-continuation-current/report.jsonl",
       "check_id": "linear_f64-large_team-1-linear_cpu_scalar-vjp",
       "status": "fail",
       "reason": "value mismatch",
@@ -228,13 +228,13 @@
     "status": "pass",
     "test_count": 1,
     "test": "correctness::dtype_f64::projection::tests::linear_large_team_and_neighbor_keep_independent_gradient_and_fault_gates",
-    "log": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
-    "artifact_descriptor": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/validation-packets-default-artifact.json"
+    "log": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
+    "artifact_descriptor": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/validation-packets-default-artifact.json"
   },
   "repair_justification": "Candidate exactly matches the prescribed independent canonical reconstruction; its independent gradient, state and invariance checks passed. Native matching logical contractions disagree across the recorded paths beyond the unchanged fixed bound. No Train Station implementation counterexample was found; production projection code and comparison bounds remain unchanged.",
   "results": {
     "focused_independent_and_fault_test": {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/linear-f64-independent-default-test.log",
       "sha256": "dbf84535893990418c32ed5da9114c9f778396c6faa8790077ac037350fd77fc",
       "bytes": 1279
     },
@@ -246,25 +246,25 @@
     "status": "pass",
     "logs": [
       {
-        "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-validation-production-strict.log",
+        "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-validation-production-strict.log",
         "sha256": "dd0d51020deca4719da04a591ab256c8acf4690f064d0eb7d605c95a993987c4",
         "bytes": 1694
       },
       {
-        "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-validation-unit-strict-final.log",
+        "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-validation-unit-strict-final.log",
         "sha256": "ef45815d853416e44e712e70d810b6f1af6e12f5887d53f4ad534b56257251eb",
         "bytes": 1067
       }
     ],
     "unit_invocation_facts": {
-      "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/lint-build-facts.json",
+      "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/lint-build-facts.json",
       "sha256": "56d5314befc3bd15e19fcf14fbd987cd5c74320b6c10318ab485df705fe7cc28",
       "bytes": 521
     },
     "scope": "Affected default validation library, controller/candidate and unit sources; warnings denied, no allowances."
   },
   "format": {
-    "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-boundary-format.log",
+    "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/final-boundary-format.log",
     "sha256": "52ffaecd0765720d09132342240ca0c75b229d648e4377ae240cde2ca9edc8a6",
     "bytes": 842
   },
@@ -286,12 +286,12 @@
     }
   ],
   "final_shared_source_manifest": {
-    "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-source.sha256",
+    "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-source.sha256",
     "sha256": "e6271da001bf8d74c89ad19a577e237df7017ff71ae92bc3ddf322be9a9fc371",
     "bytes": 36208
   },
   "final_source_projection": {
-    "path": "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-scope-projection.json",
+    "path": "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-scope-projection.json",
     "sha256": "217048dac9d96d1c770ff79756ff9d1254db6e4c17166668489c22d27e2c0771",
     "bytes": 3224
   },
@@ -319,11 +319,11 @@
   },
   "final_qualification": "Required current warning-denied lint and compilation passed; final source projection preserves matching original numerical/binding evidence. No packet gate remains open.",
   "final_qualification_logs": [
-    "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-production-strict-current.log",
-    "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-unit-strict-current.log",
-    "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-serial-production-strict-current.log",
-    "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-serial-unit-strict-current.log",
-    "/home/ewhinery/agent-runs/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-final-format-check.log"
+    "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-production-strict-current.log",
+    "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-unit-strict-current.log",
+    "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-serial-production-strict-current.log",
+    "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-validation-serial-unit-strict-current.log",
+    "<runs>/refinement-2-final/session-20261128T155624Z-isolated-closeout/recovered-final-format-check.log"
   ],
   "refreeze_20261208": {
     "date": "2026-12-08",
