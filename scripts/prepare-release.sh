@@ -115,12 +115,20 @@ if [ -n "$COMMIT_HASHES" ]; then
         
         # Format body as indented bullet list (    - ...), stripping any existing list markers
         if [ -n "$RAW_BODY" ]; then
-            BODY_BULLETS=$(echo "$RAW_BODY" \
-              | sed 's/\r$//' \
-              | awk 'NF' \
-              | sed -E 's/^[[:space:]]*[-*][[:space:]]+//' \
-              | sed -E 's/^[[:space:]]+//' \
-              | sed 's/^/    - /')
+            # One bullet per list item or paragraph: wrapped lines are joined, and trailers
+            # (Co-Authored-By, Signed-off-by) and the BREAKING CHANGE paragraph are left out.
+            BODY_BULLETS=$(echo "$RAW_BODY" | sed 's/\r$//' | awk '
+                function emit() { if (item != "") print "    - " item; item = "" }
+                /^(Co-Authored-By|Signed-off-by):/ { next }
+                /^BREAKING CHANGE:/ { emit(); skip = 1; next }
+                !NF { emit(); skip = 0; next }
+                skip { next }
+                /^[[:space:]]*[-*][[:space:]]+/ {
+                    emit(); sub(/^[[:space:]]*[-*][[:space:]]+/, ""); item = $0; next
+                }
+                { sub(/^[[:space:]]+/, ""); item = (item == "") ? $0 : item " " $0 }
+                END { emit() }
+            ')
             if [ -n "$BODY_BULLETS" ]; then
                 COMMIT_ENTRY="$COMMIT_ENTRY"$'\n'"$BODY_BULLETS"
             fi
@@ -134,9 +142,13 @@ if [ -n "$COMMIT_HASHES" ]; then
             
             # For breaking changes, extract BREAKING CHANGE: content or use already-stripped subject
             BREAKING_ENTRY=""
-            if [[ "$RAW_BODY" =~ BREAKING\ CHANGE:[[:space:]]*(.*) ]]; then
-                # Extract text after "BREAKING CHANGE:"
-                BREAKING_TEXT="${BASH_REMATCH[1]}"
+            BREAKING_TEXT=$(echo "$RAW_BODY" | sed 's/\r$//' | awk '
+                /^BREAKING CHANGE:/ { found = 1; sub(/^BREAKING CHANGE:[[:space:]]*/, "") }
+                found && !NF { exit }
+                found { sub(/^[[:space:]]+/, ""); text = (text == "") ? $0 : text " " $0 }
+                END { print text }
+            ')
+            if [ -n "$BREAKING_TEXT" ]; then
                 BREAKING_ENTRY="- $BREAKING_TEXT"
             else
                 # Fallback to stripped subject (prefix already removed above)
@@ -167,7 +179,7 @@ if [ -n "$COMMIT_HASHES" ]; then
                 DOCS_COMMITS="$DOCS_COMMITS"$'\n\n'
             fi
             DOCS_COMMITS="$DOCS_COMMITS$COMMIT_ENTRY"
-        elif [[ "$SUBJECT" =~ ^chore[^:]*: ]] && [[ ! "$SUBJECT" =~ release ]]; then
+        elif [[ "$SUBJECT" =~ ^chore[^:]*: ]] && [[ ! "$SUBJECT" =~ ^chore(\([^\)]*\))?:[[:space:]]*release\ version ]]; then
             if [ -n "$CHORE_COMMITS" ]; then
                 CHORE_COMMITS="$CHORE_COMMITS"$'\n\n'
             fi
@@ -261,9 +273,13 @@ if [ -f "CHANGELOG.md" ]; then
     CURATED_NOTES=$(mktemp)
     sed -n "$((UNRELEASED_END + 1)),$((FIRST_RELEASE - 1))p" CHANGELOG.md | awk '
         function flush() { if (has_entry) printf "%s", buffer; buffer = ""; has_entry = 0 }
-        /^### / { flush(); buffer = $0 "\n"; in_section = 1; next }
+        /^### / { flush(); buffer = $0 "\n"; in_section = 1; placeholder = 0; next }
         !in_section { print; next }
-        { buffer = buffer $0 "\n"; if ($0 !~ /^[[:space:]]*-?[[:space:]]*$/) has_entry = 1 }
+        /^[[:space:]]*-[[:space:]]*$/ { placeholder = 1; buffer = buffer $0 "\n"; next }
+        placeholder && !has_entry && NF && $0 !~ /^[[:space:]]*-/ {
+            buffer = ""; in_section = 0; placeholder = 0; print; next
+        }
+        { buffer = buffer $0 "\n"; if (NF) has_entry = 1 }
         END { flush() }
     ' | awk 'NF { started = 1 } started' > "$CURATED_NOTES"
     
