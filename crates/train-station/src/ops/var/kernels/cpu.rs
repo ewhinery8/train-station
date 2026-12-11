@@ -3,6 +3,7 @@
 use crate::error::TensorError;
 use crate::kernel::{KernelCall, KernelOutcome};
 use crate::ops::shared::canonical::{IdentityLeaf, LeafMap};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::Lanes;
 use crate::ops::shared::reduction::Reduction;
 use crate::ops::shared::row_walk::{RowLeaf, RowSource, SyncOut, for_output_rows};
@@ -92,6 +93,7 @@ impl LeafMap for CenteredSquare {
         delta * delta
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, value: L) -> L {
         let delta = value.sub(L::splat(self.0));

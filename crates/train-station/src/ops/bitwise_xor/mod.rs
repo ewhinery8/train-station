@@ -45,23 +45,25 @@ pub(crate) fn install_bitwise_xor(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `bitwise_xor`.
+    /// Out-of-place broadcast bitwise XOR (`torch.bitwise_xor`).
+    ///
+    /// Defined for Bool and the integer dtypes; Bool with Bool stays Bool.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`] or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast;
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if an operand is not Bool or an integer, or
+    /// the pair cannot be promoted; [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU
+    /// operand.
     pub fn bitwise_xor(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(BitwiseXor, &[other])
     }
 
-    /// Snapshot in-place `bitwise_xor`. `other` may broadcast; this handle never expands.
-    ///
-    /// A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::bitwise_xor`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::bitwise_xor`], and [`crate::ErrorKind::Dtype`] if the result would not have this
-    /// tensor's dtype.
+    /// As [`Tensor::bitwise_and_`].
     pub fn bitwise_xor_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.update_integer_inplace(("bitwise_xor_", Tensor::bitwise_xor), other)
     }

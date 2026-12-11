@@ -1,4 +1,4 @@
-//! Metadata-only authoring of the existing single-operation schedule.
+//! Metadata-only authoring of a single-operation schedule.
 use std::sync::Arc;
 
 use crate::kernel::{ConfigurationQuery, KernelSignature, select_kernel};
@@ -9,14 +9,22 @@ use crate::plan::{Executable, Plan, clamped_worker_limit};
 use crate::{Runtime, TensorError};
 
 impl Plan {
-    /// Infers and selects a registered replacement without evaluating tensors.
+    /// Plans a single registered operation over `inputs` without evaluating tensors.
+    ///
+    /// Representation, domain, inference, output and kernel checks all run here.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the operation is not installed, has
+    /// effects or non-replayable attributes, or infers no output. Any error from input validation,
+    /// [`Operation::infer`] or kernel selection is also returned.
     ///
     /// # Safety
-    /// Attributes must already be resolved and replayable for every binding of
-    /// the returned plan. Omitting `Operation::discover` must be semantically
-    /// inert, preserving its validation, effects and failure contract. A key
-    /// alone does not establish this property. All representation, domain,
-    /// inference, output and kernel checks still run here.
+    ///
+    /// Attributes must already be resolved and replayable for every binding of the returned
+    /// plan. Omitting [`Operation::discover`] must be semantically inert, preserving its
+    /// validation, effects and failure contract. A key alone does not establish this
+    /// property.
     pub unsafe fn operation_for<O: Operation>(
         runtime: &Runtime,
         operation: O,
@@ -114,7 +122,12 @@ impl Plan {
         })
     }
 
-    /// Owns the checked schedule and its frozen catalog for fresh bindings.
+    /// Turns this plan into an [`Executable`] owning the schedule and the runtime's catalog.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the plan was made for another runtime's
+    /// catalog.
     pub fn into_executable(self, runtime: &Runtime) -> Result<Arc<Executable>, TensorError> {
         if self.operation.catalog() != runtime.catalog().token() {
             return Err(TensorError::catalog("plan catalog mismatch"));

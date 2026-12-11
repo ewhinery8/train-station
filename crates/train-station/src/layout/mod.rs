@@ -1,8 +1,4 @@
 //! Checked logical index-to-storage maps.
-//!
-//! Axis arrays are fields of this heap-resident object when a `Value` stores
-//! the layout. They are not the calling thread's stack. Rank ≤ 8 stays in the
-//! object so millions of typical tensors do not each allocate.
 
 mod axes;
 mod cursor;

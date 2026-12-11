@@ -10,6 +10,8 @@ use crate::gradtrack::{
 use crate::tensor::Tensor;
 
 /// Seeds and recording policy for [`Tensor::gradients`].
+///
+/// The default uses implicit unit seeds and does not record a differentiable gradient graph.
 #[derive(Clone, Debug, Default)]
 pub struct GradientOptions {
     pub(crate) seeds: Option<Vec<Tensor>>,
@@ -18,7 +20,7 @@ pub struct GradientOptions {
 
 impl GradientOptions {
     #[inline]
-    /// Uses implicit unit seeds where valid and leaves derivative recording disabled.
+    /// Creates options with implicit unit seeds and no graph recording.
     pub const fn new() -> Self {
         Self {
             seeds: None,
@@ -33,7 +35,7 @@ impl GradientOptions {
     }
 
     #[inline]
-    /// Supplies one compatible cotangent for each output.
+    /// Supplies one cotangent per output, each matching its output's shape, dtype and device.
     pub fn with_seeds(mut self, seeds: Vec<Tensor>) -> Self {
         self.seeds = Some(seeds);
         self
@@ -46,15 +48,19 @@ impl GradientOptions {
     }
 
     #[inline]
-    /// Selects derivative recording; every used VJP must support it.
+    /// Selects whether the returned gradients are themselves differentiable
+    /// (`create_graph`); every VJP the pass uses must support it.
     pub const fn with_create_graph(mut self, create_graph: bool) -> Self {
         self.create_graph = create_graph;
         self
     }
 }
 
-/// Invocation-local saved operands reconnected to their original gradient identities.
-/// Reconstructed tensors are never stored back in the primal node.
+/// Request passed to [`Differentiation::vjp_graph`]: the demanded inputs, the output
+/// cotangents and the saved operands.
+///
+/// Tensors rebuilt with [`Self::tensor`] are reconnected to their original gradient
+/// identities for this call only; they are never stored back in the recorded node.
 #[derive(Clone, Copy)]
 pub struct HigherOrderVjp<'a> {
     pub(super) node: &'a Rc<TrackNode>,
@@ -83,8 +89,13 @@ impl<'a> HigherOrderVjp<'a> {
         self.request.saved(origin)
     }
 
-    /// Reconnect a data save to its original input edge or output ordinal.
-    /// Metadata-only or omitted saves return a Gradient error.
+    /// Rebuilds a saved value as a tensor reconnected to its original input edge or output
+    /// ordinal.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if the save is metadata-only or was
+    /// omitted.
     pub fn tensor(self, origin: SavedOrigin) -> Result<Tensor, TensorError> {
         let mut tensor = self
             .saved(origin)
@@ -108,7 +119,11 @@ impl<'a> HigherOrderVjp<'a> {
         Ok(tensor)
     }
 
-    /// Original shape of a recorded input, including metadata-only saves.
+    /// Original shape of a recorded input, including when only metadata was saved.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if no metadata was saved for the input.
     #[inline]
     pub fn input_shape(self, ordinal: usize) -> Result<&'a [usize], TensorError> {
         self.saved(SavedOrigin::input(ordinal))
@@ -116,7 +131,12 @@ impl<'a> HigherOrderVjp<'a> {
             .ok_or_else(|| TensorError::gradient("higher-order input metadata is missing"))
     }
 
-    /// Build contributions in requested operand order.
+    /// Builds one contribution per demanded input, in operand order, by calling `formula` with
+    /// each input ordinal.
+    ///
+    /// # Errors
+    ///
+    /// The first error returned by `formula`.
     pub fn map(
         self,
         mut formula: impl FnMut(usize) -> Result<Tensor, TensorError>,
@@ -174,13 +194,23 @@ pub(crate) fn sum_to(source: &Tensor, shape: &[usize]) -> Result<Tensor, TensorE
 }
 
 impl Tensor {
-    /// Return gradients in input order without modifying implicit gradient slots.
-    /// Unused inputs return `None`. History is retained for subsequent functional passes.
-    /// Nonscalar, complex or multiple outputs require one compatible explicit seed each.
-    /// With `create_graph`, only explicitly declared differentiable VJPs are accepted.
+    /// Computes the gradients of `outputs` with respect to `inputs`, in input order, without
+    /// touching any leaf's stored gradient (`torch.autograd.grad`).
+    ///
+    /// An input the outputs do not depend on yields `None`. History is retained, so further
+    /// functional passes are possible. A non-scalar or complex output, or several outputs,
+    /// need one explicit seed each in [`GradientOptions::with_seeds`]. With
+    /// [`GradientOptions::with_create_graph`], only VJPs that declare a differentiable
+    /// formula are accepted.
     ///
     /// # Errors
-    /// Seed shape/dtype/device/owner mismatches, stale or consumed history, and unsupported VJPs.
+    ///
+    /// [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) for stale or consumed history or an
+    /// unsupported VJP; [`ErrorKind::Shape`](crate::ErrorKind::Shape),
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype),
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) or
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) if a seed does not match its output or
+    /// belongs to another runtime.
     pub fn gradients(
         outputs: &[&Tensor],
         inputs: &[&Tensor],

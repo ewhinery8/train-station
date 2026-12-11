@@ -41,7 +41,7 @@ mod kernels;
 #[cfg(test)]
 mod tests;
 
-/// Reduction of per-target losses.
+/// How per-target losses are reduced to the cross-entropy result.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum LossReduction {
     /// Return each target's loss without reducing.
@@ -53,7 +53,8 @@ pub enum LossReduction {
     Mean = 1,
 }
 
-/// Cross-entropy options; defaults match PyTorch cross entropy.
+/// Options of [`Tensor::cross_entropy_with`]; the defaults match
+/// `torch.nn.functional.cross_entropy` (mean reduction, `ignore_index` -100, no label smoothing).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CrossEntropyOptions {
     reduction: LossReduction,
@@ -80,7 +81,7 @@ impl CrossEntropyOptions {
     }
 
     #[inline]
-    /// Policy for reducing per-target losses.
+    /// How per-target losses are reduced.
     pub const fn reduction(self) -> LossReduction {
         self.reduction
     }
@@ -92,27 +93,27 @@ impl CrossEntropyOptions {
     }
 
     #[inline]
-    /// Uniform-target mixing weight.
+    /// Weight of the uniform distribution mixed into the target (label smoothing).
     pub const fn label_smoothing(self) -> f64 {
         f64::from_bits(self.smoothing_bits)
     }
 
     #[inline]
-    /// Selects how per-target losses are reduced.
+    /// Sets how per-target losses are reduced.
     pub const fn with_reduction(mut self, reduction: LossReduction) -> Self {
         self.reduction = reduction;
         self
     }
 
     #[inline]
-    /// Selects the ignored class-index target value.
+    /// Sets the class-index target value that is excluded from the loss.
     pub const fn with_ignore_index(mut self, ignore_index: i64) -> Self {
         self.ignore_index = ignore_index;
         self
     }
 
     #[inline]
-    /// Sets uniform-target mixing; application checks the value is in `[0, 1]`.
+    /// Sets the label-smoothing weight. Applying the options rejects a value above one.
     pub const fn with_label_smoothing(mut self, smoothing: f64) -> Self {
         self.smoothing_bits = smoothing.to_bits();
         self
@@ -314,23 +315,33 @@ pub(crate) fn install(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Mean cross entropy of floating CPU logits and class indices or probabilities.
+    /// Mean cross entropy of floating CPU logits against class indices or probabilities
+    /// (`torch.nn.functional.cross_entropy`).
+    ///
+    /// Equivalent to [`Self::cross_entropy_with`] with [`CrossEntropyOptions::new`].
     ///
     /// # Errors
-    /// Shape/dtype/device mismatch, invalid class indices, or execution failure.
+    ///
+    /// As [`Self::cross_entropy_with`].
     pub fn cross_entropy(&self, target: &Tensor) -> Result<Self, TensorError> {
         self.cross_entropy_with(target, CrossEntropyOptions::new())
     }
 
-    /// Cross entropy with reduction, ignored index and label smoothing.
+    /// Cross entropy with the reduction, ignored index and label smoothing of `options`
+    /// (`torch.nn.functional.cross_entropy`).
     ///
     /// `target` holds I64 or Byte class indices without the class axis, or probabilities of
     /// the logits shape and dtype (a negative `ignore_index` is then required). Negative or
-    /// NaN smoothing follows LibTorch's unsmoothed branch. Logits and probability targets
+    /// NaN smoothing behaves as no smoothing, as in LibTorch. Logits and probability targets
     /// receive gradients; class-index targets do not.
     ///
     /// # Errors
-    /// Shape/dtype/device mismatch, smoothing above one, invalid target or execution failure.
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the target does not match the logits or the
+    /// smoothing is above one. [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported dtype or device.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for a class index outside the class range or a
+    /// non-negative `ignore_index` with probability targets.
     pub fn cross_entropy_with(
         &self,
         target: &Tensor,
@@ -340,10 +351,11 @@ impl Tensor {
         Ok(output)
     }
 
-    /// Cross entropy with per-class weights and the default loss options.
+    /// Cross entropy with per-class `weight` and the default [`CrossEntropyOptions`].
     ///
     /// # Errors
-    /// The errors of [`Self::cross_entropy_weighted_with`].
+    ///
+    /// As [`Self::cross_entropy_weighted_with`].
     pub fn cross_entropy_weighted(
         &self,
         target: &Tensor,
@@ -352,7 +364,7 @@ impl Tensor {
         self.cross_entropy_weighted_with(target, weight, CrossEntropyOptions::new())
     }
 
-    /// [`Self::cross_entropy_with`] scaled by a per-class `weight` of the logits dtype.
+    /// As [`Self::cross_entropy_with`], scaled by a per-class `weight` of the logits dtype.
     ///
     /// The mean divides by the summed weights of the targets that are not ignored (class
     /// indices) or by the number of rows (probabilities), as PyTorch's `weight` does.
@@ -360,8 +372,10 @@ impl Tensor {
     /// requiring gradients is refused while gradient recording is enabled, as in PyTorch.
     ///
     /// # Errors
-    /// As [`Self::cross_entropy_with`], a `weight` that is not one value per class,
-    /// or a tracked weight with class-index targets while recording gradients.
+    ///
+    /// As [`Self::cross_entropy_with`]; [`ErrorKind::Shape`](crate::ErrorKind::Shape) if `weight`
+    /// is not one value per class; [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) for a
+    /// tracked `weight` with class-index targets while gradient recording is on.
     #[allow(clippy::too_many_arguments)] // Logits, target, class weight and options form the operation.
     pub fn cross_entropy_weighted_with(
         &self,

@@ -3,10 +3,9 @@
 use crate::error::TensorError;
 use crate::runtime::RuntimeBuilder;
 
-/// Registers the integer kernels of the operations that run on integers: add, sub, mul, div,
-/// fmod, remainder and the six comparisons, then the operations that exist only for integers
-/// (`div_trunc`, the bitwise family and the shifts) with their kernels. The first group is
-/// installed already; each kernel is in the integral band, so a floating call never walks it.
+/// Registers the integer kernels of add, sub, mul, div, fmod, remainder and the six comparisons,
+/// then the operations that exist only for integers (`div_floor`, `div_trunc`, the bitwise family
+/// and the shifts) and the integer reductions. Floating inputs never select these kernels.
 pub(crate) fn install_integer_family(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
     super::install::install_add_int(builder)?;
     super::install::install_sub_int(builder)?;

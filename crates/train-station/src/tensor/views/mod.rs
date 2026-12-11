@@ -8,12 +8,15 @@ use crate::ops::{CopyF32, CopyF64, CopyHost};
 use crate::tensor::Tensor;
 
 impl Tensor {
-    /// View with a compact row-major shape of equal numel.
+    /// Reshapes to `shape` as a view of equal element count (`torch.reshape`).
+    ///
+    /// The result shares storage with this tensor. Unlike PyTorch, a source that is not compact
+    /// row-major is refused rather than copied; call [`Self::contiguous`] first.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Shape`] if numel differs, [`crate::ErrorKind::Layout`] if the
-    /// source is not compact row-major.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if numel differs,
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) if the source is not compact row-major.
     pub fn reshape(&self, shape: &[usize]) -> Result<Self, TensorError> {
         let layout = self.layout().reshape(shape)?;
 
@@ -25,17 +28,19 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Merge the inclusive dimension range, preserving element order and storage.
+    /// Merges the inclusive dimension range `start_dim..=end_dim` into one axis
+    /// (`torch.flatten`).
     ///
-    /// Negative dimensions wrap from the end. Use `(0, -1)` for all dimensions
-    /// or `(1, -1)` to preserve a batch axis. A scalar becomes shape `[1]`.
+    /// The result shares storage with this tensor and preserves element order. Negative
+    /// dimensions wrap from the end: use `(0, -1)` for all dimensions or `(1, -1)` to keep a
+    /// batch axis. A scalar becomes shape `[1]`.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if a dimension is out of range,
-    /// [`crate::ErrorKind::Shape`] if the wrapped start comes after the end,
-    /// [`crate::ErrorKind::Layout`] if the source is not compact row-major
-    /// (even for a single-axis range) or the merged extent overflows.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if a dimension is out of range,
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the wrapped start comes after the end,
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) if the source is not compact row-major (even
+    /// for a single-axis range) or the merged extent overflows.
     pub fn flatten(&self, start_dim: isize, end_dim: isize) -> Result<Self, TensorError> {
         let rank = self.rank();
         let start = wrap_dim_for("flatten", start_dim, rank)?;
@@ -97,12 +102,14 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Swap two dimensions. Negative dims wrap from the end.
+    /// Swaps two dimensions as a view (`torch.transpose`).
+    ///
+    /// Negative dimensions wrap from the end.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if a dim is out of range, [`crate::ErrorKind::Layout`] if
-    /// the resulting metadata overflows.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if a dim is out of range,
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) if the resulting metadata overflows.
     pub fn transpose(&self, dim0: isize, dim1: isize) -> Result<Self, TensorError> {
         let layout = self.layout().transpose(dim0, dim1)?;
         let rank = self.rank();
@@ -117,12 +124,15 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Permute axes. Negative dims wrap from the end.
+    /// Reorders the axes as a view (`torch.permute`).
+    ///
+    /// `dims[i]` is the source axis that becomes axis `i`. Negative dimensions wrap from the
+    /// end.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Shape`] if `dims` length differs from rank,
-    /// [`crate::ErrorKind::Index`] if dims wrap out of range or repeat.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if `dims` length differs from rank,
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if dims wrap out of range or repeat.
     pub fn permute(&self, dims: &[isize]) -> Result<Self, TensorError> {
         let layout = self.layout().permute(dims)?;
         let rank = self.rank();
@@ -144,11 +154,13 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Drop size-1 dimensions. `None` drops every size-1 axis.
+    /// Removes a size-1 dimension as a view (`torch.squeeze`).
+    ///
+    /// `None` removes every size-1 axis.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if `dim` is out of range.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` is out of range.
     pub fn squeeze(&self, dim: Option<isize>) -> Result<Self, TensorError> {
         let layout = self.layout().squeeze(dim)?;
         let op = match dim {
@@ -166,12 +178,14 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Insert a size-1 dimension. Negative `dim` wraps in `[-rank-1, rank]`.
+    /// Inserts a size-1 dimension as a view (`torch.unsqueeze`).
+    ///
+    /// `dim` may be negative and is accepted in `[-rank-1, rank]`.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if `dim` is out of range, [`crate::ErrorKind::Layout`] if
-    /// the inserted stride overflows.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` is out of range,
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) if the inserted stride overflows.
     pub fn unsqueeze(&self, dim: isize) -> Result<Self, TensorError> {
         let layout = self.layout().unsqueeze(dim)?;
         let dim = wrap_dim(dim, self.rank() + 1)?;
@@ -184,11 +198,14 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Broadcast size-1 (or missing leading) dims. Other dims must match.
+    /// Broadcasts size-1 or missing leading dimensions to `shape` as a view
+    /// (`torch.Tensor.expand`).
+    ///
+    /// The other dimensions must match.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Shape`] if a non-singleton parent dim cannot expand.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if a non-singleton parent dim cannot expand.
     pub fn expand(&self, shape: &[usize]) -> Result<Self, TensorError> {
         let layout = self.layout().expand(shape)?;
 
@@ -200,11 +217,11 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Half-open slice along `dim` with step +1.
+    /// Slices `range` (half-open, step 1) along `dim` as a view.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if `dim` or `range` is out of bounds.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` or `range` is out of bounds.
     pub fn slice(&self, dim: isize, range: SliceRange) -> Result<Self, TensorError> {
         let layout = self.layout().slice(dim, range)?;
         let dim = wrap_dim(dim, self.rank())?;
@@ -221,16 +238,15 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// View of `length` elements along `dim`, beginning at `start`.
+    /// Views `length` elements along `dim`, beginning at `start` (`torch.narrow`).
     ///
     /// A negative `start` counts from the end of the axis. The window is
-    /// `[origin, origin + length)` after that adjustment and shares the source storage.
+    /// `[origin, origin + length)` after that adjustment and shares storage with this tensor.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] if `dim` is out of range, `start` lies outside
-    /// `[-size, size]`, or the window passes the end of the axis. A rank-0 tensor
-    /// is refused.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` is out of range, `start` lies outside
+    /// `[-size, size]`, or the window passes the end of the axis. A rank-0 tensor is refused.
     #[allow(clippy::too_many_arguments)] // PyTorch `narrow` is `(dim, start, length)`.
     pub fn narrow(&self, dim: isize, start: i64, length: usize) -> Result<Self, TensorError> {
         let rank = self.rank();
@@ -249,12 +265,14 @@ impl Tensor {
         self.slice(dim, SliceRange::new(origin, end))
     }
 
-    /// Return this handle if already compact row-major; otherwise a deferred copy.
+    /// Returns this tensor if it is already compact row-major, otherwise a deferred compact copy
+    /// (`torch.Tensor.contiguous`).
     ///
     /// # Errors
     ///
-    /// Layout errors if a compact destination cannot be built; dtype/catalog
-    /// errors if this runtime cannot materialize the representation.
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) if a compact destination cannot be built,
+    /// and [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if this runtime cannot copy the dtype.
     pub fn contiguous(&self) -> Result<Self, TensorError> {
         if self.layout().is_contiguous() {
             return self.clone().finish_immediate();

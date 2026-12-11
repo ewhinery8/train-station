@@ -6,7 +6,9 @@ use super::{BLOCK, LANES};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::LaneMask;
 use crate::ops::shared::lanes::{F32x1, Lanes};
-use crate::ops::shared::math::exp::{exp_lanes, exp_lanes_nonpositive};
+use crate::ops::shared::math::exp::exp_lanes;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::math::exp::exp_lanes_nonpositive;
 use crate::ops::shared::simd::Isa;
 
 /// Global max and the sum of `exp(x - max)` in the canonical block tree.

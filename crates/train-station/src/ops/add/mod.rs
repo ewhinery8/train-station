@@ -19,17 +19,14 @@ use crate::tensor::Tensor;
 
 pub(crate) mod scalar_rhs;
 
-/// Out-of-place broadcast add. Matches `torch.add` / `add.Tensor` with alpha 1.
+/// Out-of-place broadcast add (`torch.add`, alpha 1).
 ///
-/// Integer operands wrap modulo 2^bits of their dtype, identically in debug and release, and
-/// never pass through a float; integer results carry no gradient edge. Two Bool operands give
-/// Bool (the logical or, as in PyTorch).
+/// Integer operands wrap modulo 2^bits of their dtype and never pass through a float; integer
+/// results carry no gradient edge. Two Bool operands give Bool (the logical or, as in PyTorch).
+/// Complex inputs evaluate `self + (1 + 0i) * other`. The first NaN operand in logical
+/// left/right order propagates as a quiet NaN, and opposite real infinities give NaN.
 ///
-/// In-place [`Tensor::add_`] is snapshot rebind, not storage mutation. Not
-/// `add.Scalar` or `addmm`.
-/// Real NaNs propagate from the first NaN input in logical left/right order, preserving
-/// sign/payload and setting the quiet bit. Opposite real infinities yield `0xffc00000`.
-/// Complex inputs evaluate `self + (1 + 0i) * other`, including alpha's zero terms.
+/// Applied through [`Tensor::add`] and [`Tensor::add_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Add;
 
@@ -156,26 +153,28 @@ pub(crate) fn install_add(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Out-of-place broadcast add (`torch.add` / `add.Tensor`, alpha 1).
+    /// Out-of-place broadcast add (`torch.add`, alpha 1).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn add(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Add, &[other])
     }
 
-    /// Snapshot in-place add. `other` may broadcast; this handle never expands.
+    /// In-place [`Tensor::add`]: writes the result into `self`.
     ///
-    /// A view rebinds **this** handle. The base tensor still points at the old
-    /// value. Underscore does not promise zero allocation. The result keeps this handle's
-    /// dtype: a wider real float computes wide and rounds once into it, as ATen's `canCast`
-    /// allows, a wider integer wraps into an integer target, and a complex source is refused.
+    /// A wider real float result rounds once into `self`'s dtype, a wider integer result wraps into
+    /// an integer `self`, and a complex result is refused for a real `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`]. A
-    /// failed op leaves the previous handle unchanged.
+    /// As [`Tensor::add`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on. A
+    /// failed call leaves `self` unchanged.
     pub fn add_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.check_inplace_cast_dtype("add_", other)?;
         crate::gradtrack::pilot(self)?;
@@ -197,7 +196,9 @@ scalar_rhs::scalar_methods!(
     add_scalar_complex_,
     add_scalar_complex128,
     add_scalar_complex128_,
-    "add"
+    "add",
+    "",
+    ""
 );
 
 mod kernels;

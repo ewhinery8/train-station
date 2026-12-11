@@ -60,6 +60,11 @@ pub(crate) struct ColumnRows<T> {
     pub(super) right: *const T,
     pub(super) right_term: isize,
     pub(super) terms: usize,
+    // Only the x86 column kernel prefetches; gating it would touch every construction site.
+    #[cfg_attr(
+        not(any(target_arch = "x86", target_arch = "x86_64")),
+        allow(dead_code)
+    )]
     pub(super) ahead: Ahead,
 }
 

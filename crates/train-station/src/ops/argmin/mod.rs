@@ -22,7 +22,10 @@ use crate::ops::shared::simd::Isa;
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Index of the minimum along one axis in [`ReduceOptions`].
+/// Index of the minimum along one axis (`torch.argmin`).
+///
+/// The axis and keep-dimension policy come from [`ReduceOptions`]. Applied through
+/// [`Tensor::argmin`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArgMin {
     options: ReduceOptions,
@@ -51,7 +54,7 @@ const ARGMIN: OperationIdentity = OperationIdentity {
 
 impl ArgMin {
     #[inline]
-    /// Builds the minimum-index reduction with the supplied axes and output policy.
+    /// Builds the reduction over the axes and keep-dimension policy in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
@@ -141,20 +144,21 @@ pub(crate) fn install_argmin(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Index of the minimum along `dim` (`argmin`, ordered CPU input to I64).
+    /// Index of the minimum along `dim` (`torch.argmin`; the result is I64).
     ///
-    /// `None` reduces all axes and returns a flattened row-major index;
-    /// `keepdim` retains every reduced axis at size one. Bool is a superset
-    /// of PyTorch's accepted input domain.
-    /// The first logical index wins ties, including signed zero and a pair of
-    /// NaNs. A NaN beats every finite value. An empty reduced domain is
-    /// [`crate::ErrorKind::Execution`]. A zero-element output over a non-empty reduced extent succeeds. Nondifferentiable:
-    /// a tracked input still runs, and the output does not record a grad edge.
+    /// `None` reduces all axes and returns a row-major index into the flattened tensor;
+    /// `keepdim` keeps every reduced axis at size one. Bool input is accepted, which PyTorch
+    /// does not do. The first logical index wins ties, including signed zero and a pair of NaNs,
+    /// and a NaN beats every finite value. The result is nondifferentiable: a tracked input
+    /// still runs and the output records no gradient edge.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Execution`] for an empty reduced domain, [`crate::ErrorKind::Index`]
-    /// for an axis outside the rank, or [`crate::ErrorKind::Dtype`] / [`crate::ErrorKind::Device`].
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) when the reduced domain is empty (an
+    /// output with zero elements over a non-empty reduced extent succeeds),
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank, and
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported dtype or device.
     pub fn argmin(&self, dim: Option<isize>, keepdim: bool) -> Result<Self, TensorError> {
         let dims: Vec<isize> = dim.into_iter().collect();
         self.apply(ArgMin::new(ReduceOptions::new(dims, keepdim)))

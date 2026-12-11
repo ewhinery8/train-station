@@ -21,7 +21,10 @@ use crate::ops::shared::simd::Isa;
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Index of the maximum along one axis in [`ReduceOptions`].
+/// Index of the maximum along one axis (`torch.argmax`).
+///
+/// The axis and keep-dimension policy come from [`ReduceOptions`]. Applied through
+/// [`Tensor::argmax`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArgMax {
     options: ReduceOptions,
@@ -50,7 +53,7 @@ const ARGMAX: OperationIdentity = OperationIdentity {
 
 impl ArgMax {
     #[inline]
-    /// Builds the maximum-index reduction with the supplied axes and output policy.
+    /// Builds the reduction over the axes and keep-dimension policy in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
@@ -140,20 +143,21 @@ pub(crate) fn install_argmax(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Index of the maximum along `dim` (`argmax`, ordered CPU input to I64).
+    /// Index of the maximum along `dim` (`torch.argmax`; the result is I64).
     ///
-    /// `None` reduces all axes and returns a flattened row-major index;
-    /// `keepdim` retains every reduced axis at size one. Bool is a superset
-    /// of PyTorch's accepted input domain.
-    /// The first logical index wins ties, including signed zero and a pair of
-    /// NaNs. A NaN beats every finite value. An empty reduced domain is
-    /// [`crate::ErrorKind::Execution`]. A zero-element output over a non-empty reduced extent succeeds. Nondifferentiable.
+    /// `None` reduces all axes and returns a row-major index into the flattened tensor;
+    /// `keepdim` keeps every reduced axis at size one. Bool input is accepted, which PyTorch
+    /// does not do. The first logical index wins ties, including signed zero and a pair of NaNs,
+    /// and a NaN beats every finite value. The result is nondifferentiable: a tracked input
+    /// still runs and the output records no gradient edge.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Execution`] for an empty reduced domain,
-    /// [`crate::ErrorKind::Index`] for an axis outside the rank, or
-    /// [`crate::ErrorKind::Dtype`] / [`crate::ErrorKind::Device`].
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) when the reduced domain is empty (an
+    /// output with zero elements over a non-empty reduced extent succeeds),
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank, and
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported dtype or device.
     pub fn argmax(&self, dim: Option<isize>, keepdim: bool) -> Result<Self, TensorError> {
         let dims: Vec<isize> = dim.into_iter().collect();
         self.apply(ArgMax::new(ReduceOptions::new(dims, keepdim)))

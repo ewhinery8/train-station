@@ -9,8 +9,10 @@ use crate::plan::Plan;
 use crate::runtime::{Catalog, Runtime};
 use crate::tensor::Tensor;
 
-/// Owning operation or interpreted-region artifact, with no live tensors or buffers.
-/// Its frozen catalog keeps the selected kernel and provider resources alive.
+/// Owning operation or compiled-region artifact, with no live tensors or buffers.
+///
+/// It holds the runtime's catalog, which keeps the selected kernel and provider resources
+/// alive. Create one with [`Runtime::compile`] or [`Plan::into_executable`].
 pub struct Executable {
     pub(crate) plan: Plan,
     pub(crate) catalog: Arc<Catalog>,
@@ -64,16 +66,23 @@ impl Executable {
         }
     }
 
-    /// Binds fresh operands and returns ordered outputs.
-    /// Physical source fallbacks execute insertion order before returning; ordinary
-    /// operation and automatic-chain outputs follow the forward deferral policy.
+    /// Binds fresh operands and returns the outputs in declared order.
     ///
-    /// The runtime must share the frozen catalog and every operand must have
-    /// the captured dtype, layout and device. Admission and helpers follow the
-    /// invoking client's current policy; gradients use ordinary operation rules.
-    /// A held physical schedule falls back to its source when CPU preparation is
-    /// disabled or its CPU hardware/worker assumptions have expired.
-    /// Binding errors occur before any operand is evaluated.
+    /// `runtime` must share this artifact's catalog, and every operand must have the dtype,
+    /// layout and device the artifact was planned for. Admission and helpers follow the
+    /// invoking client's current policy, and gradients use ordinary operation rules. A
+    /// physical-layout schedule falls back to its source operations when CPU preparation is
+    /// disabled or its hardware or worker assumptions have expired; those execute in
+    /// insertion order before returning, while other outputs follow the forward deferral
+    /// policy. Binding errors occur before any operand is evaluated.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if the catalog or input count differs;
+    /// [`ErrorKind::Execution`] if an operand belongs to a different runtime;
+    /// [`ErrorKind::Layout`] if an operand's metadata differs from the planned one;
+    /// [`ErrorKind::Gradient`] if a tracked operand has no derivative rule. For a compiled
+    /// artifact, as [`Self::apply`].
     pub fn run(
         self: &Arc<Self>,
         runtime: &Runtime,

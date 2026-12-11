@@ -93,7 +93,7 @@ impl RuntimeInner {
     }
 }
 
-/// Owner-local execution domain. `!Send + !Sync` through the `Rc` inner.
+/// Owner-local execution domain over a frozen catalog and a shared pool; neither `Send` nor `Sync`.
 ///
 /// # Application threads and budgets
 ///
@@ -182,15 +182,17 @@ pub struct Runtime {
 }
 
 impl Runtime {
-    /// Creates a local owner sharing a frozen catalog and host pool.
+    /// Creates a thread-local owner over a catalog and pool shared with another runtime.
     ///
-    /// Send clones of [`Self::catalog`] and [`Self::pool`] to the other thread.
-    /// Its owner joins the default executor with a checked client policy, empty caches,
-    /// default limits and tuning policy. See [`Runtime`] for the recipe and executor limitation.
+    /// Send clones of [`Self::catalog`] and [`Self::pool`] to the other thread. The new owner
+    /// registers a client on the process-default executor under `options` and starts with
+    /// empty caches, default cache limits and the default tuning policy. See [`Runtime`] for
+    /// the recipe and the executor limitation.
     ///
     /// # Errors
     ///
-    /// Invalid CPU policy, exhausted clients, no host device, or required helpers under caller-only.
+    /// [`ErrorKind::Catalog`] if `options` is invalid, no client slot is free, the catalog has
+    /// no host device, or the catalog requires library helpers that `options` forbids.
     pub fn from_shared(
         catalog: Arc<Catalog>,
         pool: Arc<Pool>,
@@ -280,9 +282,11 @@ impl Runtime {
         body()
     }
 
-    /// Same-thread owner sharing this catalog, pool and CPU client, with empty caches
-    /// at the parent's limits. Use [`Self::from_shared`] across threads. CPU changes affect
-    /// both owners with [`CpuExecutor::reconfigure_client`]'s per-field visibility.
+    /// Creates a same-thread owner that shares this catalog, pool and CPU client.
+    ///
+    /// The fork starts with empty caches at the parent's limits. Use [`Self::from_shared`]
+    /// across threads. CPU policy changes apply to both owners, with the per-field
+    /// visibility described on [`CpuExecutor::reconfigure_client`].
     pub fn fork(&self) -> Runtime {
         Runtime {
             inner: Rc::new(RuntimeInner::new(
@@ -298,7 +302,7 @@ impl Runtime {
         }
     }
 
-    /// Frozen catalog of dtypes and devices this owner uses.
+    /// Frozen catalog of dtypes and devices this runtime uses.
     #[inline]
     pub fn catalog(&self) -> &Arc<Catalog> {
         &self.inner.catalog
@@ -315,7 +319,7 @@ impl Runtime {
         &self.inner.pool
     }
 
-    /// Charged backing for this pool. Forks share it. Not RSS.
+    /// Backing bytes charged to the shared pool (not RSS); forks report the same pool.
     #[inline]
     pub fn memory_stats(&self) -> MemoryStats {
         self.inner.pool.memory_stats()
@@ -324,13 +328,14 @@ impl Runtime {
     /// Replaces the pool's backing and ready-cache limits while work is live.
     ///
     /// Forks share the pool and see the change. Completed cached blocks above the new
-    /// ceilings are retired now; pending cached backing remains charged until a later
-    /// pool pass observes completion. Live leases, saves and submissions are never
-    /// revoked. Returns the bytes still charged above the new backing limit (zero when
-    /// everything fits): while usage exceeds that limit, every new
-    /// reservation fails with [`ErrorKind::Allocation`] and drops retire rather
-    /// than cache. Raising limits only admits future work. The waste ceiling is
-    /// fixed by [`MemoryPolicy`] and is not changed here; the retention mode is. Not RSS.
+    /// ceilings are retired immediately; pending cached backing stays charged until a later
+    /// pool pass observes completion. Live leases, saves and submissions are never revoked.
+    ///
+    /// Returns the bytes still charged above the new backing limit, or zero when everything
+    /// fits. While usage exceeds that limit, new reservations fail with
+    /// [`ErrorKind::Allocation`] and dropped blocks are retired instead of cached. Raising
+    /// limits only admits future work. The waste ceiling is fixed by [`MemoryPolicy`] and is
+    /// not changed here; the retention mode is. Charges are not RSS.
     #[inline]
     pub fn set_memory_policy(&self, policy: MemoryPolicy) -> usize {
         self.inner.pool.set_policy(policy);
@@ -341,7 +346,7 @@ impl Runtime {
             .saturating_sub(policy.backing_limit())
     }
 
-    /// Cumulative pool events and high-water backing, excluding RSS and byte traffic.
+    /// Cumulative pool event counts and high-water backing (not RSS; no byte traffic).
     #[inline]
     pub fn memory_diagnostics(&self) -> PoolDiagnostics {
         self.inner.pool.diagnostics()
@@ -353,9 +358,10 @@ impl Runtime {
         &self.inner.registration.executor
     }
 
-    /// This owner's registered client on the CPU executor, shared by its forks.
-    /// The executor enforces its provider constraints and cannot unregister it;
-    /// the last owner or fork releases the registration.
+    /// This owner's client id on the CPU executor, shared by its forks.
+    ///
+    /// The registration cannot be removed explicitly; it is released when the last owner
+    /// or fork is dropped.
     #[inline]
     pub fn cpu_client(&self) -> ClientId {
         self.inner.registration.client
@@ -368,19 +374,19 @@ impl Runtime {
         self.inner.registration.hardware()
     }
 
-    /// True when both handles are the same owner.
+    /// Whether both handles refer to the same owner.
     #[inline]
     pub fn same_owner(&self, other: &Runtime) -> bool {
         Rc::ptr_eq(&self.inner, &other.inner)
     }
 
-    /// True when both owners share one catalog.
+    /// Whether both runtimes share one catalog.
     #[inline]
     pub fn same_catalog(&self, other: &Runtime) -> bool {
         Arc::ptr_eq(&self.inner.catalog, &other.inner.catalog)
     }
 
-    /// True when both owners share one pool.
+    /// Whether both runtimes share one pool.
     #[inline]
     pub fn same_pool(&self, other: &Runtime) -> bool {
         Arc::ptr_eq(&self.inner.pool, &other.inner.pool)
@@ -398,7 +404,7 @@ impl Runtime {
         self.inner.catalog.device(id)
     }
 
-    /// Built-in host CPU device, if installed.
+    /// The built-in host CPU device, or `None` if the catalog does not install it.
     #[inline]
     pub fn cpu_device(&self) -> Option<&DeviceInstance> {
         self.inner.catalog.lookup_device(CPU_DEVICE)
@@ -423,7 +429,7 @@ impl Runtime {
         id
     }
 
-    /// How this runtime chooses among registered kernels.
+    /// Kernel dispatch mode frozen into the catalog.
     #[inline]
     pub fn dispatch_mode(&self) -> &DispatchMode {
         self.inner.catalog.dispatch_mode()
@@ -435,13 +441,15 @@ impl Runtime {
         self.inner.catalog.numerics()
     }
 
-    /// Frozen host∩requested CPU SIMD mask used at kernel selection.
+    /// CPU SIMD features used for kernel selection: the host's features intersected with those
+    /// requested at build time.
     #[inline]
     pub fn cpu_features(&self) -> CpuFeatures {
         self.inner.catalog.cpu_features()
     }
 
-    /// Constructor placement selected at catalog creation, CPU by default.
+    /// Device that tensor constructors place data on, chosen when the catalog was built (the CPU by
+    /// default).
     #[inline]
     pub fn default_device(&self) -> Option<&DeviceInstance> {
         self.catalog().default_device.as_ref()
@@ -456,7 +464,16 @@ impl Clone for Runtime {
     }
 }
 
-/// Constructor owner: the entered runtime, or a built-in CPU runtime stored in TLS.
+/// Returns the runtime that tensor constructors use on this thread.
+///
+/// This is the runtime selected by [`Runtime::enter`], or otherwise a built-in CPU runtime
+/// created on first use and kept for the thread's lifetime.
+///
+/// # Errors
+///
+/// - [`ErrorKind::Execution`] when called from a CPU executor worker thread.
+/// - Any error from building the default runtime (see
+///   [`RuntimeBuilder::build`](crate::RuntimeBuilder::build)).
 pub fn default_runtime() -> Result<Runtime, TensorError> {
     if in_cpu_worker() {
         return Err(TensorError::new(

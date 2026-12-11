@@ -6,11 +6,17 @@ use crate::runtime::executor::{ClientId, CpuExecutor, stale_client_registration}
 use crate::runtime::hardware::{AffinityPolicy, CpuExecutionOptions};
 
 impl CpuExecutor {
-    /// Registers a client with its own checked options and returns its id; release it with [`Self::unregister_client`].
+    /// Registers a client with its own options and returns its id; release it with
+    /// [`Self::unregister_client`].
     ///
-    /// An unpinned client requires an unpinned executor. Registering it on an
-    /// `Automatic` or `Required` executor is a catalog error because workers
-    /// share the executor's placement policy.
+    /// Workers share the executor's placement policy, so an unpinned client requires an
+    /// unpinned executor.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if the options are invalid, no client slot is free, or an
+    /// unpinned client is registered on an executor whose affinity is `Automatic` or
+    /// `Required`.
     pub fn register_client(&self, options: CpuExecutionOptions) -> Result<ClientId, TensorError> {
         if options.affinity() == AffinityPolicy::Unpinned
             && self.options().affinity() != AffinityPolicy::Unpinned
@@ -29,17 +35,23 @@ impl CpuExecutor {
     }
 
     /// Changes a registered client's worker ceiling, threading and preparation without
-    /// re-registering. Outside an execution scope only; a stale or home client, a
-    /// changed `affinity`/`allowed_cpus`, invalid options or a runtime provider's
-    /// helper requirement are catalog errors and change nothing.
-    /// Grants already issued keep their teams; later admissions see the
-    /// new settings, which only narrow what the executor and process allow.
+    /// re-registering it.
     ///
-    /// Worker ceiling, threading and preparation are published separately. Concurrent
-    /// readers may observe a mix of old and new fields, and racing writers resolve
-    /// independently per field. After a synchronized successful return, later calls
-    /// see all its settings unless another update intervenes. Runtime forks share
-    /// these settings; this method enforces the same provider constraints as Runtime.
+    /// Grants already issued keep their teams; later admissions see the new settings, which
+    /// only narrow what the executor and process allow. Forks of a runtime share these
+    /// settings, and the provider constraints of [`Runtime`](crate::Runtime) apply.
+    ///
+    /// Worker ceiling, threading and preparation are published separately. Concurrent readers
+    /// may observe a mix of old and new fields, and racing writers resolve independently per
+    /// field. After a synchronized successful return, later calls see all its settings unless
+    /// another update intervenes.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`], leaving the client unchanged, if called inside an execution
+    /// scope, the client is stale or is the home client, `affinity` or `allowed_cpus` differ
+    /// from the registration, the options are invalid, or an installed provider requires
+    /// library helpers that the new threading forbids.
     pub fn reconfigure_client(
         &self,
         client: ClientId,
@@ -79,9 +91,14 @@ impl CpuExecutor {
         self.inner.admission.client_preparation_epoch(client)
     }
 
-    /// Releases an independently registered client. Home and runtime-owned clients
-    /// cannot be released here; a stale id is a catalog error. Runtime registrations
-    /// live until the last owner or fork releases them.
+    /// Releases a client registered with [`Self::register_client`].
+    ///
+    /// Runtime registrations are released when the last runtime or fork is dropped.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if `client` is the home client, is owned by a runtime, or is
+    /// stale.
     pub fn unregister_client(&self, client: ClientId) -> Result<(), TensorError> {
         if client.index() == 0 {
             return Err(TensorError::new(
@@ -118,7 +135,7 @@ impl CpuExecutor {
             .install(client, requires_helpers);
     }
 
-    /// Worker ceiling in effect for `client`, counting the calling thread.
+    /// Worker ceiling in effect for `client`, counting the calling thread; zero for a stale client.
     #[inline]
     pub fn client_worker_limit(&self, client: ClientId) -> usize {
         self.inner.admission.client_workers(client)

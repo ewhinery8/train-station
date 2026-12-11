@@ -83,7 +83,7 @@ pub(crate) fn ternary_vjp_dtyped<B: TernaryBody>(
 ///
 /// # Errors
 ///
-/// [`crate::ErrorKind::Dtype`] unless the seed is `E`.
+/// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) unless the seed is `E`.
 pub(crate) fn ternary_vjp_of<B: TernaryBody, E: LaneElement>(
     body: B,
     seed: &Tensor,

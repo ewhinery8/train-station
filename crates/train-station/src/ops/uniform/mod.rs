@@ -80,10 +80,30 @@ impl SampleBody for Uniform {
 }
 
 impl Tensor {
-    /// F32 uniform samples from an immutable, explicit key. Zero scale rounds `loc` to F32.
+    /// F32 uniform samples on `[loc, loc + scale)` from an explicit random stream.
     ///
-    /// See [`GeneratorState`] for stream advancement and replay. Shape and distribution
-    /// errors occur before creating an output. Positive width excludes the upper endpoint after F32 rounding.
+    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// replay. A positive width excludes the upper endpoint after F32 rounding, and a zero
+    /// scale rounds `loc` to F32. Errors occur before any output is created.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a non-finite `loc`, a negative or
+    /// non-finite `scale`, an endpoint that overflows F32, an invalid shape, or a sample count that
+    /// overflows the generator counter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::{Distribution, GeneratorState, Tensor};
+    ///
+    /// let key = GeneratorState::new(7);
+    /// let unit = Distribution::new(0.0, 1.0);
+    /// let first = Tensor::uniform(&[4], key, unit)?;
+    /// let replay = Tensor::uniform(&[4], key, unit)?;
+    /// assert_eq!(first.to_vec::<f32>()?, replay.to_vec::<f32>()?);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn uniform(
         shape: &[usize],
         generator: GeneratorState,
@@ -97,14 +117,21 @@ impl Tensor {
         )
     }
 
-    /// Floating or complex output with explicit dtype and optional device placement. Parameters
-    /// use [`Distribution`]'s F64 precision. Half stores round directly from F64.
-    /// F64 uses word 0's high 53 bits divided by 2^53; half uses its high 24 bits divided
-    /// by 2^24. Every dtype reserves one counter per element; shapes and teams do not affect
-    /// coordinates. Bounds round to the output dtype; positive widths exclude the rounded
-    /// upper endpoint. An interval whose rounded bounds coincide produces that bound.
-    /// Complex components independently sample that interval using words 0 and 1 of each
-    /// logical element's counter, with component precision matching the complex dtype.
+    /// Uniform samples with an explicit dtype and optional device placement
+    /// (see [`Tensor::uniform`]).
+    ///
+    /// The output is floating or complex. The distribution parameters keep F64 precision, and
+    /// half results are rounded directly from F64. Every dtype reserves one counter per
+    /// element, and neither the shape nor the worker team changes which counter an element
+    /// uses. The bounds round to the output dtype, and a positive width excludes the rounded
+    /// upper endpoint; an interval whose rounded bounds coincide produces that bound. For a
+    /// complex dtype, the real and imaginary parts sample the interval independently.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Tensor::uniform`]. [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if `options.dtype`
+    /// is not floating or complex. [`ErrorKind::Device`](crate::ErrorKind::Device) if the result
+    /// cannot be placed on `options.device`.
     #[allow(
         clippy::too_many_arguments,
         reason = "the public constructor retains shape, key, distribution and output options"

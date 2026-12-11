@@ -23,6 +23,8 @@ pub(super) mod tests;
 
 use std::sync::Arc;
 
+#[cfg(doc)]
+use crate::DispatchMode;
 use crate::plan::compile::build::{Requests, build};
 use crate::plan::compile::variants::{Declines, finish};
 use crate::plan::{Executable, Fusion};
@@ -34,7 +36,7 @@ pub enum SpecializationPolicy {
     /// Build what the definition and target support; unsupported requests fall back.
     #[default]
     Preferred,
-    /// Compilation fails with [`crate::ErrorKind::Catalog`] unless at least one
+    /// Compilation fails with [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) unless at least one
     /// variant is built, including definitions that project no outputs.
     Required,
     /// Build no variant: every application runs the entire ordinary definition.
@@ -46,11 +48,11 @@ pub enum SpecializationPolicy {
 pub struct CompileLimits {
     /// Resident variants, including shape classes.
     pub variants: usize,
-    /// Retained bytes of the whole artifact: root, definition, variants, shape table,
-    /// code and report. Compilation fails with [`crate::ErrorKind::Catalog`] when the
-    /// mandatory root and definition exceed it, drops variants that do not fit, and
-    /// omits decline records beyond it. An operation that owns unsized memory counts
-    /// only its inline objects, so the figure is then a lower bound.
+    /// Retained bytes of the whole artifact: root, definition, variants, shape table, code and
+    /// report. Compilation fails with [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) when the
+    /// mandatory root and definition exceed it, drops variants that do not fit, and omits decline
+    /// records beyond it. An operation that owns unsized memory counts only its inline objects, so
+    /// the figure is then a lower bound.
     pub bytes: usize,
     /// Shape-program table entries (at most 128 are evaluated).
     pub expressions: usize,
@@ -135,22 +137,25 @@ impl CompileOptions {
 }
 
 impl Runtime {
-    /// Compiles `fusion` into a reusable artifact. Only metadata is consumed: no tensor
-    /// kernel runs, no worker starts and no Tensor is allocated. Equal compilations on
-    /// this owner return the same artifact while it stays resident.
-    /// Definitions that project no outputs retain ordered source execution under
-    /// Preferred or Disabled; Required rejects them because no specialization is usable.
-    /// Forced kernel dispatch also retains the source definition under Preferred or
-    /// Disabled, without visiting generators. Required rejects it with
-    /// [`crate::ErrorKind::Catalog`] because no whole-region variant is built. Source
-    /// application honors the force request or returns its kernel selection error.
+    /// Compiles `fusion` into a reusable [`Executable`].
+    ///
+    /// Only metadata is consumed: no tensor kernel runs, no worker starts and no tensor is
+    /// allocated. Equal compilations on this runtime return the same artifact while it
+    /// stays resident.
+    ///
+    /// A definition that projects no outputs, or a forced kernel [`DispatchMode`], keeps
+    /// ordinary source execution under [`SpecializationPolicy::Preferred`] and
+    /// [`SpecializationPolicy::Disabled`]; forced dispatch also skips generators, and source
+    /// application then honors the force request or returns its kernel selection error.
+    /// [`SpecializationPolicy::Required`] rejects both because no whole-region variant is
+    /// built.
     ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] for a foreign definition, a definition without an
-    /// operation, more explicit specializations than the variant limit, a
-    /// definition above the byte limit, or an unmet [`SpecializationPolicy::Required`];
-    /// [`crate::ErrorKind::Execution`] for a definition with no input; the input errors
-    /// of [`Fusion::apply`] for an inconsistent exact specification.
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) for a foreign definition, a definition
+    /// without an operation, more explicit specializations than the variant limit, a definition
+    /// above the byte limit, or an unmet [`SpecializationPolicy::Required`];
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) for a definition with no input; the
+    /// input errors of [`Fusion::apply`] for an inconsistent exact specification.
     pub fn compile(
         &self,
         fusion: &Fusion,

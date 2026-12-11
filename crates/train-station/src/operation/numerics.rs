@@ -1,94 +1,66 @@
 //! Numerical transformation permissions.
 
-/// Immutable numerical transformation permissions. Default is canonical strict.
+/// Immutable numerical transformation permissions. The default is canonical strict.
 ///
-/// Output bits of every canonical operation are a function of input bits, shapes,
-/// and attributes only. They do not depend on ISA, worker count, core class,
-/// tiling, strides or offset, fusion membership, or tuning choice.
+/// Under [`Self::STRICT`], the output bits of every operation are a function of input bits,
+/// shapes and attributes only. They do not depend on ISA, worker count, core class, tiling,
+/// strides or offset, fusion membership, or tuning choice.
 ///
-/// **Elementwise.** Each of `+ − × ÷ sqrt` is one correctly rounded IEEE operation.
-/// No cross-operation FMA unless [`Self::allow_contraction`] is set. With contraction, a
-/// fused region may evaluate a producer `a×b` and consumer `+c` as one rounding,
-/// and that identity is part of plan identity.
+/// **Elementwise.** Each of `+ - * /` and `sqrt` is one correctly rounded IEEE operation.
+/// There is no cross-operation FMA unless [`Self::allow_contraction`] is set. With
+/// contraction, a fused region may evaluate a producer `a*b` and consumer `+c` as one
+/// rounding, and that choice is part of plan identity.
 ///
-/// **Sum.** One blocked tree: `W = 256 / sizeof(acc)` (F32: 64), `B = 16W`
-/// (F32: 1024). The logical sequence is row-major on the reduced axes. `n = 0`
-/// yields `+0.0`. Leaves add into `W` lanes that start at `+0.0`, fold by
-/// successive halves, then blocks combine as `T(lo, hi)`. A singleton `-0` added
-/// onto a `+0` lane is `+0` (`+0 + -0`). That is the declared sum rounding.
-/// Negative-zero preservation is a contraction rule, not a sum rule.
+/// **Sum.** One blocked tree with `W = 256 / sizeof(acc)` lanes (F32: 64) and blocks of
+/// `B = 16W` elements (F32: 1024). The logical sequence is row-major over the reduced axes.
+/// An empty reduction yields `+0.0`. Leaves add into `W` lanes that start at `+0.0`, the
+/// lanes fold by successive halves, then blocks combine as `T(lo, hi)`. A singleton `-0` added
+/// onto a `+0` lane gives `+0`; preserving negative zero is a contraction rule, not a sum
+/// rule. Tree depth is `21 + ceil(log2 m)` for F32 and `20 + ceil(log2 m)` for F64
+/// (`W = 32`, `B = 512`).
 ///
-/// **Mean** (no mean op in this crate): `f32(f64(T) / f64(n))`. For `n <= 2^24`
-/// this equals correctly rounded F32 division. Above that, the definition still
-/// fixes the bits.
+/// **Mean.** `f32(f64(T) / f64(n))` for sum-tree total `T` over `n` elements. For
+/// `n <= 2^24` this equals correctly rounded F32 division.
 ///
-/// **Contraction** (matmul and the same chain): `acc = +0.0`, then
-/// `acc = fma(a_ik, b_kj, acc)` for ascending `k`. `K = 0` yields `+0.0`.
-/// Nonempty chains preserve IEEE signed zero, including `-0` on negative
-/// underflow. Padded `k` terms are skipped. Split-K is forbidden under strict
-/// and requires [`Self::allow_reassociation`]. F32 Matmul publishes any NaN as the
-/// fixed quiet NaN `0xffc00000`; finite, infinite and signed-zero results retain
-/// the chain's bits. This publication rule fixes ISA-dependent NaN selection;
-/// it does not mask or change any FMA in the chain.
+/// **Contraction** (matmul, bmm, linear): `acc = +0.0`, then `acc = fma(a_ik, b_kj, acc)`
+/// for ascending `k`, in the operand dtype. `K = 0` yields `+0.0`, and nonempty chains
+/// preserve IEEE signed zero. Split-K is forbidden under strict and requires
+/// [`Self::allow_reassociation`]. F32 matmul publishes any NaN as the quiet NaN
+/// `0xffc00000`; finite, infinite and signed-zero results keep the chain's bits.
 ///
-/// **One-column contraction.** An F32 or F64 matmul, linear or bmm product with one
-/// output column (a dot product, a matrix-vector product, `[.., M, K] @ [.., K, 1]`,
-/// and the same contractions inside their VJPs) is the sum tree above over its `K`
-/// products, with fused leaves: lane `j` of a block takes the terms congruent to `j`
-/// in ascending `k` as `lane = fma(a_k, b_k, lane)`, then lanes fold and blocks combine
-/// exactly as for sum. Lane zero starts from `+0.0`, as the chain does, and every other
-/// lane from `-0.0`, which a sum is unchanged by. A chain is bound by the latency of one FMA per
-/// term; the tree is not, and it is still a function of `K` alone, so it is the
-/// declared result and not a reassociation. Absent lanes therefore add nothing: with
-/// one term the tree is the chain's `fma(a, b, +0.0)`, and a product that underflows
-/// to `-0` is published as `-0`, as the contraction rule above requires.
+/// **One-column contraction.** An F32 or F64 matmul, linear or bmm product with one output
+/// column (a dot product or matrix-vector product, and the same contractions inside their
+/// gradients) is the sum tree over its `K` products with fused leaves: lane `j` of a block
+/// takes the terms congruent to `j` in ascending `k` as `lane = fma(a_k, b_k, lane)`, then
+/// lanes fold and blocks combine as for sum. The tree depends on `K` alone, so it is the
+/// declared result and not a reassociation. With one term it equals the chain's
+/// `fma(a, b, +0.0)`, and a product that underflows to `-0` is published as `-0`.
 ///
-/// **One-row projection.** An F32 or F64 `linear` call that holds one input row (an input
-/// of rank one, or every leading extent one at any rank) is the matrix-vector product
-/// `W x`: each output feature is the one-column tree above over the row and that
-/// feature's weights, then one rounded bias add. The rule reads the call's extents alone,
-/// never a layout, a kernel or a schedule. A call of two or more rows keeps the chain for
-/// every output, and so does a matmul whose left operand is one row (`[1, K] @ [K, N]`):
-/// only `linear` names its weight, so only there is one row a matrix-vector product. The
-/// bits of a one-row `linear` therefore differ from those of the same row inside a batch.
+/// **One-row projection.** An F32 or F64 `linear` call with one input row (rank one, or
+/// every leading extent one) is the matrix-vector product `W x`: each output feature is the
+/// one-column tree over the row and that feature's weights, then one rounded bias add. The
+/// rule reads the call's extents only. Two or more rows keep the chain, and so does a
+/// matmul whose left operand is one row, so a one-row `linear` can differ in bits from the
+/// same row inside a batch.
 ///
-/// **Projection gradients.** The weight gradient of `linear` over an input of more than
-/// one row is one contraction `Vᵀ X` whose contracted axis is every row, the leading
-/// extents folded in row-major order: each element is the contraction above over the rows
-/// in ascending order (the chain, or the one-column tree when the input has one feature).
-/// It is not a product per row reduced by the sum tree. Half operands accumulate that
-/// contraction in F32 and round once. A single row keeps the primitive product.
-/// Likewise the gradient of a right matmul operand that carries none of the cotangent's
-/// batch (`[B, M, K] @ [K, N]` and `[B, M, K] @ [K]`) is one contraction over the `B * M`
-/// rows in row-major order, not a contraction per batch element reduced by the sum tree.
-/// Every other broadcast gradient, the left operand of `[M, K] @ [B, K, N]` included, keeps
-/// the contraction per element and the tree.
+/// **Projection gradients.** The weight gradient of `linear` over more than one input row
+/// is one contraction over every row, with the leading extents folded in row-major order;
+/// it is not a per-row product reduced by the sum tree. Half operands accumulate that
+/// contraction in F32 and round once. The gradient of a right matmul operand that carries
+/// none of the cotangent's batch (`[B, M, K] @ [K, N]` and `[B, M, K] @ [K]`) is likewise
+/// one contraction over the `B * M` rows. Every other broadcast gradient keeps the
+/// contraction per element and the tree.
 ///
-/// Canonical numerics by element type:
+/// **Mixed dtypes.** Mixed F32/F64 pairwise operations convert the F32 operand to F64
+/// exactly, then apply the F64 operation. Matmul has no promotion and refuses a mixed pair.
 ///
-/// - F32: sum tree W = 64 lanes, B = 1024 elements, depth 21 + ceil(log2 m);
-/// - F64: sum tree W = 32 lanes, B = 512 elements, depth 20 + ceil(log2 m);
-/// - contraction is the ascending-K fused multiply-add chain in the operand dtype, depth K;
-///   with one output column it is that dtype's sum tree over fused products.
+/// [`Self::allow_reassociation`] admits declared non-canonical trees (split-K, another `W`)
+/// as plan identity; results then vary only across those declared schedule identities.
 ///
-/// Mixed F32/F64 pairwise operations convert the F32 operand to F64 exactly (a cast kernel),
-/// then apply the F64 operation; matmul has no promotion and refuses a mixed pair.
-///
-/// [`Self::allow_reassociation`] admits declared non-canonical trees (split-K, another
-/// `W`) as plan identity. Results then vary only across those declared
-/// configuration identities.
-///
-/// The canonical contract uses the tree and fused multiply-add rather than one sequential
-/// accumulator with multiply plus add as two roundings. Every kernel, schedule configuration and operation
-/// contract ships at its base version, `1.0.0`: the sum schedules (`serial-reduction-tree`, …)
-/// and the matmul schedules (`serial-mnk-*`, `team2-mnk-*`, `team4-mnk-*`,
-/// `team4-mnk-edge-tile`) use the canonical tree, and the `linear_cpu_*` kernels give a one-row
-/// projection the tree. Content-error
-/// and domain rules are unchanged: totality,
-/// failure barriers, and IEEE nonfinite behavior stay as declared on the
-/// operation. Neither bit implies approximate reciprocals, flush-to-zero, or
-/// Rust `algebraic_*`. Captured with the invocation and offered to kernel
-/// selection; Plan/cache identity consumes these bits later.
+/// Content-error and domain rules are unchanged by either permission: totality, failure
+/// barriers and IEEE nonfinite behavior stay as declared on the operation. Neither
+/// permission implies approximate reciprocals, flush-to-zero or Rust `algebraic_*`
+/// operations. The policy is captured with each invocation and offered to kernel selection.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Numerics {
     bits: u8,
@@ -106,7 +78,7 @@ impl Numerics {
         Self::STRICT
     }
 
-    /// Permit fused multiply-add / contraction. Does not permit reassociation.
+    /// Permits fused multiply-add contraction. Does not permit reassociation.
     #[inline]
     pub const fn allow_contraction(self) -> Self {
         Self {
@@ -114,7 +86,7 @@ impl Numerics {
         }
     }
 
-    /// Permit reordering of associative reductions. Does not permit contraction.
+    /// Permits reordering of associative reductions. Does not permit contraction.
     #[inline]
     pub const fn allow_reassociation(self) -> Self {
         Self {
@@ -140,7 +112,7 @@ impl Numerics {
         self.bits == 0
     }
 
-    /// True when every permission `required` needs is granted by `self`.
+    /// Whether every permission `required` needs is granted by `self`.
     #[inline]
     pub const fn contains(self, required: Self) -> bool {
         self.bits & required.bits == required.bits

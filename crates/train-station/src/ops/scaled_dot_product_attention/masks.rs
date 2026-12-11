@@ -79,6 +79,7 @@ impl MaskRows {
     }
 
     /// Whether a row's keys are adjacent elements.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     fn adjacent(&self) -> bool {
         let width = if self.kind == MaskKind::Bool { 1 } else { 4 };

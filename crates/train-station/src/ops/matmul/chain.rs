@@ -43,6 +43,11 @@ pub(crate) struct ChainProduct {
     pub(crate) resume: bool,
     /// These terms end the chains: NaNs take the published Matmul bits.
     pub(crate) publish: bool,
+    // Only the x86 live kernel blocks; gating it would touch every attention call site.
+    #[cfg_attr(
+        not(any(target_arch = "x86", target_arch = "x86_64")),
+        allow(dead_code)
+    )]
     pub(crate) blocking: ChainBlocking,
 }
 

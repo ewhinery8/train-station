@@ -1,9 +1,12 @@
-//! Optional counters at the native context's launch and completion boundaries.
+//! Optional counters of kernel launches and host waits.
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Counts native calls from one or more explicitly observed CUDA contexts.
-/// Counters are diagnostic totals, not timings or proof that a wait blocked.
+/// Counts kernel launches and host waits of the CUDA contexts it is attached to, through
+/// [`CudaProvider::try_new_with_probe`](crate::cuda::CudaProvider::try_new_with_probe).
+///
+/// The counters are diagnostic totals, not timings, and a counted wait did not necessarily
+/// block.
 #[derive(Debug, Default)]
 pub struct CudaProbe {
     launches: AtomicUsize,
@@ -11,21 +14,22 @@ pub struct CudaProbe {
 }
 
 impl CudaProbe {
-    /// Creates shared counters at zero, also available without native CUDA.
+    /// Creates a probe with every counter at zero. Available without native CUDA support.
     #[must_use]
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
-    /// Successful `cuLaunchKernel` calls, including ordinary and generated kernels.
-    /// Graph launches, copies and fills implemented without a kernel are excluded.
+    /// Successful kernel launches, including generated fused kernels. Graph launches, and
+    /// copies and fills that use no kernel, are not counted.
     #[inline]
     pub fn launches(&self) -> usize {
         self.launches.load(Ordering::Relaxed)
     }
 
-    /// Flight event/stream synchronization calls, including error and drop drains.
-    /// Queries and explicit backend synchronization are excluded.
+    /// Host waits for submitted work to finish, including the waits made while draining after an
+    /// error or a drop. Non-blocking queries and explicit device synchronization are not
+    /// counted.
     #[inline]
     pub fn host_waits(&self) -> usize {
         self.host_waits.load(Ordering::Relaxed)

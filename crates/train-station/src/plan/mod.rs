@@ -61,8 +61,8 @@ use std::sync::Arc;
 /// Concurrent and reentrant uses share placements, never live writable frames.
 ///
 /// # Stability
-/// Preview in 0.4. This planning extension surface may change as step-level
-/// planning evolves. [`Fusion`] and [`FusionBuilder`] remain supported.
+/// Preview: this planning extension surface may change in a 0.x release. [`Fusion`] and
+/// [`FusionBuilder`] remain supported.
 #[derive(Debug)]
 pub struct Plan {
     pub(crate) source: Option<Arc<Fusion>>,

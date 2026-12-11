@@ -47,7 +47,7 @@ pub(crate) enum TileFeed {
     /// K rows are not (`right`). The drivers pack the right operand, and the left one when
     /// it is the strided one; a strided operand is the slow one to pack.
     Strided { left: bool, right: bool },
-    /// Whole-product drivers on at most [`ACROSS_ROWS`] rows against a right operand whose
+    /// Whole-product drivers on at most `ACROSS_ROWS` rows against a right operand whose
     /// columns are apart and each hold their K terms adjacently, as a projection's weight
     /// does. Squares of the right operand are transposed in registers, so it is read once
     /// where it lies and nothing is packed.
@@ -79,6 +79,7 @@ pub(crate) const fn across_rows(element_bytes: usize) -> usize {
 }
 
 /// The most rows an across product of F32 or F64 has.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub(crate) const ACROSS_ROWS: usize = across_rows(size_of::<f32>());
 
 /// Matrix extents of one product.

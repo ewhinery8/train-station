@@ -5,7 +5,7 @@ use crate::memory::{Allocation, AllocationRequest};
 use crate::runtime::{AllocationHandle, Device, DeviceMemory, MemoryDomain, MemoryKind};
 use crate::{KernelOutcome, TensorError};
 
-/// Synchronous allocator and copy boundary for ordinary host memory.
+/// The built-in [`Device`] for ordinary host memory; allocation and copies are synchronous.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct CpuDevice;
 

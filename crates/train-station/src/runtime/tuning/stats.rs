@@ -3,7 +3,7 @@
 use std::array;
 use std::cell::Cell;
 
-/// Why tuning declined a key or a call. Every decline is counted.
+/// Why tuning declined a key or a call; every decline is counted in [`TuningStats`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum TuningDecline {
@@ -39,8 +39,8 @@ pub enum TuningDecline {
 pub(crate) const DECLINES: usize = 12;
 
 impl TuningDecline {
-    #[inline]
     /// Stable diagnostic label for this decline reason.
+    #[inline]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotReplayable => "not-replayable",
@@ -142,7 +142,8 @@ impl Counters {
 
 macro_rules! stats {
     ($($field:ident: $counter:ident, $doc:literal;)*) => {
-        /// Cumulative owner-local tuning counters (see [`crate::Runtime::tuning_stats`]).
+        /// Cumulative tuning counters of one runtime, from
+        /// [`Runtime::tuning_stats`](crate::Runtime::tuning_stats).
         #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
         pub struct TuningStats {
             $($field: u64,)*
@@ -269,8 +270,9 @@ pub struct Payback {
 }
 
 impl Payback {
+    /// Creates a payback from the tuning overhead and the per-call saving and its uncertainty, all
+    /// in nanoseconds.
     #[inline]
-    /// Records tuning overhead and matched per-call saving and uncertainty, in nanoseconds.
     pub const fn new(extra_cost_nanos: u64, saving_nanos: u64, uncertainty_nanos: u64) -> Self {
         Self {
             extra_cost_nanos,
@@ -285,14 +287,14 @@ impl Payback {
         self.extra_cost_nanos
     }
 
+    /// Estimated saving per later call relative to the analytical choice.
     #[inline]
-    /// Matched estimated saving per later call relative to the analytical incumbent.
     pub const fn saving_nanos(&self) -> u64 {
         self.saving_nanos
     }
 
+    /// Uncertainty of the per-call saving.
     #[inline]
-    /// Recorded uncertainty in the per-call saving.
     pub const fn uncertainty_nanos(&self) -> u64 {
         self.uncertainty_nanos
     }

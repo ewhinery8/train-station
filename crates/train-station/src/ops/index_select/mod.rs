@@ -132,7 +132,7 @@ pub(crate) fn install_index_select(builder: &mut RuntimeBuilder) -> Result<(), T
 }
 
 impl Tensor {
-    /// Select slices along `dim` (`torch.index_select`, `Tensor.index_select`).
+    /// Selects slices along `dim` (`torch.index_select`).
     ///
     /// The result has `self`'s shape with `dim` resized to the number of
     /// indices; `index` must be an I32 or I64 vector (a scalar index counts as one
@@ -140,21 +140,17 @@ impl Tensor {
     /// Each index must lie in `0..self.size(dim)`; a negative index is an
     /// error, not a wrap. Indices are checked whenever there is at least one,
     /// even if the result has no elements. The backward pass adds each slice of
-    /// the cotangent into its source slice, so a repeated index sums in
-    /// ascending order.
+    /// the gradient into its source slice, so a repeated index sums.
     ///
-    /// Values may have any built-in dtype. Half gradients accumulate in F32
-    /// and round once to the primal dtype; real and complex gradients retain
-    /// their precision. Only index data and source layout are saved.
-    /// There is no output-buffer overload.
+    /// Values may have any built-in dtype. Half gradients accumulate in F32 and round once to the
+    /// primal dtype. There is no output-buffer variant.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an out-of-range `dim`, an index of rank above
-    /// one (as `IndexError` in ATen) or, at realization, an index outside
-    /// `0..self.size(dim)` (the lowest position is reported, the same for every
-    /// worker count). [`ErrorKind::Dtype`] for an index outside I32/I64.
-    /// [`ErrorKind::Shape`] for a scalar `self` with other than one index.
+    /// [`ErrorKind::Index`] for an out-of-range `dim`, an index of rank above one or, at
+    /// evaluation, an index outside `0..self.size(dim)` (the lowest position is reported).
+    /// [`ErrorKind::Dtype`] for an index outside I32 and I64. [`ErrorKind::Shape`] for a scalar
+    /// `self` with other than one index.
     pub fn index_select(&self, dim: isize, index: &Tensor) -> Result<Self, TensorError> {
         let dim = wrap_dim(dim, self.rank())?;
         self.apply_inputs(IndexSelect { dim }, &[index])

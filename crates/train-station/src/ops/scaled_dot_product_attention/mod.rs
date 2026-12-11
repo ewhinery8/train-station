@@ -119,10 +119,15 @@ pub(crate) fn install(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// F32/F64/F16/BF16 CPU scaled dot-product attention, without dropout or a mask.
+    /// Scaled dot-product attention of `self` (the query) over `key` and `value`, with no
+    /// mask, dropout or causal option (`torch.nn.functional.scaled_dot_product_attention`).
+    ///
+    /// The last two axes are sequence length and feature width; leading axes are batch axes
+    /// that broadcast. Defined for F32, F64, F16 and BF16 on the CPU.
     ///
     /// # Errors
-    /// Invalid shapes/dtypes/devices, incompatible owners, or execution failure.
+    ///
+    /// As [`Self::scaled_dot_product_attention_with`].
     pub fn scaled_dot_product_attention(
         &self,
         key: &Tensor,
@@ -131,38 +136,41 @@ impl Tensor {
         self.scaled_dot_product_attention_with(key, value, None, AttentionOptions::new())
     }
 
-    /// Attention with a broadcast Boolean/additive mask and explicit options.
+    /// Scaled dot-product attention with an optional mask and explicit [`AttentionOptions`]
+    /// (`torch.nn.functional.scaled_dot_product_attention`).
     ///
-    /// A true Boolean mask element participates. Float masks are differentiable.
+    /// `mask` broadcasts to the score matrix. A true Boolean element takes part and a false
+    /// one is excluded; a float element is added to its score, and exactly negative infinity
+    /// excludes the pair. Float masks are differentiable. Causal attention also excludes keys
+    /// after the query. An excluded pair takes no part in its row: no output or gradient
+    /// depends on what its key, value or score hold, NaN and infinities included. Every other
+    /// pair follows IEEE 754 arithmetic. A row with no participating pair, or whose scores
+    /// are all negative infinity, is zero in the forward and backward pass, and a zero is
+    /// published as positive zero.
     ///
-    /// F32 attention without dropout runs as one fused kernel, grouped-query heads
-    /// included. There a query-key pair is excluded where a Boolean mask is false, where a float mask element is exactly
-    /// negative infinity, and under causal attention where the key is after the query. An
-    /// excluded pair takes no part in its row: no output or gradient the pair cannot
-    /// reach depends on what its key, its value or its score hold, NaN and infinities
-    /// included. Every other pair follows IEEE 754 arithmetic: a finite float mask
-    /// element is added to its score, and a NaN or an infinity that takes part
-    /// propagates. A row with no pair taking part, or whose scores are all negative
-    /// infinity, is zero, forward and backward. Outputs and gradients publish a zero as
-    /// positive zero. The score scale multiplies the query once, as one F32. The fused
-    /// kernel also takes an explicit mask together with causal attention; the other
-    /// paths below refuse that combination.
+    /// Half inputs keep intermediates and saved probabilities in F32 and round outputs and
+    /// gradients to half once; F64 intermediates stay F64. A positive dropout probability
+    /// always applies, including under `no_grad`; its mask comes from the explicit generator,
+    /// does not advance it, and is reused by the backward pass. A nonempty call reserves one
+    /// counter per query-key score (even at `p = 1`); `p = 0` and an empty call reserve
+    /// none. The stream is not LibTorch's.
     ///
-    /// Half inputs keep intermediates and saved probabilities in F32; outputs and
-    /// primal gradients round to half once. F64 intermediates remain F64.
-    /// Positive dropout always applies, including under `no_grad`. Its explicit
-    /// generator replays the dropout recipe's row-major F32 uniform mask; backward
-    /// reuses that mask. Nonempty calls reserve one counter per query/key score,
-    /// even at p=1; p=0 and the empty branch reserve none. LibTorch's stream differs.
-    /// GQA shares each K/V head among a run of query heads: the fused kernel reads the
-    /// shared head in place and the other paths repeat it through broadcast views. Nonempty
-    /// attention requires positive K/V head counts dividing the query heads (axis -3).
-    /// A captured
-    /// nonempty branch requires retracing through this method at an empty
-    /// value/query boundary, where the mask has no derivative edge.
+    /// With grouped-query attention (`enable_gqa`), each key/value head serves a run of
+    /// consecutive query heads. The head count of the key and value (axis -3) must be
+    /// positive and divide the query's. An explicit mask together with causal attention is
+    /// accepted for F32 without dropout and refused otherwise.
     ///
     /// # Errors
-    /// Invalid shapes/dtypes/devices, incompatible owners, or execution failure.
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for an operand of rank below two,
+    /// batch axes that do not broadcast, mismatched feature or sequence extents, a head count
+    /// that does not divide the query's, `dropout_p` outside `[0, 1]`, or an unsupported
+    /// mask and causal combination.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the query, key and value are not one
+    /// real floating dtype, or the mask is not Boolean, F32 or the query dtype.
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU operand.
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) if the operands belong to
+    /// different runtimes.
     // Keep the named PyTorch-class tensor operands explicit in the public API.
     #[allow(clippy::too_many_arguments)]
     pub fn scaled_dot_product_attention_with(

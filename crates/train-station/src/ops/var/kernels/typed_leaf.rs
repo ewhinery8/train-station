@@ -36,6 +36,7 @@ impl<'a, E: MomentStorage> MomentRow<'a, E> {
         self.row
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(in crate::ops::var) const fn is_packed(&self) -> bool {
         self.packed.is_some()

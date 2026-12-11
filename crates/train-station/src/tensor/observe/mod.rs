@@ -13,7 +13,10 @@ use crate::memory::StorageLease;
 use crate::runtime::MemoryDomain;
 use crate::tensor::Tensor;
 
-/// Immutable native host borrow of a completed contiguous tensor buffer.
+/// Immutable borrow of a completed, contiguous host tensor as `[T]`, from
+/// [`Tensor::host_read`].
+///
+/// Holds the storage alive for as long as it exists; read it with [`Self::as_slice`].
 pub struct HostRead<T: Element> {
     lease: StorageLease,
     offset: usize,
@@ -22,14 +25,18 @@ pub struct HostRead<T: Element> {
 }
 
 impl Tensor {
-    /// Reads the sole element, realizing pending work and copying device data to the host.
-    /// Any shape with exactly one element is accepted. `T` must match the dtype
-    /// exactly, as with [`Self::to_vec`]; this does not record a gradient operation.
+    /// Reads the sole element (`torch.Tensor.item`), realizing pending work and copying device data
+    /// to the host.
+    ///
+    /// Any shape with exactly one element is accepted. `T` must match the dtype exactly, as
+    /// with [`Self::to_vec`]. Reading does not record a gradient operation.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Shape`] unless there is exactly one element, then the same
-    /// dtype, representation, device and realization errors as [`Self::to_vec`].
+    /// [`ErrorKind::Shape`] unless there is exactly one element, then the same dtype,
+    /// representation, device and realization errors as [`Self::to_vec`].
+    ///
+    /// # Examples
     ///
     /// ```
     /// # use train_station::{Tensor, TensorError};
@@ -60,21 +67,20 @@ impl Tensor {
         Ok(unsafe { lease.as_ptr().add(layout.byte_offset()).cast::<T>().read() })
     }
 
-    /// Copies logical elements in row-major order as `T`.
+    /// Copies the elements in row-major order into a `Vec<T>`.
     ///
-    /// Boolean tensors encode each element as byte `0` or `1` and are observed
-    /// with `T = `[`crate::Bool`]. Noncontiguous layouts are gathered using
-    /// strides. [`Self::host_read`] still requires a contiguous layout.
+    /// `T` must match the dtype exactly. Boolean tensors are observed with `T =`
+    /// [`Bool`](crate::Bool). Noncontiguous layouts are gathered through their strides,
+    /// unlike [`Self::host_read`], which requires a contiguous layout.
     ///
-    /// The returned vector is caller-owned memory, separate from the runtime's
-    /// pool budget. Use [`Self::logical_elements`] to stream native host values
-    /// without allocating a whole result vector.
+    /// The vector is caller-owned memory outside the runtime's pool budget. Use
+    /// [`Self::logical_elements`] to stream the values without allocating a whole vector.
     ///
     /// # Errors
     ///
-    /// Realization failure, dtype mismatch, or a representation that cannot be
-    /// copied as native `T`. Returns [`ErrorKind::Allocation`] if the logical
-    /// result exceeds vector capacity or its allocation fails.
+    /// [`ErrorKind::Dtype`] if `T` does not match the dtype or the dtype has no native host
+    /// representation, [`ErrorKind::Layout`] if the encoding cannot be copied as native `T`,
+    /// [`ErrorKind::Allocation`] if the vector cannot be allocated, and realization failures.
     pub fn to_vec<T: Element>(&self) -> Result<Vec<T>, TensorError> {
         if self.device().memory_domain() != MemoryDomain::Host {
             self.validate_native::<T>()?;
@@ -90,12 +96,13 @@ impl Tensor {
         native_values(&lease, layout)
     }
 
-    /// Native contiguous borrow of completed host storage as `[T]`.
+    /// Borrows the completed host storage as `[T]` without copying.
     ///
     /// # Errors
     ///
-    /// Realization failure, dtype/device mismatch, non-contiguous layout, or a
-    /// representation that cannot be borrowed as native `T`.
+    /// [`ErrorKind::Layout`] if the layout is not contiguous or the encoding cannot be
+    /// borrowed as native `T`, [`ErrorKind::Dtype`] if `T` does not match the dtype,
+    /// [`ErrorKind::Device`] if the storage is not host memory, and realization failures.
     pub fn host_read<T: Element>(&self) -> Result<HostRead<T>, TensorError> {
         if !self.layout().is_contiguous() {
             return Err(TensorError::new(

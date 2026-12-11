@@ -88,6 +88,7 @@ fn run_binary_packed<B: BinaryBody, E: LaneElement>(
 
     let configuration = call.configuration().unwrap_or(KernelConfiguration::OPAQUE);
     let workers = configuration.workers().max(1) as usize;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let mask = mask_tail(isa, configuration.tail());
     let span = PackedRange::<E>::from_inputs([left, right], &mut call.outputs()[0], (0, numel));
 
@@ -286,6 +287,7 @@ fn run_unary_packed<B: UnaryBody, E: LaneElement>(
 
     let configuration = call.configuration().unwrap_or(KernelConfiguration::OPAQUE);
     let workers = configuration.workers().max(1) as usize;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let mask = mask_tail(isa, configuration.tail());
     let span = PackedUnary::<E>::from_input(input, &mut call.outputs()[0]);
 

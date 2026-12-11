@@ -76,7 +76,7 @@ impl ConfigurationSet {
         debug_assert_eq!(admitted, CandidateAdmission::Admitted);
     }
 
-    /// Remove one stored schedule so a later [`Self::push`] can admit its replacement.
+    /// Removes one stored schedule so a later [`Self::push`] can admit its replacement.
     ///
     /// Returns the removed schedule. `None` means that name was not stored.
     pub fn prune(&mut self, name: &str) -> Option<KernelConfiguration> {

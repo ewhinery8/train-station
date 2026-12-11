@@ -12,8 +12,10 @@ use crate::runtime::admission::{
 };
 use crate::runtime::hardware::{HardwareProfile, PlacementPreference};
 
-/// Registered owner of outstanding grants on a shared or private executor.
-/// A registered ID never identifies a client of a later executor instance.
+/// Identifies a client registered on a [`CpuExecutor`](crate::CpuExecutor), the owner of its
+/// outstanding grants.
+///
+/// An id never identifies a client of a later executor instance.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct ClientId {
     executor: usize,
@@ -21,7 +23,7 @@ pub struct ClientId {
     generation: u64,
 }
 
-/// Production work outranks compilation/tuning yield.
+/// Priority class of an admission request; production work outranks tuning.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum AdmissionPriority {
     /// Work that serves the caller's result.
@@ -30,7 +32,7 @@ pub enum AdmissionPriority {
     Tuning = 1,
 }
 
-/// Client, team request, and production/tuning class for one admit.
+/// A request to admit a team of workers for one client at a given priority.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct AdmissionRequest {
     pub(in crate::runtime) client: ClientId,
@@ -108,7 +110,7 @@ impl AdmissionRequest {
         }
     }
 
-    /// Soft locality preference; legal remote/unknown workers remain eligible.
+    /// Sets a soft NUMA-node preference; workers on other or unknown nodes remain eligible.
     #[inline]
     #[must_use]
     pub const fn with_preferred_numa(mut self, node: Option<u32>) -> Self {
@@ -134,7 +136,7 @@ impl AdmissionRequest {
         self.requested
     }
 
-    /// Production or tuning class of the request.
+    /// Priority class of the request.
     #[inline]
     pub const fn priority(self) -> AdmissionPriority {
         self.priority

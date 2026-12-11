@@ -40,20 +40,23 @@ pub(crate) fn install_bitwise_not(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Out-of-place bitwise NOT.
+    /// Out-of-place bitwise NOT (`torch.bitwise_not`).
+    ///
+    /// Every bit of an integer flips; a Bool is logically negated.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`] or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for a dtype other than Bool or an integer;
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn bitwise_not(&self) -> Result<Self, TensorError> {
         self.apply(BitwiseNot)
     }
 
-    /// Snapshot in-place bitwise NOT. A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::bitwise_not`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::bitwise_not`].
+    /// As [`Tensor::bitwise_not`]. A failed call leaves `self` unchanged.
     pub fn bitwise_not_(&mut self) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.bitwise_not()?;
@@ -63,9 +66,12 @@ impl Tensor {
 
 impl std::ops::Not for &Tensor {
     type Output = Tensor;
+    /// Calls [`Tensor::bitwise_not`](crate::Tensor::bitwise_not).
+    ///
     /// # Panics
     ///
-    /// Panics at the caller with the `TensorError` kind and message when bitwise NOT fails.
+    /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if the
+    /// call fails.
     #[inline]
     #[track_caller]
     fn not(self) -> Tensor {
@@ -78,9 +84,12 @@ impl std::ops::Not for &Tensor {
 
 impl std::ops::Not for Tensor {
     type Output = Tensor;
+    /// Calls [`Tensor::bitwise_not`](crate::Tensor::bitwise_not).
+    ///
     /// # Panics
     ///
-    /// Panics at the caller with the `TensorError` kind and message when bitwise NOT fails.
+    /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if the
+    /// call fails.
     #[inline]
     #[track_caller]
     fn not(self) -> Tensor {

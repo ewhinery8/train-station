@@ -40,7 +40,10 @@ pub(super) const ADDCDIV: OperationIdentity = OperationIdentity {
     version: "1.0.0",
 };
 
-/// Out-of-place `addcdiv`. The default value is the integer `1`.
+/// Out-of-place `addcdiv` (`torch.addcdiv`): `self + value * t1 / t2`.
+///
+/// The default `value` is the integer `1`. Applied through [`Tensor::addcdiv`] and
+/// [`Tensor::addcdiv_scaled`].
 #[derive(Clone, Copy, Debug)]
 pub struct Addcdiv {
     value: AddcdivScalar,
@@ -142,21 +145,24 @@ pub(crate) fn install_addcdiv(builder: &mut RuntimeBuilder) -> Result<(), Tensor
 }
 
 impl Tensor {
-    /// `self + t1 / t2` (`torch.addcdiv` with `value=1`).
+    /// Out-of-place `self + t1 / t2` (`torch.addcdiv` with `value=1`).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Tensor::addcdiv_scaled`].
     #[inline]
     pub fn addcdiv(&self, t1: &Tensor, t2: &Tensor) -> Result<Self, TensorError> {
         self.addcdiv_scaled(t1, t2, 1i64)
     }
 
-    /// `self + (value * t1) / t2`.
+    /// Out-of-place `self + value * t1 / t2` (`torch.addcdiv`).
+    ///
+    /// `value` is an integer, float or complex scalar; see [`AddcdivScalar`] for how it promotes.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtypes
+    /// are not supported or cannot be promoted; [`ErrorKind::Device`] for a non-CPU operand.
     #[allow(
         clippy::too_many_arguments,
         reason = "addcdiv takes self, t1, t2 and the scalar value"
@@ -170,24 +176,24 @@ impl Tensor {
         self.apply_inputs(Addcdiv::new(value.into()), &[t1, t2])
     }
 
-    /// In-place `addcdiv` with `value=1`. Snapshot rebind: the target must not expand or change
-    /// dtype.
+    /// In-place [`Tensor::addcdiv`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or [`ErrorKind::Gradient`].
-    /// A failed update leaves the previous handle unchanged.
+    /// As [`Tensor::addcdiv_scaled_`].
     #[inline]
     pub fn addcdiv_(&mut self, t1: &Tensor, t2: &Tensor) -> Result<(), TensorError> {
         self.addcdiv_scaled_(t1, t2, 1i64)
     }
 
-    /// In-place `self + (value * t1) / t2`.
+    /// In-place [`Tensor::addcdiv_scaled`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or [`ErrorKind::Gradient`].
-    /// A failed update leaves the previous handle unchanged.
+    /// As [`Tensor::addcdiv_scaled`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result does not have `self`'s dtype, and [`ErrorKind::Gradient`]
+    /// if `self` is a requires-grad leaf while gradient recording is on. A failed call leaves
+    /// `self` unchanged.
     #[allow(
         clippy::too_many_arguments,
         reason = "addcdiv_ takes self, t1, t2 and the scalar value"

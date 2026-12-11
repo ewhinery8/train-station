@@ -20,8 +20,10 @@ pub enum PreparationOutcome {
     Declined(TuningDecline),
 }
 
-/// The result of one preparation. It promises neither resident workspace nor a
-/// completed production result; changed bindings and resources still recheck eligibility.
+/// The result of one preparation by [`Runtime::prepare_report`](crate::Runtime::prepare_report).
+///
+/// It promises neither resident workspace nor a completed production result; changed
+/// bindings and resources still recheck eligibility.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct PreparationReport {
     outcome: PreparationOutcome,
@@ -36,8 +38,8 @@ impl PreparationReport {
         }
     }
 
+    /// The outcome for the representative binding.
     #[inline]
-    /// Preparation result for the representative binding.
     pub const fn outcome(&self) -> PreparationOutcome {
         self.outcome
     }

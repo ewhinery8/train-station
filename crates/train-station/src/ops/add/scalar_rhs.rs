@@ -136,7 +136,7 @@ pub(crate) fn forward<const OP: u8>(
     })
 }
 
-/// Snapshot in-place scalar op. A dtype change is refused before `pilot`.
+/// In-place scalar op. A dtype change is refused before `pilot`.
 pub(crate) fn inplace<const OP: u8>(
     tensor: &mut Tensor,
     rhs: ScalarRhs,

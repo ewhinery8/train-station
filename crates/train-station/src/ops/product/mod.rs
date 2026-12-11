@@ -27,7 +27,7 @@ pub use kernels::cpu::{
     ProductCpuAvx2Kernel, ProductCpuAvx512Kernel, ProductCpuScalarKernel, ProductCpuSseKernel,
 };
 
-/// Product along the axes in [`ReduceOptions`].
+/// Product along the axes in [`ReduceOptions`] (`torch.prod`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Product {
     options: ReduceOptions,
@@ -40,13 +40,13 @@ const PRODUCT: OperationIdentity = OperationIdentity {
 
 impl Product {
     #[inline]
-    /// Builds the product reduction with the supplied axes and output policy.
+    /// The product reduction with the axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axis, keep-dimension and output dtype policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }
@@ -183,37 +183,40 @@ pub(crate) fn install_product(builder: &mut RuntimeBuilder) -> Result<(), Tensor
 }
 
 impl Tensor {
-    /// Product of every element.
+    /// Product of every element (`torch.prod`).
     ///
     /// # Errors
-    /// Same errors as [`Self::product_dims`].
+    ///
+    /// As for [`Self::product_dims`].
     pub fn product(&self) -> Result<Self, TensorError> {
         self.product_dims(&ReduceOptions::all())
     }
 
-    /// Product along one axis.
-    /// Use [`Self::product_dims`] for operation-specific options.
+    /// Product along one axis (`torch.prod` with `dim`).
+    ///
+    /// Use [`Self::product_dims`] for several axes or a dtype.
     ///
     /// # Errors
-    /// Same errors as [`Self::product_dims`].
+    ///
+    /// As for [`Self::product_dims`].
     pub fn product_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.product_dims(&ReduceOptions::new([dim], keepdim))
     }
 
-    /// Product along `options` (`prod` / `prod.dim_int`, CPU).
+    /// Product along the axes in `options` (`torch.prod`).
     ///
-    /// Empty `dims` reduces every axis. An empty reduced domain writes `1`.
+    /// Empty `dims` reduces every axis. An empty reduced domain gives `1`.
     /// Floating and complex outputs use the canonical multiply tree. Half inputs
     /// accumulate in F32 and round once to that half; `dtype=F32` keeps the F32
-    /// total. Complex output retains the input dtype and multiplies a nonfinite singleton
-    /// by the complex identity. Integers of at most 64 bits, Bool
-    /// included, widen to I64 as ATen promotes them to `kLong` (128-bit integers retain their width)
-    /// and multiply modulo the result width.
+    /// total. Complex output keeps the input dtype. Integers of at most 64 bits,
+    /// Bool included, widen to I64 as ATen promotes them to `kLong` (128-bit
+    /// integers keep their width) and multiply modulo the result width.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an axis outside the rank, [`ErrorKind::Shape`]
-    /// for a duplicate axis, or [`ErrorKind::Dtype`] / [`ErrorKind::Device`].
+    /// [`ErrorKind::Index`] for an axis outside the rank. [`ErrorKind::Shape`] for a
+    /// duplicate axis. [`ErrorKind::Dtype`] or [`ErrorKind::Device`] for an unsupported
+    /// dtype or device.
     pub fn product_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         if let Some(dtype) = options.dtype() {
             return crate::ops::sum::kernels::dtyped::apply::<

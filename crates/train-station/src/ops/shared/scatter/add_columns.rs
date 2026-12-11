@@ -43,7 +43,7 @@ pub(crate) struct ColumnRequest<'a> {
 ///
 /// # Errors
 ///
-/// [`crate::ErrorKind::Index`] for the lowest-position index outside the
+/// [`ErrorKind::Index`](crate::ErrorKind::Index) for the lowest-position index outside the
 /// parent's `dim` axis, identical for every team size. The checkout is
 /// released unpublished.
 pub(crate) fn scatter_add_columns(request: ColumnRequest<'_>) -> Result<Tensor, TensorError> {

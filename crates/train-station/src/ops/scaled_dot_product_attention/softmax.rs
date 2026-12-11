@@ -34,6 +34,7 @@ impl Tile {
     }
 
     /// Whether a row's keys are adjacent: a query-major tile, or any tile of one row.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(super) const fn query_major(&self) -> bool {
         self.key_stride == size_of::<f32>() as isize

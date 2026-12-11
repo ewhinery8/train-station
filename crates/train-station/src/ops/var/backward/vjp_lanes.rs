@@ -4,6 +4,7 @@
 //! when a whole-tensor reduction has a nonpositive degree of freedom: the same two IEEE
 //! operations at every width, never an FMA, with canonical NaNs. Strided rows stay scalar.
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::canonical::CanonicalFloat;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lane_ops::LaneElement;
@@ -54,6 +55,7 @@ pub(in crate::ops::var) fn write_row<E: MomentStorage>(
     center: MomentCenter<E::Float>,
     isa: Option<Isa>,
 ) {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let extent = row.source().plan.reduced_extent();
 
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]

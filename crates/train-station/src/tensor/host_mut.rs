@@ -13,21 +13,21 @@ use crate::runtime::MemoryDomain;
 use crate::tensor::Tensor;
 
 impl Tensor {
-    /// Advanced no-grad mutable host access to initialized contiguous native elements.
+    /// Runs `body` with mutable access to the tensor's elements, outside gradient tracking.
     ///
-    /// Realizes the value after gradient and host-native checks, propagating any
-    /// producer failure. May then copy into unique storage, preserving the layout
-    /// and source aliases.
-    /// The body sees every current element; partial writes remain if it panics.
-    /// Boolean writes normalize nonzero bytes to `1` on return and unwind,
-    /// including through alternate native element bindings of the same identity.
-    /// An unwind guard advances leaf generation even on panic, preserving its
-    /// published gradient.
+    /// Realizes the value first, propagating any producer failure, and copies it into unique
+    /// storage when the storage is shared; the layout is preserved. `body` sees every current
+    /// element, and its partial writes remain if it panics. Boolean writes normalize nonzero
+    /// bytes to `1` on return and on unwind. A leaf's generation advances even on panic,
+    /// keeping its published gradient.
+    ///
+    /// The tensor must be a host-native, contiguous tensor and `T` must match its dtype.
     ///
     /// # Errors
     ///
-    /// Grad mode enabled, tracked nonleaf, stale leaf, realization failure, or
-    /// host-native contiguous preconditions fail.
+    /// [`ErrorKind::Gradient`] if grad mode is enabled, the tensor is a tracked nonleaf or the
+    /// leaf is stale. [`ErrorKind::Dtype`], [`ErrorKind::Layout`] or [`ErrorKind::Device`] if
+    /// it is not host-native contiguous storage of `T`, and realization failures.
     pub fn host_write<T: Element, R>(
         &mut self,
         body: impl FnOnce(&mut [T]) -> R,
@@ -35,19 +35,17 @@ impl Tensor {
         self.mutate_host(true, body)
     }
 
-    /// Expert no-grad host write into already completed, exclusive storage.
+    /// Like [`Self::host_write`], but only for storage that is already completed and
+    /// exclusive.
     ///
-    /// Never realizes the value or checks out an element buffer. Deferred,
-    /// pending, uninitialized, failed or shared storage is refused without calling
-    /// `body`. An already-failed value returns [`ErrorKind::Allocation`]; use
-    /// [`Self::eval`] or [`Self::host_write`] to retrieve the producer's error.
-    /// Boolean bytes are normalized as in [`Self::host_write`], also on unwind.
+    /// Never realizes the value or allocates an element buffer. Deferred, pending,
+    /// uninitialized, failed or shared storage is refused without calling `body`. Use
+    /// [`Self::eval`] or [`Self::host_write`] to retrieve a failed value's producer error.
     ///
     /// # Errors
     ///
-    /// Gradient and host-native preconditions are checked as in [`Self::host_write`]
-    /// before returning [`ErrorKind::Allocation`] for storage that is not both
-    /// completed and exclusive.
+    /// The gradient and host-native checks of [`Self::host_write`], then
+    /// [`ErrorKind::Allocation`] for storage that is not both completed and exclusive.
     pub fn try_write<T: Element, R>(
         &mut self,
         body: impl FnOnce(&mut [T]) -> R,

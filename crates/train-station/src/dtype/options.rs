@@ -4,10 +4,11 @@ use std::hash::{Hash, Hasher};
 
 use crate::dtype::{Dtype, F32_DTYPE};
 
-/// Options for constructors that take more than the default F32 element.
+/// Dtype and device for the `*_with` constructors, such as
+/// [`Tensor::zeros_with`](crate::Tensor::zeros_with).
 ///
-/// An omitted device uses the entered runtime's constructor placement.
-/// [`Default`] is F32, so `TensorOptions::default()` matches the plain constructors.
+/// An omitted device uses the runtime's default device. [`Default`] is F32, so
+/// `TensorOptions::default()` matches the plain constructors.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TensorOptions {
     pub(crate) dtype: &'static Dtype,
@@ -16,7 +17,7 @@ pub struct TensorOptions {
 
 impl TensorOptions {
     #[inline]
-    /// Selects a dtype while inheriting constructor placement from the entered runtime.
+    /// Selects `dtype` on the runtime's default device.
     pub const fn new(dtype: &'static Dtype) -> Self {
         Self {
             dtype,
@@ -25,26 +26,26 @@ impl TensorOptions {
     }
 
     #[inline]
-    /// Element representation selected for construction.
+    /// Selected dtype.
     pub const fn dtype(self) -> &'static Dtype {
         self.dtype
     }
 
     #[inline]
-    /// Explicit device, or `None` to inherit the entered runtime's placement.
+    /// Explicit device, or `None` for the runtime's default device.
     pub const fn device(self) -> Option<crate::DeviceInstance> {
         self.device
     }
 
     #[inline]
-    /// Replaces the element representation.
+    /// Replaces the dtype.
     pub const fn with_dtype(mut self, dtype: &'static Dtype) -> Self {
         self.dtype = dtype;
         self
     }
 
     #[inline]
-    /// Overrides the entered runtime's constructor placement.
+    /// Places the tensor on `device` instead of the runtime's default device.
     pub const fn with_device(mut self, device: crate::DeviceInstance) -> Self {
         self.device = Some(device);
         self

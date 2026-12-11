@@ -12,13 +12,15 @@ use crate::{Element, OperationKey, Tensor, TensorError, TensorOptions};
 mod values;
 use values::Values;
 
-/// Typed half-open range. A step pointing away from the end produces an empty tensor.
-/// Zero and nonfinite steps or endpoints error. Integer arithmetic is exact through 128 bits;
-/// floating values use `start + index * step` in F64 then round to the output dtype.
-/// When the product alone overflows, explicit F64 `mul_add` avoids a false intermediate
-/// overflow. Index zero preserves the start bits.
-/// Native integer output remains exact; explicit floating output may round adjacent integers
-/// to the same value. Bool and complex ranges are not defined.
+/// Typed half-open range `[start, end)` with a step (`torch.arange`).
+///
+/// A step pointing away from the end gives an empty tensor; a zero or nonfinite step or
+/// endpoint is an error. Integer arithmetic is exact through 128 bits. Floating values are
+/// `start + index * step`, computed in F64 and rounded once to the output dtype; the first
+/// element keeps the bits of `start`. Explicit floating output may round adjacent integers to
+/// the same value. Bool and complex ranges are not defined.
+///
+/// Build a tensor with [`Tensor::arange`] or [`Tensor::arange_with`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Arange<T: Element> {
     pub(crate) start: T,
@@ -123,16 +125,36 @@ impl Construct for ArangeOperation {
 }
 
 impl Tensor {
-    /// Range of the native dtype `T`; use [`Self::arange_with`] for explicit output rounding.
+    /// Range of the native dtype `T` (`torch.arange`); use [`Self::arange_with`] to choose the
+    /// output dtype or device.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::arange_with`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use train_station::{Arange, Tensor, TensorError};
+    /// let range = Tensor::arange(Arange::new(0i64, 10, 3))?;
+    /// assert_eq!(range.to_vec::<i64>()?, [0, 3, 6, 9]);
+    /// # Ok::<(), TensorError>(())
+    /// ```
     pub fn arange<T: Element>(spec: Arange<T>) -> Result<Self, TensorError> {
         Self::arange_with(spec, TensorOptions::new(T::descriptor()))
     }
 
-    /// Typed range in an explicit built-in real/integer dtype. Unrepresentable integer output
-    /// errors before creating a tensor; floating output rounds once from the typed value.
-    /// `options.device`, when set, places the result like [`Self::zeros_with`]: the registered
-    /// CPU is identity, another registered device receives a copy and an unregistered device is
-    /// [`ErrorKind::Device`]. Value and dtype errors are reported before placement.
+    /// Typed range in an explicit built-in real or integer dtype (`torch.arange`).
+    ///
+    /// Floating output rounds once from the typed value. `options.device`, when set, places the
+    /// result like [`Self::zeros_with`]: the registered CPU is the identity, another registered
+    /// device receives a copy. Value and dtype errors are reported before placement.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] for a zero or nonfinite step or endpoint, a count that overflows, or a
+    /// value an integer output dtype cannot represent. [`ErrorKind::Dtype`] if `options.dtype` is
+    /// not a built-in real or integer dtype. [`ErrorKind::Device`] for an unregistered device.
     pub fn arange_with<T: Element>(
         spec: Arange<T>,
         options: TensorOptions,

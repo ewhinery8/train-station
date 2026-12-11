@@ -24,7 +24,7 @@ pub use kernels::cpu::{
     SoftmaxCpuAvx2Kernel, SoftmaxCpuAvx512Kernel, SoftmaxCpuScalarKernel, SoftmaxCpuSseKernel,
 };
 
-/// Softmax along one axis. `dim` is the wrapped PyTorch axis, including a negative index.
+/// Softmax along one axis (`torch.softmax`); a negative `dim` counts from the end.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Softmax {
     dim: i64,
@@ -37,7 +37,7 @@ const SOFTMAX: OperationIdentity = OperationIdentity {
 
 impl Softmax {
     #[inline]
-    /// Selects the axis for softmax; negative dimensions wrap at application.
+    /// Softmax along `dim`.
     pub const fn new(dim: isize) -> Self {
         Self { dim: dim as i64 }
     }
@@ -142,7 +142,12 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Softmax along an axis with an optional computation and result dtype.
+    /// Softmax along `options.dim()`, optionally computed in and returned as a given dtype
+    /// (`torch.softmax`).
+    ///
+    /// # Errors
+    ///
+    /// As for [`Tensor::softmax`].
     pub fn softmax_with(&self, options: &crate::tensor::AxisOptions) -> Result<Self, TensorError> {
         if let Some(dtype) = options.dtype() {
             let axes = crate::ReduceOptions::new([options.dim()], false);
@@ -154,16 +159,17 @@ impl Tensor {
         self.softmax(options.dim())
     }
 
-    /// Stable softmax along `dim` (`softmax.int`, F32/F64/F16/BF16 CPU). The output shape matches `self`.
+    /// Numerically stable softmax along `dim` (`torch.softmax`) on F32, F64, F16 and BF16.
     ///
-    /// Half inputs accumulate in F32 and round once to their input dtype.
-    /// A finite singleton axis is 1. A NaN, `+Inf`, or all-`-Inf` row is NaN.
-    /// An empty axis writes no elements.
+    /// The output has the shape of `self`. Half inputs accumulate in F32 and round once to
+    /// their input dtype. A finite singleton axis gives 1. A row containing NaN or `+Inf`,
+    /// or one that is all `-Inf`, gives NaN. An empty axis writes no elements.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] when `dim` is out of range, or [`ErrorKind::Dtype`],
-    /// [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Index`] when `dim` is out of range. [`ErrorKind::Dtype`] or
+    /// [`ErrorKind::Device`] for an unsupported dtype or device. [`ErrorKind::Shape`] for
+    /// an invalid shape.
     pub fn softmax(&self, dim: isize) -> Result<Self, TensorError> {
         self.apply(Softmax::new(dim))
     }

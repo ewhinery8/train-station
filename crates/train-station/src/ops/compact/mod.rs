@@ -162,7 +162,7 @@ pub(crate) fn install_compact(builder: &mut RuntimeBuilder) -> Result<(), Tensor
 }
 
 impl Tensor {
-    /// Packed copy into a fresh exact-size allocation.
+    /// Copies this tensor into a fresh packed allocation of exact size.
     ///
     /// Unlike [`Tensor::contiguous`], this does not return `self` when the
     /// layout is already packed, and it does not keep an oversized size-class

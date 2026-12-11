@@ -11,7 +11,9 @@
 #![allow(clippy::excessive_precision)]
 #![allow(clippy::min_ident_chars)]
 
-use super::poly::{exponent_delta_bits, scale_pow2, scale_pow2_fast};
+#[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
+use super::poly::exponent_delta_bits;
+use super::poly::{scale_pow2, scale_pow2_fast};
 use crate::ops::shared::lanes::{LaneMask, Lanes};
 
 /// `ln(2)` split so `LN2_HI + LN2_LO` recovers the exact constant under FMA reduction.
@@ -164,6 +166,7 @@ pub(crate) fn exp_finite<L: Lanes>(x: L) -> L {
 /// `n >= -125` the series, which lies in `[0.5, 2)`, stays normal under `2^n`: the scaling is
 /// exact and is one add on the exponent field, the same value the two factors of
 /// [`scale_pow2_fast`] produce.
+#[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn exp_nonpositive<L: Lanes>(x: L) -> L {
     let (r, n) = reduce_ln2(x);
@@ -181,6 +184,7 @@ pub(crate) fn exp_nonpositive<L: Lanes>(x: L) -> L {
 /// Such lanes need neither the overflow nor the NaN selection. A lane below the underflow
 /// bound is `+0.0`: it is raised as `exp(0)` and cleared, so a masked (`-inf`) lane does
 /// not send its vector to the out-of-range exponent path.
+#[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn exp_lanes_nonpositive<L: Lanes>(x: L) -> L {
     let below = x.cmplt(L::splat(EXP_UNDERFLOW));

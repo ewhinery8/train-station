@@ -127,7 +127,7 @@ impl Differentiation for Stack {
     }
 }
 
-/// CPU stack kernel; `ISA` selects scalar (0), SSE2 (1), or AVX2 (2) tiles.
+/// CPU kernel for [`Tensor::stack`]; `ISA` selects scalar (0), SSE2 (1) or AVX2 (2) tiles.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct StackCpuKernel<const ISA: u8 = 0>;
 
@@ -203,14 +203,30 @@ pub(crate) fn install_stack(builder: &mut RuntimeBuilder) -> Result<(), TensorEr
 }
 
 impl Tensor {
-    /// Stack equal shapes on a new axis at `dim`, promoting to a common dtype.
+    /// Stacks tensors of equal shape along a new axis at `dim` (`torch.stack`).
+    ///
+    /// The inputs are promoted to a common dtype. Unlike [`Tensor::concatenate`], the
+    /// output has one more axis than the inputs.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Shape`] for an empty list or unequal shapes.
-    /// [`ErrorKind::Index`] for `dim`;
-    /// [`ErrorKind::Device`] for non-CPU inputs; [`ErrorKind::Dtype`] for an
-    /// unsupported common dtype.
+    /// [`ErrorKind::Index`] if `dim` is out of range.
+    /// [`ErrorKind::Device`] for non-CPU inputs.
+    /// [`ErrorKind::Dtype`] for an unsupported common dtype.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let a = Tensor::from_slice(&[1.0_f32, 2.0])?;
+    /// let b = Tensor::from_slice(&[3.0_f32, 4.0])?;
+    /// let stacked = Tensor::stack(&[&a, &b], 0)?;
+    /// assert_eq!(stacked.shape(), &[2, 2]);
+    /// assert_eq!(stacked.to_vec::<f32>()?, vec![1.0, 2.0, 3.0, 4.0]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn stack(tensors: &[&Tensor], dim: isize) -> Result<Self, TensorError> {
         let first = tensors
             .first()

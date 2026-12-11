@@ -1,24 +1,19 @@
-//! Optional generated fusion for strict F32 Add/Mul chains on a CUDA context, registered
-//! through the typed generator contract.
+//! Generated fusion of strict F32 Add/Mul chains on a CUDA context.
 //!
-//! At [`crate::Runtime::compile`] time the generator recognizes the bound region,
-//! emits PTX ([`crate::cuda::fused::ptx`]), loads it through the driver JIT into an owned module
-//! and hands core a `DeviceEntry` that launches it. Applying only guards and launches.
-//! Anything else (another operation, dtype, device, layout, numerics, or a module that will
-//! not load) declines or fails at compile time, and core runs the complete unfused device
-//! expression. A failure after the launch started is terminal and never replayed.
+//! At [`crate::Runtime::compile`] the generator recognizes the region, emits PTX
+//! ([`crate::cuda::fused::ptx`]), loads it through the driver's JIT and returns an entry that
+//! launches it. Any region it does not serve is declined, and the runtime keeps the unfused
+//! device expression. A failure after the launch started is terminal and never replayed.
 //!
-//! The entry publishes up to eight (block, width) schedules to core's bounded tuning. Every
-//! distinct block is one module loaded at compile time (tail elision depends on the block),
-//! so each schedule is launchable before any trial begins; a candidate module the driver
-//! rejects is pruned, the default's failure fails the generation.
+//! The entry offers up to eight (block, width) schedules to tuning. Every distinct block is one
+//! module loaded at compile time, so each schedule is launchable before the first trial; a
+//! candidate module the driver rejects is dropped, while a failure of the default fails the
+//! generation.
 //!
-//! Exact variants bake the element count; the shape variant takes it at launch. Either
-//! way the host chooses the vector entry from the actual input and output pointers: width
-//! two needs eight-byte alignment, widths four and eight need 16-byte alignment, and at
-//! least one full thread's elements must exist. Otherwise it selects the scalar entry.
-//! Tracked inputs expand to the ordinary composition in core, so this code never sees a
-//! recording call.
+//! At launch the host picks the vector width from the actual pointers: width two needs
+//! eight-byte alignment, widths four and eight need 16-byte alignment, and at least one full
+//! thread's elements must exist; otherwise it runs the scalar entry. Inputs that require
+//! gradients expand to the ordinary composition before reaching this generator.
 use std::any::Any;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -44,12 +39,15 @@ const PRIORITY: i32 = 400;
 /// Estimate (not a measurement) of machine code the driver keeps resident per module,
 /// charged on top of the PTX text against the compile byte limit.
 const RESIDENT_ESTIMATE: usize = 4096;
-/// Opt-in provider that emits PTX for strict F32 Add/Mul chains on one CUDA context.
+/// Fuses chains of F32 Add and Mul into one generated kernel on a CUDA context.
 ///
-/// Install it after the [`CudaProvider`] it was made from. A runtime without it, a region
-/// outside the table and any load failure run the ordinary device kernels.
-/// Clones of that CUDA provider share its native context; independently created providers
-/// have distinct identities even when their diagnostic labels are equal.
+/// At [`Runtime::compile`], a linear chain of 1 to 8 F32 `add`/`mul` nodes over at most four
+/// equal-shape contiguous operands becomes one kernel, bit-identical to the ordinary kernels.
+/// Any other region, dtype, layout or numerics, and any module the driver fails to load, runs
+/// on the ordinary device kernels instead.
+///
+/// Install it after the [`CudaProvider`] it was created from. On targets without native CUDA
+/// support every constructor returns [`ErrorKind::Device`].
 #[derive(Clone, Debug)]
 pub struct CudaFusedProvider {
     context: Arc<Context>,
@@ -60,7 +58,8 @@ pub struct CudaFusedProvider {
 }
 
 impl CudaFusedProvider {
-    /// Process-local generator ownership for this native context.
+    /// The process-local identity this provider's generator is registered under. It identifies
+    /// the CUDA context.
     #[inline]
     pub fn provider_identity(&self) -> ProviderIdentity {
         ProviderIdentity::of::<Self>("1.0.0")
@@ -68,8 +67,11 @@ impl CudaFusedProvider {
             .with_portable_name("train-station::cuda-fused")
     }
 
+    /// Creates a fused provider for the context of `provider`, with default [`FusedOptions`].
+    ///
     /// # Errors
-    /// Driver failure while reading the device capability.
+    /// [`ErrorKind::Device`] if the driver fails to report the device's capability or the
+    /// driver version.
     pub fn try_new(provider: &CudaProvider) -> Result<Self, TensorError> {
         let context = Arc::clone(&provider.context);
         let (mut device, mut driver) = (0, 0);
@@ -114,8 +116,11 @@ impl CudaFusedProvider {
         })
     }
 
+    /// Sets the launch options.
+    ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] for a block or width outside the named set.
+    /// [`ErrorKind::Catalog`] if the block is not 128, 256, 512 or 1024, or the width is not
+    /// 1, 2, 4 or 8.
     pub fn options(mut self, options: FusedOptions) -> Result<Self, TensorError> {
         if !options.valid() {
             return Err(TensorError::new(
@@ -127,34 +132,33 @@ impl CudaFusedProvider {
         Ok(self)
     }
 
-    /// Counts generator requests, modules and launches in `probe`.
+    /// Records generator requests, modules and launches in `probe`.
     #[must_use]
     pub fn with_probe(mut self, probe: Arc<FusedProbe>) -> Self {
         self.probe = Some(probe);
         self
     }
 
-    /// Serves requests from a build-produced [`Artifact`] (the same emitter, chain and
-    /// schedules, produced ahead of time): when its manifest matches the request, its stored
-    /// PTX is handed to the driver and nothing is emitted. Artifact construction or parsing
-    /// already proved that every full body is the approved emission; installing it does
-    /// not repeat that verification. A request the manifest does not serve is recorded in
-    /// the probe and then emitted at compile time, or declined when
-    /// [`FusedOptions::with_runtime_emission`] is off. Guards, generator identity and
-    /// fallback are those of runtime emission.
+    /// Serves requests from a build-produced [`Artifact`]. When its manifest matches a request,
+    /// the stored PTX goes to the driver and nothing is emitted. A request it does not serve is
+    /// counted in the probe, then emitted at compile time or, when
+    /// [`FusedOptions::with_runtime_emission`] is off, declined.
+    ///
+    /// An artifact is verified when it is built or parsed; installing it does not verify it
+    /// again.
     #[must_use]
     pub fn with_artifact(mut self, artifact: Artifact) -> Self {
         self.artifact = Some(Arc::new(artifact));
         self
     }
 
-    /// The headline definition: `(input0 + input1) * input2` over three F32 operands of
-    /// this context with one runtime label per axis. The generator recognizes any chain
-    /// of the table by structure; this is the one this provider publishes.
+    /// The fusion definition `(input0 + input1) * input2` over three F32 operands of this
+    /// context, each of rank `rank` with runtime-sized dimensions. The generator recognizes any
+    /// supported chain by structure; this is the one definition the provider publishes.
     ///
     /// # Errors
-    /// [`ErrorKind::Catalog`] when rank exceeds the default fusion rank budget,
-    /// checked before allocating dimensions, or other definition-building failures.
+    /// [`ErrorKind::Catalog`] if `rank` exceeds the fusion rank limit or the definition cannot
+    /// be built.
     pub fn definition(&self, runtime: &Runtime, rank: usize) -> Result<Fusion, TensorError> {
         let mut builder = Fusion::builder(runtime);
 
@@ -178,8 +182,7 @@ impl CudaFusedProvider {
         builder.finish(&[product])
     }
 
-    /// Derives the definition and compiles it with the default options (a guarded shape
-    /// variant with the default minimum size).
+    /// Builds [`Self::definition`] for `rank` and compiles it with default compile options.
     ///
     /// # Errors
     /// The errors of [`Self::definition`] and [`Runtime::compile`].

@@ -323,13 +323,14 @@ unsafe fn add_window<T: Copy + Add<Output = T>>(
 /// # Safety
 /// `lanes.0` contiguous lanes of `lanes.1` bytes are in range at both bases and do not overlap.
 unsafe fn add_lanes(job: &Job<'_>, bases: (*mut u8, *const u8), lanes: (usize, usize)) {
-    let (destination, source) = bases;
     let (count, lane_bytes) = lanes;
 
     let minimum = if lane_bytes == 8 { 2 } else { 4 };
     if count >= minimum && job.vector != VectorWidth::Scalar {
         #[cfg(target_arch = "x86_64")]
         {
+            let (destination, source) = bases;
+
             // SAFETY: forwarded span; the vector width was selected from host features.
             unsafe {
                 super::kernels::rows_x86::add_contiguous(

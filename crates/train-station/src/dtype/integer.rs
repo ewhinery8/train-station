@@ -65,7 +65,7 @@ integer_dtype!(
     I64_DTYPE,
     i64,
     "i64",
-    "Built-in 64-bit two's-complement dtype. Native host element is [`i64`].\n\nIndex storage for arg reductions and the element of integer tensors."
+    "Built-in 64-bit two's-complement dtype. Native host element is [`i64`].\n\nIt is the index dtype of the arg reductions."
 );
 integer_dtype!(
     U64_DTYPE,

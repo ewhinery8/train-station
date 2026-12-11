@@ -4,14 +4,17 @@ use crate::operation::shape::fits_target;
 use crate::tensor::Tensor;
 
 impl Tensor {
-    /// Sum broadcast axes to `size`, preserving differentiation history.
-    /// The target must broadcast to exactly this tensor's shape. Equal non-scalar
-    /// shapes return a handle to the same value. A scalar target uses `sum`;
-    /// other reductions use `sum_dims`, including their integer promotion rules.
+    /// Sums the broadcast axes down to shape `size` (`torch.Tensor.sum_to_size`), recording
+    /// gradient history.
+    ///
+    /// `size` must broadcast to exactly this tensor's shape. An equal shape returns a handle
+    /// to the same value; an empty `size` is [`Self::sum`]; any other target reduces with
+    /// [`Self::sum_dims`], including its integer promotion rules.
     ///
     /// # Errors
-    /// `Shape` for a target that cannot broadcast to the source; otherwise the
-    /// ordinary reduction or view errors for this dtype, device and runtime.
+    ///
+    /// [`ErrorKind::Shape`] if `size` cannot broadcast to this tensor's shape; otherwise the
+    /// errors of the underlying reduction and reshape.
     pub fn sum_to_size(&self, size: &[usize]) -> Result<Self, TensorError> {
         if !fits_target(size, self.shape()) {
             return Err(TensorError::new(

@@ -17,7 +17,7 @@ const STD: OperationIdentity = OperationIdentity {
     version: "1.0.0",
 };
 
-/// Standard deviation along [`VarOptions`].
+/// Standard deviation along the axes in [`VarOptions`] (`torch.std`).
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Std {
     options: VarOptions,
@@ -25,13 +25,13 @@ pub struct Std {
 
 impl Std {
     #[inline]
-    /// Captures the standard-deviation axes, correction and output shape policy.
+    /// Standard deviation with the axes, correction and keep-dimension flag in `options`.
     pub fn new(options: VarOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axes, correction and keep-dimension policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &VarOptions {
         &self.options
     }
@@ -112,37 +112,42 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Sample standard deviation of every element (correction 1).
+    /// Sample standard deviation of every element (`torch.std`, correction 1).
     ///
     /// # Errors
-    /// Same errors as [`Self::std_dims`].
+    ///
+    /// As for [`Self::std_dims`].
     pub fn std(&self) -> Result<Self, TensorError> {
         self.std_dims(&VarOptions::new([], false, 1))
     }
 
-    /// Sample standard deviation along one axis (correction 1).
-    /// Use [`Self::std_dims`] to choose a correction.
+    /// Sample standard deviation along one axis (`torch.std` with `dim`, correction 1).
+    ///
+    /// Use [`Self::std_dims`] to choose the axes and the correction.
     ///
     /// # Errors
-    /// Same errors as [`Self::std_dims`].
+    ///
+    /// As for [`Self::std_dims`].
     pub fn std_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.std_dims(&VarOptions::new([dim], keepdim, 1))
     }
 
-    /// Standard deviation along `options` (`std.correction`, real floating CPU).
+    /// Standard deviation along the axes in `options` (`torch.std`).
     ///
-    /// F64 computes in F64; half computes in F32 and rounds once to the input dtype.
-    /// The square root of the accumulated variance is taken before publication, so half
-    /// variance cannot overflow during an intermediate half store. When `n <= correction`,
-    /// the result is +Inf for a positive sum of squares and NaN otherwise.
-    /// The gradient is `std_backward`: the variance
-    /// gradient of the cotangent `seed / (2 * std)`, zero where `std` is zero, so it is NaN at
-    /// `n == correction` over a spread row and zero over an axis at `n < correction`.
+    /// Defined for real floating dtypes. F64 computes in F64; half computes in F32 and rounds once
+    /// to the input dtype. The square root of the variance is taken before the half rounding, so a
+    /// half variance cannot overflow in between. With `n` elements per reduced lane,
+    /// `n <= correction` gives +Inf for a positive sum of squares and NaN otherwise. The gradient
+    /// is the variance gradient of `grad / (2 * std)`, where `grad` is the incoming gradient, and
+    /// zero where `std` is zero. It is therefore NaN at `n == correction` over a spread lane and
+    /// zero when `n < correction`.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] for an axis outside the rank, [`crate::ErrorKind::Shape`]
-    /// for a duplicate axis, or [`crate::ErrorKind::Dtype`] / [`crate::ErrorKind::Device`].
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a duplicate axis.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported dtype or device.
     pub fn std_dims(&self, options: &VarOptions) -> Result<Self, TensorError> {
         self.apply(Std::new(options.clone()))
     }

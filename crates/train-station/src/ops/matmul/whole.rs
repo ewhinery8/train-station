@@ -45,6 +45,12 @@ pub(crate) struct Transposition<T> {
 unsafe impl<T> Sync for Transposition<T> {}
 
 /// One unit of driver work on a run's matrix. Extents are `(first, count)`.
+// Only the x86 whole-product driver reads the payloads; gating the variants would touch every
+// construction site.
+#[cfg_attr(
+    not(any(target_arch = "x86", target_arch = "x86_64")),
+    allow(dead_code)
+)]
 pub(crate) enum Step<'a, T: GemmElement> {
     /// Asks whether the path runs this call's steps; nothing is read or written.
     Probe(&'a GemmRun<T>),

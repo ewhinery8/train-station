@@ -1,11 +1,13 @@
-//! Boundary failures for tensors.
+//! The error type returned by fallible tensor operations.
 
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 
-/// Owned sendable failure from validation, execution, allocation, catalog, layout, or gradient.
+/// Error returned by fallible tensor operations, with an [`ErrorKind`] and a diagnostic message.
 ///
-/// Never retains a tensor or owner cell.
+/// It owns its message and keeps no tensor or runtime alive, so it is `Send + Sync` and can
+/// be returned across threads. [`Display`] prints the message; match on [`Self::kind`] to
+/// handle a class of failures.
 #[derive(Clone, Debug)]
 pub struct TensorError {
     kind: ErrorKind,
@@ -13,7 +15,7 @@ pub struct TensorError {
 }
 
 impl TensorError {
-    /// Creates an owned classified failure with the supplied message.
+    /// Creates an error of the given kind with `message`.
     pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
@@ -62,13 +64,13 @@ impl TensorError {
     }
 
     #[inline]
-    /// Classification of this failure.
+    /// Classification of this error.
     pub const fn kind(&self) -> ErrorKind {
         self.kind
     }
 
     #[inline]
-    /// Diagnostic message supplied at the failure boundary.
+    /// Diagnostic message.
     pub fn message(&self) -> &str {
         &self.message
     }
@@ -138,7 +140,8 @@ pub enum ErrorKind {
     Catalog,
     /// Index or axis was out of range.
     Index,
-    /// Detached value transport is tracked or incompatible with its destination.
+    /// A [`Transfer`](crate::Transfer) was refused: the tensor tracks gradients, or the
+    /// destination runtime lacks its dtype or device.
     Transfer,
 }
 

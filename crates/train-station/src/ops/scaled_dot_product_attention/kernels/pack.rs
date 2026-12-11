@@ -82,6 +82,7 @@ pub(in crate::ops::scaled_dot_product_attention) unsafe fn scaled_rows(
     pack: (f32, *mut f32),
 ) {
     let (scale, out) = pack;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let adjacent = source.matrix.column == size_of::<f32>() as isize;
 
     for row in 0..source.rows {
@@ -142,6 +143,7 @@ pub(in crate::ops::scaled_dot_product_attention) unsafe fn scaled_transposed(
     pack: Transposed,
 ) {
     let (scale, out, lanes) = pack;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let adjacent = source.matrix.column == size_of::<f32>() as isize;
 
     let whole_columns = match isa {

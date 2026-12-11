@@ -95,7 +95,7 @@ impl AllocationRequest {
     }
 }
 
-/// Arc-shared host and device reuse cache.
+/// Shared reuse cache for host and device backing.
 ///
 /// Ready retention and backing follow [`MemoryPolicy`]. The default is
 /// [`MemoryPolicy::DEFAULT`]: unbounded backing and a 64 MiB cache.
@@ -116,9 +116,8 @@ impl AllocationRequest {
 ///   alive, including rejected returns and incompatible or failed cache takes.
 ///   Header destruction does not prove physical release of foreign backing or
 ///   an unconfirmed VM release. Pool shutdown is outside these event counters.
-///
-/// `classes` ends on a cache line. Charge counters and event shards follow
-/// on their own lines so probes and statistics do not share slot lines.
+// `classes` ends on a cache line. Charge counters and event shards follow
+// on their own lines so probes and statistics do not share slot lines.
 #[repr(C)]
 pub struct Pool {
     classes: [Bowl; CLASS_COUNT],
@@ -180,7 +179,7 @@ impl Pool {
         Self::from_policy(MemoryPolicy::with_limits(usize::MAX, cache_cap))
     }
 
-    /// Exclusive host buffer: cache take, or a fresh class-sized / exact alloc.
+    /// Checks out an exclusive host buffer, reusing a cached block or allocating a new one.
     ///
     /// # Errors
     ///

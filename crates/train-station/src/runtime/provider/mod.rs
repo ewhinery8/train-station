@@ -3,8 +3,10 @@
 use std::any::TypeId;
 use std::hash::{Hash, Hasher};
 
-/// In-process provider identity: Rust type, semantic version and optional instance.
-/// Portable timing metadata does not change equality or hashing for ownership/force.
+/// Process-local identity of a [`Provider`](crate::Provider): its Rust type, version and
+/// optional instance.
+///
+/// The portable timing name does not take part in equality or hashing.
 #[derive(Clone, Copy, Debug)]
 pub struct ProviderIdentity {
     /// Rust type that implements the provider.
@@ -18,8 +20,8 @@ pub struct ProviderIdentity {
 impl ProviderIdentity {
     /// Identity of provider type `T` at `version`.
     ///
-    /// External providers start without a portable timing identity. The built-in CPU
-    /// provider has one centrally so all its registrations use the same namespace.
+    /// Providers start without a portable timing name, except the built-in CPU provider,
+    /// which always has one.
     #[inline]
     pub fn of<T: 'static>(version: &'static str) -> Self {
         let type_id = TypeId::of::<T>();
@@ -32,12 +34,12 @@ impl ProviderIdentity {
         }
     }
 
-    /// Opts into portable timings under a stable `namespace::implementation` name.
+    /// Opts into portable tuning timings under a stable `namespace::implementation` name.
     ///
-    /// The name and `version` must identify the implementation that actually runs,
-    /// including any build choices that change its timing. Change the version when
-    /// that implementation changes. Unqualified/empty names and names shared by
-    /// distinct provider types in one catalog cannot admit imported timings.
+    /// The name and `version` must identify the implementation that actually runs, including
+    /// any build choices that change its timing; change the version when that implementation
+    /// changes. Imported timings are not admitted for an unqualified or empty name, or for a
+    /// name shared by distinct provider types in one catalog.
     #[inline]
     #[must_use]
     pub const fn with_portable_name(mut self, name: &'static str) -> Self {
@@ -46,7 +48,7 @@ impl ProviderIdentity {
     }
 
     #[inline]
-    /// Portable timing namespace, absent until explicitly declared or supplied by the core.
+    /// The portable timing name, or `None` if the provider has not declared one.
     pub const fn portable_name(&self) -> Option<&'static str> {
         self.portable_name
     }

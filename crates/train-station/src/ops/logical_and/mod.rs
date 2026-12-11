@@ -15,7 +15,10 @@ mod kernels;
 mod tests;
 
 detached_operation!(
-    /// Out-of-place broadcast logical AND on any built-in dtype. Returns Bool; nondifferentiable.
+    /// Out-of-place broadcast logical AND (`torch.logical_and`) on any built-in dtype.
+    ///
+    /// Operands are read as truth values and the result is Bool; nondifferentiable. Applied
+    /// through [`Tensor::logical_and`].
     struct LogicalAnd,
     identity: LOGICAL_AND,
     name: "logical_and",
@@ -51,11 +54,13 @@ impl Tensor {
     ///
     /// Each operand is read as a truth value (`value != 0`, NaN true, a complex value true when
     /// either component is nonzero) and the dtypes may differ; the result is Bool. A non-Bool
-    /// operand is converted to truth in the logical load, without a temporary Bool tensor.
+    /// operand is converted to truth on the fly.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast,
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the dtype pair is unsupported or cannot be
+    /// promoted, and [`ErrorKind::Device`](crate::ErrorKind::Device) for a device mismatch.
     pub fn logical_and(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(LogicalAnd, &[other])
     }

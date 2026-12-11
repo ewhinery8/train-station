@@ -205,6 +205,7 @@ pub(in crate::ops::shared) fn row_load_f32(
 
 /// # Safety
 /// `ptr` plus `index` is in range and 4-byte aligned for a contiguous load.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 pub(in crate::ops::shared) unsafe fn pack_load<L: Lanes>(
     geom: u8,

@@ -24,7 +24,7 @@ use crate::tensor::Tensor;
 
 pub use kernels::complex::MeanComplexCpuKernel;
 
-/// Mean along the axes in [`ReduceOptions`].
+/// Mean along the axes in [`ReduceOptions`] (`torch.mean`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Mean {
     options: ReduceOptions,
@@ -53,13 +53,13 @@ const MEAN: OperationIdentity = OperationIdentity {
 
 impl Mean {
     #[inline]
-    /// Builds the mean reduction with the supplied axes and output policy.
+    /// The mean reduction with the axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axis, keep-dimension and output dtype policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }
@@ -280,36 +280,40 @@ pub(crate) fn install_mean(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Mean of every element.
+    /// Mean of every element (`torch.mean`).
     ///
     /// # Errors
-    /// Same errors as [`Self::mean_dims`].
+    ///
+    /// As for [`Self::mean_dims`].
     pub fn mean(&self) -> Result<Self, TensorError> {
         self.mean_dims(&ReduceOptions::all())
     }
 
-    /// Mean along one axis.
-    /// Use [`Self::mean_dims`] for operation-specific options.
+    /// Mean along one axis (`torch.mean` with `dim`).
+    ///
+    /// Use [`Self::mean_dims`] for several axes or a dtype.
     ///
     /// # Errors
-    /// Same errors as [`Self::mean_dims`].
+    ///
+    /// As for [`Self::mean_dims`].
     pub fn mean_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.mean_dims(&ReduceOptions::new([dim], keepdim))
     }
 
-    /// Mean along `options` (`mean` / `mean.dim`, CPU).
+    /// Mean along the axes in `options` (`torch.mean`).
     ///
-    /// Empty `dims` reduces every axis. An empty reduced domain writes NaN.
-    /// Floating sums use the canonical tree. Half inputs accumulate in F32 and
-    /// round once to that half; `dtype=F32` keeps the F32 total. Complex output
-    /// retains the input dtype and uses complex division for a nonfinite sum.
-    /// Integer sums use the modular widened
-    /// accumulator of `sum`; division is in F64, rounded once to F32.
+    /// Empty `dims` reduces every axis. An empty reduced domain gives NaN.
+    /// Floating sums use the canonical tree (see [`Tensor::sum_dims`]). Half inputs
+    /// accumulate in F32 and round once to that half; `dtype=F32` keeps the F32 total.
+    /// Complex output keeps the input dtype and uses complex division for a nonfinite
+    /// sum. Integer inputs sum as in [`Tensor::sum_dims`], divide in F64 and round once
+    /// to F32.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an axis outside the rank, [`ErrorKind::Shape`]
-    /// for a duplicate axis, or [`ErrorKind::Dtype`] / [`ErrorKind::Device`].
+    /// [`ErrorKind::Index`] for an axis outside the rank. [`ErrorKind::Shape`] for a
+    /// duplicate axis. [`ErrorKind::Dtype`] or [`ErrorKind::Device`] for an unsupported
+    /// dtype or device.
     pub fn mean_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         if let Some(dtype) = options.dtype() {
             return crate::ops::sum::kernels::dtyped::apply::<

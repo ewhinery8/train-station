@@ -1,7 +1,5 @@
-//! Optional requested-input derivative contract.
-//!
-//! Demand is the recorded coupler ordinals. Saves are addressed by
-//! [`SavedOrigin`], not by position in a shortened slice.
+//! Optional requested-input derivative contract: demand is the recorded input ordinals, and
+//! saves are addressed by [`SavedOrigin`] rather than by position.
 
 use std::iter::FusedIterator;
 
@@ -12,18 +10,18 @@ use crate::tensor::Tensor;
 use crate::gradtrack::graph::Coupler;
 use crate::gradtrack::saved::{SavedOrigin, SavedValue};
 
-/// What a requested-input save plan keeps for one origin.
+/// What a [`RequestedDifferentiation`] save plan keeps for one [`SavedOrigin`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum SaveKind {
-    /// Drop this origin. Requested inputs are still given a layout.
+    /// Keeps nothing for this origin. A requested input still keeps its layout.
     None,
-    /// Shape and view metadata, no element buffer.
+    /// Keeps shape and view metadata, no element buffer.
     Layout,
-    /// Element buffer plus its layout.
+    /// Keeps the element buffer and its layout.
     Tensor,
 }
 
-/// One input cotangent tagged with the operand ordinal it updates.
+/// One input cotangent tagged with the operand ordinal it updates, returned by a VJP.
 pub struct InputGradient {
     /// Original input ordinal receiving the contribution.
     pub input_ordinal: usize,
@@ -31,7 +29,7 @@ pub struct InputGradient {
     pub gradient: Tensor,
 }
 
-/// Recorded input ordinals. Borrows the node's edges; no copied ordinal list.
+/// The input ordinals for which a VJP must produce a gradient.
 #[derive(Clone, Copy)]
 pub struct RequestedInputs<'a> {
     storage: Demand<'a>,
@@ -43,7 +41,8 @@ enum Demand<'a> {
     Ordinals(&'a [usize]),
 }
 
-/// Borrowed demand, saves, and output cotangents for one requested VJP.
+/// Demanded inputs, saved values and output cotangents for one [`RequestedDifferentiation`]
+/// VJP call.
 #[derive(Clone, Copy)]
 pub struct RequestedVjp<'a> {
     demand: RequestedInputs<'a>,
@@ -51,11 +50,15 @@ pub struct RequestedVjp<'a> {
     cotangents: &'a [Tensor],
 }
 
-/// Optional save plan and VJP. Stores no attributes and no tensors.
+/// Selective save plan and VJP of a [`Differentiation`](crate::Differentiation), set through
+/// [`Differentiation::REQUESTED`](crate::Differentiation::REQUESTED).
+///
+/// The VJP computes gradients only for the demanded inputs, and the save plan keeps only what
+/// they need. It stores no attributes and no tensors.
 pub struct RequestedDifferentiation<A> {
-    /// Chooses retained data or metadata for each origin under the recorded demand.
+    /// Chooses what to keep for each origin, given the demanded inputs.
     pub save: for<'a> fn(&'a A, RequestedInputs<'a>, SavedOrigin) -> SaveKind,
-    /// Computes contributions tagged with their requested input ordinals.
+    /// Computes one contribution per demanded input, in increasing input order.
     pub vjp: for<'a> fn(&'a A, RequestedVjp<'a>) -> Result<Vec<InputGradient>, TensorError>,
 }
 
@@ -68,7 +71,8 @@ impl<A> Clone for RequestedDifferentiation<A> {
     }
 }
 
-/// Ordinals of recorded input edges, in increasing input order.
+/// Iterator over the demanded input ordinals, in increasing input order, from
+/// [`RequestedInputs::ordinals`].
 #[derive(Clone, Copy)]
 pub struct RequestedOrdinals<'a> {
     demand: RequestedInputs<'a>,
@@ -174,7 +178,7 @@ impl<'a> RequestedVjp<'a> {
         self.saved
     }
 
-    /// Save recorded for `origin`, independent of slice position.
+    /// Returns the save recorded for `origin`, if the save plan kept one.
     #[inline]
     pub fn saved(self, origin: SavedOrigin) -> Option<&'a SavedValue> {
         let mut index = 0;

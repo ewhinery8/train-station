@@ -3,10 +3,11 @@
 use crate::dtype::{Dtype, DtypeIdentity, NumericKind};
 use crate::error::{ErrorKind, TensorError};
 
-/// Axes and keep-dimension flag for one reduction.
+/// Axes, keep-dimension flag and optional dtype for one reduction.
 ///
-/// Empty `dims` reduces every axis except in `all_dims` and `any_dims`, where it
-/// converts each element to truth without reducing. The heap list is not `Copy`.
+/// Empty `dims` reduces every axis, except in [`all_dims`](crate::Tensor::all_dims) and
+/// [`any_dims`](crate::Tensor::any_dims), where it converts each element to truth without
+/// reducing.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReduceOptions {
     /// Axes to reduce, wrapped later against the input rank.
@@ -18,7 +19,7 @@ pub struct ReduceOptions {
 }
 
 impl ReduceOptions {
-    /// Empty axes with `keepdim` false. Reduces every axis except for `all_dims`/`any_dims`.
+    /// Options that reduce every axis (empty `dims`, `keepdim` false).
     #[inline]
     pub fn all() -> Self {
         Self {
@@ -28,7 +29,8 @@ impl ReduceOptions {
         }
     }
 
-    /// Build options from caller axes. Axes are checked against a rank later.
+    /// Options for the axes `dims`. Negative axes count from the end, and axes are
+    /// checked against the input rank when the reduction runs.
     #[inline]
     pub fn new(dims: impl Into<Box<[isize]>>, keepdim: bool) -> Self {
         Self {
@@ -38,7 +40,8 @@ impl ReduceOptions {
         }
     }
 
-    /// Select the input conversion and result dtype. An absent dtype preserves the default.
+    /// Converts the input to `dtype` before accumulating and returns that dtype. Without it
+    /// the reduction uses the input dtype's own rule.
     #[inline]
     pub fn with_dtype(mut self, dtype: &Dtype) -> Self {
         self.dtype = Some(dtype.identity());
@@ -51,7 +54,7 @@ impl ReduceOptions {
         self.dtype
     }
 
-    /// Caller axes, still unwrapped.
+    /// The axes as given, before negative axes are wrapped.
     #[inline]
     pub fn dims(&self) -> &[isize] {
         &self.dims
@@ -79,7 +82,8 @@ impl ReduceOptions {
         self.keepdim
     }
 
-    /// Little-endian attribute bytes: keepdim, then a `u32` count, then `i64` axes.
+    /// Serializes the options: `keepdim`, then a little-endian `u32` axis count, then
+    /// the axes as little-endian `i64`.
     pub fn encode(&self) -> Vec<u8> {
         let dtype_bytes = self
             .dtype

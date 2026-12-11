@@ -78,6 +78,7 @@ pub(crate) trait RowStorage: Element {
     type Float: RowFloat;
     /// Whether a slot holds a `Float` exactly, so a row can keep its `exp(x - max)` terms
     /// in the output and divide them in place. Half storage rounds, so it cannot.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     const KEEPS: bool = false;
     fn widen(self) -> Self::Float;
     fn narrow(value: Self::Float) -> Self;
@@ -145,6 +146,7 @@ impl RowStorage for f32 {
 
 impl RowStorage for f64 {
     type Float = f64;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     const KEEPS: bool = true;
     #[inline(always)]
     fn widen(self) -> f64 {

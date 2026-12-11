@@ -28,9 +28,12 @@ fn neg_or_panic(tensor: &crate::tensor::Tensor) -> crate::tensor::Tensor {
 
 impl std::ops::Neg for &crate::tensor::Tensor {
     type Output = crate::tensor::Tensor;
+    /// Calls [`Tensor::neg`](crate::Tensor::neg).
+    ///
     /// # Panics
     ///
-    /// Panics at the caller with the `TensorError` kind and message when negation fails.
+    /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if the
+    /// call fails.
     #[inline]
     #[track_caller]
     fn neg(self) -> crate::tensor::Tensor {
@@ -40,9 +43,12 @@ impl std::ops::Neg for &crate::tensor::Tensor {
 
 impl std::ops::Neg for crate::tensor::Tensor {
     type Output = crate::tensor::Tensor;
+    /// Calls [`Tensor::neg`](crate::Tensor::neg).
+    ///
     /// # Panics
     ///
-    /// Panics at the caller with the `TensorError` kind and message when negation fails.
+    /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if the
+    /// call fails.
     #[inline]
     #[track_caller]
     fn neg(self) -> crate::tensor::Tensor {

@@ -10,14 +10,14 @@ pub(crate) use crate::operation::InvocationAttributes as SavedAttributes;
 use crate::runtime::CatalogDeviceId;
 use crate::tensor::Tensor;
 
-/// Origin of a saved operand for later higher-order reconstruction.
+/// Identifies a saved operand: an input or output of the recorded operation, and its ordinal.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct SavedOrigin {
     kind: SavedOriginKind,
     ordinal: usize,
 }
 
-/// Whether a save came from an input edge or an output identity.
+/// Whether a [`SavedOrigin`] names an input or an output.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum SavedOriginKind {
     /// Original input operand.
@@ -26,7 +26,9 @@ pub enum SavedOriginKind {
     Output,
 }
 
-/// Data-only saved operand or compact view index map. Not a graph-bearing Tensor.
+/// Operand saved for the reverse pass: its data, or only its layout and dtype.
+///
+/// It carries no gradient history, unlike a [`Tensor`]. Get the data with [`Self::tensor`].
 pub struct SavedValue {
     data: SavedData,
     origin: SavedOrigin,
@@ -196,12 +198,12 @@ impl SavedValue {
     }
 
     #[inline]
-    /// Original operand identity, independent of this save's position in a slice.
+    /// The operand this save came from.
     pub const fn origin(&self) -> SavedOrigin {
         self.origin
     }
 
-    /// Dtype identity of the original saved operand, including metadata-only saves.
+    /// Dtype identity of the saved operand, also available for metadata-only saves.
     #[inline]
     pub const fn dtype(&self) -> crate::dtype::DtypeIdentity {
         self.dtype
@@ -218,7 +220,7 @@ impl SavedValue {
     }
 
     #[inline]
-    /// Original operand layout, also available for metadata-only saves.
+    /// Layout of the saved operand, also available for metadata-only saves.
     pub fn layout(&self) -> &Layout {
         match &self.data {
             SavedData::Value(value) => value.layout(),
@@ -228,7 +230,7 @@ impl SavedValue {
         }
     }
 
-    /// Detached data-only tensor for VJP authors.
+    /// Returns the saved data as a detached tensor, for VJP authors.
     ///
     /// # Errors
     ///

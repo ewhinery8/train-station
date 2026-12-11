@@ -41,8 +41,8 @@ pub enum ImportOutcome {
     Corrupt,
     /// Measured on another hardware profile. Nothing was read in.
     Foreign,
-    /// Another catalog, implementation or format, or a missing/ambiguous portable
-    /// provider identity. Nothing was read in.
+    /// Written for another catalog, implementation or format, or a portable provider name is
+    /// missing or ambiguous. Nothing was read in.
     Stale,
     /// This runtime does not tune. Nothing was read in.
     Disabled,
@@ -69,19 +69,19 @@ impl ImportReport {
         }
     }
 
+    /// How the blob as a whole was handled.
     #[inline]
-    /// Disposition of the imported blob as a whole.
     pub const fn outcome(&self) -> ImportOutcome {
         self.outcome
     }
 
-    /// Records the valid blob contained.
+    /// Records the blob contained, when it was valid.
     #[inline]
     pub const fn records(&self) -> u32 {
         self.records
     }
 
-    /// Records now retained as imported. They are revalidated on first use.
+    /// Records retained as imported. They are revalidated on first use.
     #[inline]
     pub const fn accepted(&self) -> u32 {
         self.accepted
@@ -101,21 +101,25 @@ impl ImportReport {
 }
 
 impl Runtime {
-    /// Serializes this runtime's measured tuning records, sorted by key, for
-    /// [`Self::import_tuning`] on a runtime with the same hardware profile and
-    /// catalog revision. Never touches a file; an empty table or a disabled
-    /// runtime exports a valid blob with no records. Nonempty imports also require
-    /// exact portable provider names/versions at every kernel index. A catalog with
-    /// an unqualified provider still tunes in-process, but its timings are not portable.
+    /// Serializes this runtime's measured tuning records for [`Self::import_tuning`] on a
+    /// runtime with the same hardware profile and catalog revision.
+    ///
+    /// The caller owns the bytes; no file is touched. Equal tables export equal bytes. An empty
+    /// table or a runtime that does not tune exports a valid blob with no records.
+    ///
+    /// Importing records also requires matching portable provider names and versions for every
+    /// kernel. A catalog with a provider that has no portable name still tunes in-process, but
+    /// its timings are not portable.
     pub fn export_tuning(&self) -> Vec<u8> {
         self.tuning().export(self)
     }
 
-    /// Reads records exported by [`Self::export_tuning`]. A damaged blob is rejected
-    /// whole; a blob from another hardware profile or catalog revision is ignored
-    /// whole; both are counted in [`Self::tuning_stats`]. Accepted records are not
-    /// trusted: the first call with each key revalidates its schedule against the
-    /// current legal candidates and runs no timing.
+    /// Reads records exported by [`Self::export_tuning`].
+    ///
+    /// A damaged blob is rejected whole, and a blob from another hardware profile or catalog
+    /// revision is ignored whole; both are counted in [`Self::tuning_stats`] and described by
+    /// [`ImportReport::outcome`]. Accepted records are not trusted: the first call with each
+    /// key revalidates its schedule against the current legal candidates, without timing.
     pub fn import_tuning(&self, blob: &[u8]) -> ImportReport {
         self.tuning().import(self, blob)
     }

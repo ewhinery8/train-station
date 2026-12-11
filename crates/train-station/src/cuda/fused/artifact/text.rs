@@ -391,12 +391,12 @@ impl Artifact {
         text
     }
 
-    /// Reads an artifact and proves every module is byte-for-byte the current emitter's
-    /// output for its declared chain, count and geometry under strict F32 numerics.
+    /// Reads an artifact from its manifest and PTX, checking that every module is byte for byte
+    /// what the current emitter produces for the declared chain, count and geometry under strict
+    /// F32 numerics.
     ///
-    /// Verification emits one temporary module at a time in pure Rust, without a driver
-    /// or toolkit. It runs once at import, independently of the provider's runtime-emission
-    /// policy; installation and application use the verified stored text.
+    /// Verification emits one temporary module at a time in pure Rust, without a driver or
+    /// toolkit, and runs once here regardless of the provider's runtime-emission setting.
     ///
     /// # Errors
     /// [`ErrorKind::Catalog`] with the specific failure: a truncated or malformed manifest,

@@ -2,6 +2,9 @@
 use std::any::Any;
 use std::sync::Arc;
 
+#[cfg(doc)]
+use crate::ErrorKind;
+
 use crate::operation::{FromTensors, Operation, OperationKey, TensorSpec};
 use crate::plan::region::RegionNode;
 use crate::{
@@ -180,7 +183,9 @@ pub(super) struct InputDeclaration {
     pub dimensions: Option<Box<[Dimension]>>,
 }
 
-/// Mutable authoring boundary. Slots may refer only to previously added values.
+/// Builder for a [`Fusion`]. Slots may refer only to values already declared or produced.
+///
+/// Declare every input, then add operations, then call [`Self::finish`].
 pub struct FusionBuilder {
     pub(super) catalog: Arc<Catalog>,
     pub(super) owner: CatalogToken,
@@ -192,7 +197,10 @@ pub struct FusionBuilder {
     attribute_bytes: usize,
 }
 
-/// Immutable DAG retaining catalog/attributes, never Tensors; clones own equal operations and snapshots.
+/// Immutable, data-free operation graph for compilation with [`Runtime::compile`].
+///
+/// It retains the catalog and operation attributes, never tensors; clones own equal
+/// operations and attribute snapshots. Author one with [`Fusion::builder`].
 #[derive(Clone)]
 pub struct Fusion {
     pub(super) catalog: Arc<Catalog>,
@@ -243,7 +251,7 @@ impl Fusion {
 }
 
 impl FusionBuilder {
-    /// Starts a definition in the runtime's frozen catalog with explicit budgets.
+    /// Starts a definition in the runtime's catalog with explicit budgets.
     pub fn new(runtime: &Runtime, limits: FusionLimits) -> Self {
         Self {
             catalog: Arc::clone(runtime.catalog()),
@@ -263,7 +271,14 @@ impl FusionBuilder {
         self.limits
     }
 
-    /// Declares a fixed input layout, rejecting unavailable representations or exceeded budgets.
+    /// Declares an input with a fixed dtype, layout and device.
+    ///
+    /// Every input must be declared before the first operation.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if an operation was already added, the rank, slot or arity
+    /// budget is exceeded, or the dtype or device is not installed in the catalog.
     pub fn input(&mut self, spec: TensorSpec) -> Result<Slot, TensorError> {
         self.add_input(InputDeclaration {
             spec,
@@ -271,7 +286,15 @@ impl FusionBuilder {
         })
     }
 
+    /// Declares an input of the given dtype and device whose extents are fixed or shared
+    /// runtime labels.
+    ///
     /// Runtime labels express equality only; inference checks all remaining conditions.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::input`], and [`ErrorKind::Catalog`] if `dimensions` exceeds the rank budget.
+    /// Layout construction can also fail with [`ErrorKind::Layout`].
     pub fn input_dimensions(
         &mut self,
         representation: (DtypeIdentity, DeviceIdentity),
@@ -303,7 +326,13 @@ impl FusionBuilder {
         self.input_with_dimensions(spec, dimensions)
     }
 
-    /// Valid inference layout with unfixed runtime extents, including variable/fixed relationships.
+    /// Declares an input whose `spec` is a valid inference layout and whose extents are
+    /// fixed or shared runtime labels.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::input`], and [`ErrorKind::Catalog`] if `dimensions` does not match the
+    /// rank of `spec` or a fixed extent differs from the extent in `spec`.
     pub fn input_with_dimensions(
         &mut self,
         spec: TensorSpec,
@@ -350,7 +379,18 @@ impl FusionBuilder {
         Ok(slot)
     }
 
-    /// Clones preserve captured semantics; discovery runs once on each source application.
+    /// Adds `operation` applied to `inputs` and returns its output slots in output order.
+    ///
+    /// Inputs must be slots already declared or produced in this definition. Clones of the
+    /// definition preserve the captured attributes; discovery runs once on each source
+    /// application.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if a node, edge, slot, rank or attribute budget is exceeded, an
+    /// input is not a preceding slot of this definition, or the operation is not installed.
+    /// Any error from inferring the node's outputs is also returned, for example
+    /// [`ErrorKind::Shape`] or [`ErrorKind::Dtype`].
     pub fn operation<O: Operation + Clone + Send + Sync>(
         &mut self,
         operation: O,
@@ -432,7 +472,11 @@ impl FusionBuilder {
         Ok(slots)
     }
 
-    /// [`Self::operation`] for one [`Tensor`], returning its slot with the same checks and errors.
+    /// As [`Self::operation`], for an operation that returns one [`Tensor`].
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Self::operation`].
     pub fn operation_single<O>(
         &mut self,
         operation: O,
@@ -447,7 +491,12 @@ impl FusionBuilder {
             .ok_or_else(|| TensorError::catalog("fusion operation produced no output slot"))
     }
 
-    /// Freezes the definition with ordered escaping outputs; rejects foreign or invalid slots.
+    /// Freezes the definition with `outputs` as its ordered escaping values.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if an output slot belongs to another definition or does not
+    /// exist, or there are more outputs than the slot budget allows.
     pub fn finish(self, outputs: &[Slot]) -> Result<Fusion, TensorError> {
         if outputs.len() > self.limits.slots
             || outputs

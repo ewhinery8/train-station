@@ -307,6 +307,7 @@ struct Walk<S: RowStorage> {
 }
 
 impl<S: RowStorage> Walk<S> {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     fn packed(self) -> bool {
         let width = size_of::<S>() as isize;
         self.seed_stride == width && self.value_stride == width && self.destination_stride == width

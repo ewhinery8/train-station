@@ -16,19 +16,20 @@ use crate::tensor::Tensor;
 mod kernels;
 
 detached_operation!(
-    /// Out-of-place broadcast integer shift right (the `>>` operator), on the ten integer dtypes.
+    /// Out-of-place broadcast integer shift right (`torch.bitwise_right_shift`, the `>>` operator)
+    /// on the ten integer dtypes.
     ///
     /// Operands of different integer dtypes promote through the catalog table, as in PyTorch
     /// (`i8 >> i32` is `i32`), and a rank-zero operand does not outrank a dimensioned one inside
     /// its category (the dimensioned dtype wins and the rank-zero operand wraps into it). A pair
     /// with no table result (`u128` with a signed integer), a pair PyTorch cannot promote (an
     /// unsigned 16-, 32- or 64-bit integer beside another dtype of its rank class, `i32 >> u16`)
-    /// and a float operand are `Dtype` errors. The result has the promoted dtype, and the right
-    /// shift is arithmetic when that dtype is signed (`u8 >> i8` is an `i16` shift of the widened
-    /// value) and logical when it is unsigned. A count below zero or at least the bit width of the
-    /// result gives the sign fill, as in ATen (`rshift_kernel`): 0 for an unsigned or non-negative
-    /// value and -1 for a negative signed one; no count is an error. Two Bool operands are not a
-    /// shift operand pair. Nondifferentiable.
+    /// and a float operand are [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) errors. The result has
+    /// the promoted dtype, and the right shift is arithmetic when that dtype is signed (`u8 >> i8`
+    /// is an `i16` shift of the widened value) and logical when it is unsigned. A count below zero
+    /// or at least the bit width of the result gives the sign fill, as in ATen (`rshift_kernel`): 0
+    /// for an unsigned or non-negative value and -1 for a negative signed one; no count is an
+    /// error. Two Bool operands are not a shift operand pair. Nondifferentiable.
     struct ShiftRight,
     identity: SHIFT_RIGHT,
     name: "shift_right",
@@ -53,23 +54,22 @@ pub(crate) fn install_shift_right(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `shift_right`.
+    /// Out-of-place broadcast integer shift right (`torch.bitwise_right_shift`).
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`] or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast;
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if an operand is not an integer, or the pair
+    /// cannot be promoted; [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU operand.
     pub fn shift_right(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(ShiftRight, &[other])
     }
 
-    /// Snapshot in-place `shift_right`. `other` may broadcast; this handle never expands.
-    ///
-    /// A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::shift_right`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::shift_right`], and [`crate::ErrorKind::Dtype`] if the result would not have this
-    /// tensor's dtype.
+    /// As [`Tensor::bitwise_and_`].
     pub fn shift_right_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.update_integer_inplace(("shift_right_", Tensor::shift_right), other)
     }

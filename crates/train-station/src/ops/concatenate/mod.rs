@@ -192,7 +192,10 @@ pub(crate) fn install_concatenate(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Concatenate along `dim`. Ranks match and every other axis matches.
+    /// Concatenates `tensors` along the existing axis `dim` (`torch.cat`).
+    ///
+    /// Ranks must match and every other axis must match. Use [`Tensor::stack`] to join along a new
+    /// axis.
     ///
     /// A 0-size axis contributes 0 to that output extent. It does not broadcast
     /// with a 1-size axis, so 0 with 1 along the concatenated axis yields their

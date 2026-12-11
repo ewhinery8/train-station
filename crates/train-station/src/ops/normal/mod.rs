@@ -78,12 +78,31 @@ impl SampleBody for Normal {
 }
 
 impl Tensor {
-    /// F32 normal samples from an immutable, explicit key. Zero scale rounds `loc` to F32.
+    /// F32 normal samples with mean `loc` and standard deviation `scale` from an explicit
+    /// random stream.
     ///
-    /// See [`GeneratorState`] for stream advancement and replay. Shape and distribution
-    /// errors occur before creating an output. Normal overflow rounds to F32 infinity.
-    /// Replay is bitwise within the same target/libm build across shapes and worker teams;
-    /// transcendental functions do not promise bitwise identity across platforms.
+    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// replay. A zero scale rounds `loc` to F32, and overflow rounds to infinity. Replay is
+    /// bitwise across shapes and worker teams within one target and libm build; it is not
+    /// guaranteed across platforms. Errors occur before any output is created.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a non-finite `loc`, a negative or
+    /// non-finite `scale`, an invalid shape, or a sample count that overflows the generator
+    /// counter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::{Distribution, GeneratorState, Tensor};
+    ///
+    /// let key = GeneratorState::new(7);
+    /// let standard = Distribution::new(0.0, 1.0);
+    /// let noise = Tensor::normal(&[2, 3], key, standard)?;
+    /// assert_eq!(noise.shape(), &[2, 3]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn normal(
         shape: &[usize],
         generator: GeneratorState,
@@ -97,14 +116,20 @@ impl Tensor {
         )
     }
 
-    /// Floating or complex output with explicit dtype and optional device placement. Parameters
-    /// use [`Distribution`]'s F64 precision. Each coordinate uses words 0 and 1 of
-    /// [`GeneratorState`], the same F64 Box–Muller arithmetic as F32, then one storage
-    /// rounding. No extra counters are consumed for F64 or half. Overflow becomes infinity;
-    /// replay is bitwise across teams within one target/libm build. For complex output, both
-    /// components have mean `loc` and standard deviation `scale / sqrt(2)`, matching the
-    /// scalar-mean native overload. The real and imaginary draws use words 0/1 and 2/3 of
-    /// each logical element's counter.
+    /// Normal samples with an explicit dtype and optional device placement
+    /// (see [`Tensor::normal`]).
+    ///
+    /// The output is floating or complex. The distribution parameters keep F64 precision, and
+    /// samples are computed in F64 and rounded once to the output dtype, so F64 and half
+    /// outputs consume no more counters than F32. Overflow becomes infinity. For a complex
+    /// dtype, both components have mean `loc` and standard deviation `scale / sqrt(2)`, and
+    /// both are drawn from the element's one counter.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Tensor::normal`]. [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if `options.dtype`
+    /// is not floating or complex. [`ErrorKind::Device`](crate::ErrorKind::Device) if the result
+    /// cannot be placed on `options.device`.
     #[allow(
         clippy::too_many_arguments,
         reason = "the public constructor retains shape, key, distribution and output options"

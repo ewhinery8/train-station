@@ -26,13 +26,16 @@ impl DeferralState {
     }
 }
 
-/// Synchronous policy override for this runtime and its forks on the current thread.
+/// Scoped [`DeferralPolicy`] override for a runtime and its forks on the current thread.
 ///
-/// The newest live guard wins, including after out-of-order drops or unwinding.
-/// Dropping the final guard restores the latest live setting, not a saved copy.
-/// `!Send + !Sync`; do not hold across async suspension, since other work on the
-/// same thread using these owners would observe it. Other runtime families and
-/// other threads are unaffected. Forgetting a guard keeps its override alive.
+/// Created by [`Runtime::deferral_scope`]. The newest live guard wins, including after
+/// out-of-order drops or unwinding. Dropping the last guard restores the runtime's own
+/// policy as set at that moment, not a copy saved when the guard was created.
+///
+/// The guard is neither `Send` nor `Sync`. Do not hold it across an async suspension point:
+/// other work on the same thread using these runtimes would observe the override. Other
+/// threads and unrelated runtimes are unaffected. Forgetting a guard keeps its override
+/// alive.
 #[must_use]
 #[derive(Debug)]
 pub struct DeferralGuard {
@@ -61,25 +64,27 @@ impl Drop for DeferralGuard {
 }
 
 impl Runtime {
-    /// Effective forward policy, including the newest live scoped override.
+    /// The forward deferral policy in effect, including the newest live scoped override.
     #[inline]
     pub fn deferral_policy(&self) -> DeferralPolicy {
         let state = &self.inner.deferral;
         state.current.get().unwrap_or_else(|| state.policy.get())
     }
 
-    /// Changes future forward admissions for this owner and its forks.
+    /// Sets the deferral policy for future forward admissions of this runtime and its forks.
     ///
-    /// Existing work is not traversed now; a future consumer includes it under
-    /// the new bound. Live scoped overrides take precedence until dropped.
-    /// Backward keeps its internal 64-invocation/16 MiB cut.
+    /// Work already pending is not revisited; a later consumer counts it under the new
+    /// bounds. Live [`deferral_scope`](Self::deferral_scope) overrides take precedence until
+    /// dropped. Backward passes keep their own fixed bound.
     #[inline]
     pub fn set_deferral_policy(&self, policy: DeferralPolicy) {
         self.inner.deferral.policy.set(policy);
     }
 
-    /// Overrides forward admission for this owner and its forks on this thread.
-    /// See [`DeferralGuard`] for nesting, unwind and async behavior.
+    /// Overrides the deferral policy for this runtime and its forks on the current thread
+    /// until the returned guard is dropped.
+    ///
+    /// See [`DeferralGuard`] for nesting, unwinding and async behavior.
     pub fn deferral_scope(&self, policy: DeferralPolicy) -> DeferralGuard {
         let state = &self.inner.deferral;
         let scope = state.next_scope.get();
@@ -96,7 +101,7 @@ impl Runtime {
         }
     }
 
-    /// Forward admission counts and high waters for this owner (not its forks).
+    /// Forward-admission counters of this runtime; its forks are not included.
     #[inline]
     pub fn deferral_diagnostics(&self) -> DeferralDiagnostics {
         self.inner.deferral_diagnostics.get()
@@ -119,7 +124,8 @@ impl Runtime {
 }
 
 impl RuntimeBuilder {
-    /// Sets forward admission bounds; backward keeps its internal work budget.
+    /// Sets the initial [`DeferralPolicy`] for forward admission; backward passes keep their own
+    /// fixed bound.
     #[inline]
     #[must_use]
     pub fn deferral_policy(mut self, policy: DeferralPolicy) -> Self {

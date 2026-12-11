@@ -16,15 +16,16 @@ macro_rules! dtype_complex {
         }
 
         impl $name {
-            /// Constructs the real and imaginary components without changing their bits.
+            /// Creates a value from its components, without changing their bits.
             #[inline]
             pub const fn new(re: $real, im: $real) -> Self { Self { re, im } }
-            /// Complex conjugate; negates the imaginary sign bit, including zero and NaN.
+            /// Returns the complex conjugate, negating the imaginary sign bit (including for zero
+            /// and NaN).
             #[inline]
             pub const fn conj(self) -> Self { Self::new(self.re, -self.im) }
         }
 
-        #[doc = concat!("Native interleaved `", stringify!($name), "` dtype.")]
+        #[doc = concat!("Built-in complex dtype of two `", stringify!($real), "` components. Native host element is [`", stringify!($name), "`].")]
         pub static $dtype: Dtype = {
             // SAFETY: the name literal is nonempty and the zero encoding is the pair's width;
             // repr(C) of two equally aligned native floats has no padding.

@@ -9,8 +9,11 @@ use crate::kernel::{
 use crate::layout::Layout;
 use crate::ops::shared::bodies::BinaryBody;
 use crate::ops::shared::cpu::elementwise_configs;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lane_ops::repair_nan;
-use crate::ops::shared::lanes::{F32x1, LaneMask, Lanes};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::lanes::LaneMask;
+use crate::ops::shared::lanes::{F32x1, Lanes};
 
 #[inline]
 fn tile(lane: IsaLane) -> Option<(&'static str, usize)> {

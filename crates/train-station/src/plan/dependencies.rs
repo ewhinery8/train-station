@@ -7,8 +7,8 @@ use crate::{Catalog, Operation, OperationIdentity, RuntimeBuilder, TensorError};
 /// Supported derivative demand for an explicitly selective catalog.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum GradientSupport {
-    #[default]
     /// Retain the supported derivative dependency closure.
+    #[default]
     Full,
     /// Reject gradient recording and retain only forward dependencies.
     None,
@@ -34,8 +34,10 @@ impl DependencyDeclaration {
 }
 
 impl RuntimeBuilder {
-    /// Requires explicit complete dependency declarations for every installed op.
-    /// Unknown closures are rejected. Default catalogs retain their full provider.
+    /// Requires an explicit, complete dependency declaration for every installed operation.
+    ///
+    /// Unknown closures are rejected when the catalog is frozen. Default catalogs retain
+    /// their full provider.
     #[inline]
     pub fn selective(mut self, gradients: GradientSupport) -> Self {
         self.selective_gradients = Some(gradients);
@@ -43,14 +45,21 @@ impl RuntimeBuilder {
     }
 
     /// Declares the complete dependency edges of one registered typed operation.
-    /// Like an operation's inference/key declaration, completeness is the author's
-    /// semantic contract; all named dependencies and their closure are checked.
+    ///
+    /// The named dependencies and their closure are checked when the catalog is frozen.
+    /// Completeness itself is the author's semantic contract.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the operation is not installed or
+    /// already has a declaration.
     ///
     /// # Safety
-    /// The declaration must include every operation reachable through forward,
-    /// discovery, fallback and supported derivatives, including indirect helper
-    /// calls. The library checks named edges, but cannot inspect arbitrary Rust
-    /// extension code. Incomplete declarations violate failure/publication order.
+    ///
+    /// The declaration must include every operation reachable through forward, discovery,
+    /// fallback and supported derivatives, including indirect helper calls. The library
+    /// checks named edges but cannot inspect arbitrary Rust extension code. An incomplete
+    /// declaration violates failure and publication order.
     pub unsafe fn register_dependencies<O: Operation>(
         &mut self,
         declaration: DependencyDeclaration,

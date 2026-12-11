@@ -26,11 +26,11 @@ use crate::ops::shared::scatter::adjoint::index_save;
 use crate::runtime::{CPU_DEVICE, RuntimeBuilder};
 use crate::tensor::Tensor;
 
-/// Functional `masked_fill_`: a packed copy of the target with `value` where
-/// the mask is true. [`Tensor::masked_fill_`] rebinds the handle to it.
+/// Out-of-place masked fill (`torch.masked_fill`): a packed copy of the target with `value`
+/// where the mask is true. [`Tensor::masked_fill_`] rebinds its handle to the result.
 ///
-/// Inputs are the target and the Bool mask; the mask broadcasts onto the
-/// target and the target never expands.
+/// Inputs are the target and the Bool mask; the mask broadcasts onto the target and the
+/// target never expands.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MaskedFill {
     value: MaskedFillValue,
@@ -43,14 +43,14 @@ pub(super) const MASKED_FILL: OperationIdentity = OperationIdentity {
 
 impl MaskedFill {
     #[inline]
-    /// Captures an F32 fill scalar for checked conversion to the target dtype.
+    /// Fill with an F32 scalar, converted to the target dtype when applied.
     pub const fn new(value: f32) -> Self {
         Self {
             value: MaskedFillValue::Float32(value.to_bits()),
         }
     }
 
-    /// Masked assignment with a typed scalar converted to the target dtype.
+    /// Fill with a typed scalar, converted to the target dtype when applied.
     #[inline]
     pub fn typed(value: impl Into<MaskedFillValue>) -> Self {
         Self {
@@ -185,15 +185,15 @@ pub(crate) fn install_masked_fill(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Fill positions selected by a Bool mask in a fresh packed tensor.
+    /// Out-of-place fill of the positions a Bool mask selects (`torch.masked_fill`).
     ///
     /// Both this tensor and `mask` broadcast to the output shape. The scalar
     /// converts to this tensor's dtype; gradients sum back to its original shape.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Shape`] for incompatible shapes; [`ErrorKind::Dtype`] for a
-    /// non-Bool mask or a scalar conversion overflow.
+    /// [`ErrorKind::Dtype`] for a non-Bool mask or a scalar conversion overflow.
+    /// [`ErrorKind::Shape`] when this tensor and `mask` do not broadcast.
     pub fn masked_fill(
         &self,
         mask: &Tensor,
@@ -211,27 +211,19 @@ impl Tensor {
             .apply_inputs(MaskedFill::typed(value), &[mask])
     }
 
-    /// Set the elements where `mask` is true to `value` (`Tensor.masked_fill_`
-    /// with a scalar value).
+    /// Sets the elements of `self` where `mask` is true to `value` (`torch.Tensor.masked_fill_`).
     ///
-    /// `mask` must be Bool and broadcast to this tensor's shape; the target
-    /// never expands, so a larger mask is a shape error. An unselected NaN or
-    /// infinity is copied unchanged. The write lands in a new packed buffer and
-    /// this handle is rebound, so other views of the previous allocation keep
-    /// their bytes (PyTorch writes through to the shared storage). A failed
-    /// call leaves this handle, its aliases and its generation unchanged. The
-    /// gradient to the target is the cotangent with the masked positions
-    /// zeroed.
-    ///
-    /// All built-in value dtypes are accepted. The typed scalar converts to the
-    /// target dtype without allocating a tensor; there is no value gradient.
+    /// `mask` must be Bool and broadcast to `self`'s shape. An unselected NaN or infinity is copied
+    /// unchanged. All built-in dtypes are accepted; `value` converts to `self`'s dtype without
+    /// allocating a tensor. The gradient to `self` is the incoming gradient with the masked
+    /// positions zeroed; `value` has no gradient.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] for a non-Bool mask or a scalar conversion overflow.
-    /// [`ErrorKind::Shape`] when the mask does not broadcast to the target.
-    /// [`ErrorKind::Gradient`] for a requires-grad leaf while recording is on.
-    /// A failure producing the mask propagates.
+    /// [`ErrorKind::Dtype`] for a non-Bool mask or if `value` does not fit `self`'s dtype.
+    /// [`ErrorKind::Shape`] if the mask does not broadcast to `self`'s shape.
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on. A
+    /// failure producing the mask propagates. A failed call leaves `self` unchanged.
     pub fn masked_fill_(
         &mut self,
         mask: &Tensor,

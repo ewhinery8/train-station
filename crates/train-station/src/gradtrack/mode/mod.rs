@@ -17,59 +17,72 @@ thread_local! {
 /// [`set_grad_enabled`] set it, and [`is_grad_enabled`] reads it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum GradMode {
-    /// Recording is off. DarkTerritory: unsignaled territory.
+    /// Recording is off.
     DarkTerritory,
-    /// Recording is allowed. Highball: proceed.
+    /// Recording is allowed.
     Highball,
 }
 
-/// Synchronous thread-local recording scope, removed on drop and unwind.
+/// Guard for a thread-local gradient-recording scope, from [`no_grad`], [`enable_grad`] or
+/// [`set_grad_enabled`].
 ///
-/// `!Send + !Sync`. Does not change [`crate::Tensor::tracks_grad`] and is not
-/// train/eval. Recording is on iff [`is_grad_enabled`] and a participating
-/// tensor tracks gradients.
+/// The scope ends when the guard is dropped, including on unwind. The most recently created
+/// live guard decides the mode, even when guards are dropped out of order; with no live
+/// guard, recording is enabled. Recording happens only when [`is_grad_enabled`] and a
+/// participating tensor tracks gradients. A guard does not change
+/// [`Tensor::tracks_grad`](crate::Tensor::tracks_grad) and is not a train/eval switch.
 ///
-/// The most recently created live guard decides the mode, even when guards are
-/// dropped out of order. With no live guards, recording is enabled.
-/// Do not hold a guard across an async suspension: it continues to affect other
-/// work polled on the same thread while its task is suspended.
+/// The guard is `!Send + !Sync`. Do not hold it across an async suspension: it keeps
+/// affecting other work polled on the same thread while its task is suspended.
 #[derive(Debug)]
 pub struct GradGuard {
     scope: ScopeId,
     _local: PhantomData<*const ()>,
 }
 
-/// Disables gradient recording until the returned guard is dropped.
+/// Disables gradient recording on this thread until the returned guard is dropped
+/// (`torch.no_grad`).
 ///
-/// The newest live [`GradGuard`] wins, including after out-of-order drops and
-/// panic unwind. This is a synchronous thread-local scope; holding it across an
-/// async suspension affects other work on that thread. Does not change
-/// [`crate::Tensor::tracks_grad`]. An update inside this guard is not recorded.
+/// Operations and in-place updates inside the scope are not recorded. See [`GradGuard`] for
+/// nesting and async caveats.
+///
+/// # Examples
+///
+/// ```
+/// use train_station::{Tensor, is_grad_enabled, no_grad};
+///
+/// let weight = Tensor::scalar(2.0_f32)?.requires_grad(true)?;
+/// let untracked = {
+///     let _guard = no_grad();
+///     assert!(!is_grad_enabled());
+///     weight.mul_scalar(3.0_f32)?
+/// };
+/// assert!(!untracked.tracks_grad());
+/// assert!(is_grad_enabled());
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 #[must_use]
 #[inline]
 pub fn no_grad() -> GradGuard {
     set_grad_enabled(false)
 }
 
-/// Enables gradient recording until the returned guard is dropped.
+/// Enables gradient recording on this thread until the returned guard is dropped
+/// (`torch.enable_grad`).
 ///
-/// The newest live [`GradGuard`] wins, including after out-of-order drops and
-/// panic unwind. This is a synchronous thread-local scope; holding it across an
-/// async suspension affects other work on that thread. Does not change
-/// [`crate::Tensor::tracks_grad`].
+/// Use it to re-enable recording inside a [`no_grad`] scope. See [`GradGuard`] for nesting
+/// and async caveats.
 #[must_use]
 #[inline]
 pub fn enable_grad() -> GradGuard {
     set_grad_enabled(true)
 }
 
-/// Sets gradient recording until the returned guard is dropped.
+/// Sets gradient recording on this thread until the returned guard is dropped
+/// (`torch.set_grad_enabled`).
 ///
-/// `enabled` selects the same modes as [`enable_grad`] and [`no_grad`].
-/// The newest live [`GradGuard`] wins, including after out-of-order drops and
-/// panic unwind. This is a synchronous thread-local scope; holding it across an
-/// async suspension affects other work on that thread. Does not change
-/// [`crate::Tensor::tracks_grad`]. An update inside a disabled guard is not recorded.
+/// `enabled` selects [`enable_grad`] when true and [`no_grad`] when false. See [`GradGuard`]
+/// for nesting and async caveats.
 #[must_use]
 #[inline]
 pub fn set_grad_enabled(enabled: bool) -> GradGuard {
@@ -80,11 +93,10 @@ pub fn set_grad_enabled(enabled: bool) -> GradGuard {
     })
 }
 
-/// Whether gradient recording is enabled on this thread.
+/// Whether gradient recording is enabled on this thread (`torch.is_grad_enabled`).
 ///
-/// The default is enabled. The newest live [`no_grad`], [`enable_grad`], or
-/// [`set_grad_enabled`] guard decides. This does not read or change
-/// [`crate::Tensor::tracks_grad`].
+/// Recording is enabled by default; the newest live [`GradGuard`] decides. This does not read
+/// [`Tensor::tracks_grad`](crate::Tensor::tracks_grad).
 #[inline]
 pub fn is_grad_enabled() -> bool {
     grad_mode() == GradMode::Highball

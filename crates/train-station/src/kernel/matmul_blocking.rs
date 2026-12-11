@@ -69,21 +69,21 @@ impl MatmulBlocking {
         (self.mc, self.nc, self.kc)
     }
 
-    /// Pack buffer bytes for one B panel plus one A block (f32), 64-byte aligned.
+    /// Pack buffer bytes for one worker with F32 operands: one B panel plus one A panel,
+    /// each rounded up to 64 bytes.
     #[inline]
     pub const fn scratch_bytes(self) -> u64 {
         self.team_scratch_bytes(1)
     }
 
-    /// Checked-out pack bytes: one A panel per worker and one shared B panel.
-    ///
-    /// Each allocation is rounded up to 64 bytes, matching `checkout_packs`.
+    /// Pack buffer bytes for a team with F32 operands: one A panel per worker and one
+    /// shared B panel, each rounded up to 64 bytes.
     #[inline]
     pub const fn team_scratch_bytes(self, workers: u32) -> u64 {
         self.team_scratch_bytes_for(workers, 4)
     }
 
-    /// [`Self::team_scratch_bytes`] for operands of `element_bytes` each.
+    /// As [`Self::team_scratch_bytes`], for operands of `element_bytes` bytes per element.
     #[inline]
     pub const fn team_scratch_bytes_for(self, workers: u32, element_bytes: u64) -> u64 {
         gemm_scratch_bytes_for(

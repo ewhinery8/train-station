@@ -81,6 +81,7 @@ pub(super) fn masked_select_adjoint(
             counts,
             cotangent: (cotangent_stride, cotangent_layout.byte_offset() as isize),
             pointers,
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
             vector,
         };
 
@@ -151,6 +152,7 @@ struct WritePlan<'a> {
     cotangent: (isize, isize),
     pointers: Pointers,
     /// 2 when AVX2 expand owns unit-stride runs; 0 keeps the scalar walk.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     vector: u8,
 }
 

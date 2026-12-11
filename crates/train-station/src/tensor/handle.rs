@@ -8,39 +8,58 @@ use crate::execution::Value;
 use crate::layout::Layout;
 use crate::runtime::DeviceInstance;
 
-/// User-facing tensor. Shares a heap value. Constructors use the runtime's default device;
-/// value constructors default to F32 and [`Self::from_bool_slice`] builds a Boolean tensor.
+/// Handle to an n-dimensional array with a dtype, a device and optional gradient history.
 ///
-/// A result may be computed later than the call that created it, and no later than
-/// its first observation. Errors depending on shapes, dtypes and devices are
-/// returned by the call. Errors depending on tensor contents may be returned by a
-/// later call that observes the value. By default, pending forward history is
-/// automatically realized above 64 invocations or 16 MiB; automatic realization
-/// retains content failures for observation. [`crate::Runtime::deferral_policy`]
-/// selects other bounds. [`crate::DeferralPolicy::immediate`] completes pure
-/// calls and reports content errors before returning; it gives up deferred fusion
-/// capture without changing values. `unbounded()` retains history until observation,
-/// which can increase memory use and observation latency. Raising bounds above 64
-/// does not widen automatic fusion (at most 64 nodes); no speed benefit is claimed.
+/// Cloning is cheap and shares the underlying value. Constructors place the tensor on the
+/// runtime's default device; value constructors default to F32, and
+/// [`Self::from_bool_slice`] builds a Boolean tensor.
+///
+/// # Deferred execution
+///
+/// A result may be computed later than the call that created it, and no later than its first
+/// observation. Errors that depend on shapes, dtypes and devices are returned by the call.
+/// Errors that depend on tensor contents may be returned by a later call that observes the
+/// value.
+///
+/// By default, pending forward history is realized automatically above 64 invocations or
+/// 16 MiB, and automatic realization retains content failures for observation.
+/// [`crate::Runtime::deferral_policy`] selects other bounds:
+/// [`crate::DeferralPolicy::immediate`] completes calls and reports content errors before returning
+/// (at the cost of deferred fusion), and [`crate::DeferralPolicy::unbounded`] retains history until
+/// observation, which can increase memory use and observation latency.
+/// [`crate::Runtime::deferral_scope`] overrides the policy temporarily on the current thread.
 /// Backward keeps its internal 64-invocation/16 MiB cut under every forward policy.
-/// [`crate::Runtime::deferral_scope`] temporarily overrides one runtime family on
-/// this thread. In-place `foo_` methods follow the same timing contract and complete
-/// at the call under `immediate()`. They may write their own storage when uniquely
-/// owned; the underscore does not promise zero allocation.
 ///
-/// `Debug` and `Display` show metadata and up to twelve logical host values.
-/// Larger tensors show the first and last three values. Formatting never
-/// evaluates pending work, initializes empty storage, transfers device data or
-/// allocates an element buffer from the pool. Device values and encodings other
-/// than the built-in native dtypes are represented by metadata only.
-/// Use [`Self::eval`] before formatting to see a deferred host result's values,
-/// or [`Self::item`] to read a one-element result with error propagation.
+/// # In-place methods
 ///
-/// Named operation methods return `Result`. The corresponding Rust operators
-/// panic at the caller with the [`ErrorKind`] and error message on failure.
-/// With unwinding enabled, a CPU worker panic is rethrown on the calling thread.
-/// A downstream `panic = "abort"` profile instead aborts the process at the panic,
-/// including a panic on a worker; it cannot be caught and rethrown.
+/// A `foo_` method writes the result of `foo` into `self`. The rules are shared:
+///
+/// - An operand may broadcast to `self`'s shape, but `self` never expands.
+/// - The result is stored in `self`'s dtype; if it cannot be, the call returns
+///   [`ErrorKind::Dtype`].
+/// - While gradient recording is on, a requires-grad leaf cannot be updated in place
+///   ([`ErrorKind::Gradient`]).
+/// - Clones and views of the previous value keep their old values (PyTorch writes through
+///   shared storage).
+/// - A failed call leaves `self` unchanged.
+/// - The timing contract above applies. A method may write `self`'s storage when it is uniquely
+///   owned, but the underscore does not promise zero allocation.
+///
+/// # Formatting
+///
+/// `Debug` and `Display` show metadata and up to twelve logical host values; larger tensors
+/// show the first and last three. Formatting never evaluates pending work, initializes empty
+/// storage, transfers device data or allocates an element buffer from the pool. Pending
+/// values, device values and encodings other than the built-in dtypes are shown as metadata
+/// only. Call [`Self::eval`] first to see a deferred host result's values, or [`Self::item`]
+/// to read a one-element result with error propagation.
+///
+/// # Panics
+///
+/// Named operation methods return `Result`. The corresponding Rust operators panic at the
+/// caller with the [`ErrorKind`] and message of the failure. With unwinding enabled, a CPU
+/// worker panic is rethrown on the calling thread; under `panic = "abort"` the process aborts
+/// at the panic, including one on a worker.
 pub struct Tensor {
     /// `None` only while [`Drop`] retires the value. `Rc` is non-null, so this
     /// does not add a word.
@@ -49,12 +68,15 @@ pub struct Tensor {
 }
 
 impl Tensor {
-    /// Exports a completed immutable snapshot for another owner thread.
+    /// Exports a completed immutable snapshot that another thread can receive with
+    /// [`crate::Transfer::receive`].
+    ///
+    /// Use `detach().transfer()` to discard gradient history explicitly.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Transfer`] for tracked tensors; realization failures propagate.
-    /// Use `detach().transfer()` to explicitly discard gradient history.
+    /// [`ErrorKind::Transfer`] for a tensor that tracks gradients; realization failures
+    /// propagate.
     pub fn transfer(&self) -> Result<crate::Transfer, TensorError> {
         if self.track.is_some() {
             return Err(TensorError::new(
@@ -66,11 +88,15 @@ impl Tensor {
         crate::transfer::Transfer::capture(self)
     }
 
-    /// Captures this deferred operation or proven region as an immutable artifact.
-    /// Region operands follow the external slot order in `Plan::fusion`.
+    /// Captures this deferred operation or proven region as an immutable [`crate::Executable`].
     ///
-    /// Ready values, views, effects and operations without replayable semantic
-    /// attributes return an error. The original Tensor remains usable directly.
+    /// Region operands follow the external slot order in [`crate::Plan::fusion`]. The tensor itself
+    /// stays usable.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Execution`] if the tensor is a ready value, a view, an effect, or an
+    /// operation without replayable semantic attributes.
     pub fn executable(&self) -> Result<std::sync::Arc<crate::Executable>, TensorError> {
         if let Some((executable, _)) = crate::plan::make_up(self.value()) {
             return Ok(executable);

@@ -61,16 +61,45 @@ impl Construct for Randperm {
 }
 
 impl Tensor {
-    /// I64 permutation of `0..length`, using a serial shuffle and constant scratch.
-    /// Each of `length.saturating_sub(1)` decisions permits 128 unbiased rejection attempts.
-    /// Empty/singleton calls consume no random samples; see [`GeneratorState`].
+    /// I64 permutation of `0..length` (`torch.randperm`) from an explicit random stream.
+    ///
+    /// The shuffle is serial and deterministic for a given `generator`, which is not
+    /// advanced; see [`GeneratorState`]. Each of the `length - 1` shuffle decisions makes at
+    /// most 128 unbiased rejection attempts. An empty or single-element permutation consumes
+    /// no samples.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if `length` exceeds `i64::MAX` or the sample count overflows the
+    /// generator counter. [`ErrorKind::Execution`] if a decision exhausts its retries.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::{GeneratorState, Tensor};
+    ///
+    /// let order = Tensor::randperm(4, GeneratorState::new(11))?;
+    /// let mut values = order.to_vec::<i64>()?;
+    /// values.sort_unstable();
+    /// assert_eq!(values, [0, 1, 2, 3]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn randperm(length: usize, generator: GeneratorState) -> Result<Self, TensorError> {
         Self::randperm_with(length, generator, TensorOptions::new(&I64_DTYPE))
     }
 
-    /// Permutation in an index dtype ATen `randperm` dispatches, or in F16, BF16, F32 or F64.
-    /// Every index must fit the dtype as an exact integer. Dtypes share the shuffle decisions
-    /// and constant scratch; counter reservation and rejection limits follow [`Self::randperm`].
+    /// Permutation with an explicit dtype and optional device placement
+    /// (see [`Tensor::randperm`]).
+    ///
+    /// The dtype is an integer index dtype (`I8`, `U8`, `I16`, `I32` or `I64`) or F16, BF16,
+    /// F32 or F64. Every index must fit the dtype as an exact integer. Every dtype shares the
+    /// same shuffle decisions.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Tensor::randperm`], and [`ErrorKind::Shape`] if the indices do not fit the
+    /// dtype. [`ErrorKind::Dtype`] for another dtype. [`ErrorKind::Device`] if the result
+    /// cannot be placed on `options.device`.
     pub fn randperm_with(
         length: usize,
         generator: GeneratorState,

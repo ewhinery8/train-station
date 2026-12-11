@@ -21,6 +21,7 @@ use crate::ops::uniform::kernels::{avx2, avx2::LANES};
 /// Integer storage for one randint sample. `NATIVE_BLOCK` is the 8-byte encoding whose
 /// in-range sample bits are already the lane register.
 trait StoredInteger: Copy {
+    #[cfg(target_arch = "x86_64")]
     const NATIVE_BLOCK: bool = false;
 
     /// # Safety
@@ -31,6 +32,7 @@ trait StoredInteger: Copy {
 macro_rules! stored_integer {
     ($native:expr, $($ty:ty),*) => {$(
         impl StoredInteger for $ty {
+            #[cfg(target_arch = "x86_64")]
             const NATIVE_BLOCK: bool = $native;
 
             #[inline]
@@ -77,6 +79,7 @@ impl StoredInteger for crate::Bf16 {
 }
 
 impl StoredInteger for i64 {
+    #[cfg(target_arch = "x86_64")]
     const NATIVE_BLOCK: bool = true;
 
     #[inline]
@@ -87,6 +90,7 @@ impl StoredInteger for i64 {
 }
 
 impl StoredInteger for u64 {
+    #[cfg(target_arch = "x86_64")]
     const NATIVE_BLOCK: bool = true;
 
     #[inline]

@@ -31,7 +31,7 @@ pub use kernels::cpu::{
     LogSumExpCpuSseKernel,
 };
 
-/// One wrapped axis and a keep-dimension flag.
+/// One reduction axis and a keep-dimension flag.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct AxisKeep {
     dim: i64,
@@ -54,7 +54,7 @@ impl AxisKeep {
     }
 
     #[inline]
-    /// Requested axis, before negative-dimension normalization.
+    /// The requested axis, as given (a negative value is not yet resolved).
     pub const fn dim(self) -> isize {
         self.dim as isize
     }
@@ -69,7 +69,7 @@ impl AxisKeep {
         ReduceOptions::new([self.dim as isize], self.keepdim)
     }
 
-    /// Little-endian axis, then the keep-dimension flag.
+    /// Serializes to 9 bytes: the axis as a little-endian `i64`, then the keep-dimension flag.
     #[inline]
     pub fn encode(self) -> [u8; 9] {
         let mut bytes = [0u8; 9];
@@ -95,7 +95,9 @@ impl AxisKeep {
     }
 }
 
-/// Log-sum-exp over one or several axes.
+/// Log-sum-exp over one or several axes (`torch.logsumexp`).
+///
+/// Applied through [`Tensor::logsumexp_dim`] and [`Tensor::logsumexp_dims`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LogSumExp {
     options: ReduceOptions,
@@ -103,19 +105,19 @@ pub struct LogSumExp {
 
 impl LogSumExp {
     #[inline]
-    /// Selects one reduction axis and its keep-dimension policy.
+    /// Reduces the single axis `dim`; `keepdim` keeps it at size one.
     pub fn new(dim: isize, keepdim: bool) -> Self {
         Self::with_options(AxisKeep::new(dim, keepdim).reduce())
     }
 
     #[inline]
-    /// Selects reduction axes, output shape and dtype policy.
+    /// Reduces the axes, keep-dimension flag and output dtype in `options`.
     pub const fn with_options(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Reduction policy captured by this operation.
+    /// The reduction options of this operation.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }
@@ -286,24 +288,32 @@ pub(crate) fn install_logsumexp(builder: &mut RuntimeBuilder) -> Result<(), Tens
 }
 
 impl Tensor {
-    /// Stable log-sum-exp along `dim` on CPU. Integer and Bool inputs promote to F32.
+    /// Numerically stable log-sum-exp along `dim` (`torch.logsumexp`). Integer and Bool inputs
+    /// promote to F32.
     ///
-    /// An empty reduced axis is `-Inf`. `+Inf` in the row is `+Inf` unless a
-    /// NaN is present. An all-`-Inf` row is `-Inf`. A NaN stays NaN.
+    /// An empty reduced axis gives `-Inf`. A row containing `+Inf` gives `+Inf` unless it also
+    /// contains NaN, a row of only `-Inf` gives `-Inf`, and NaN propagates.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] when `dim` is out of range, or [`ErrorKind::Dtype`],
-    /// [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Index`] if `dim` is outside the rank, [`ErrorKind::Dtype`] for an
+    /// unsupported dtype and [`ErrorKind::Device`] for a non-CPU tensor. [`ErrorKind::Shape`] if
+    /// the output size overflows.
     pub fn logsumexp_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.apply(LogSumExp::new(dim, keepdim))
     }
 
-    /// Stable log-sum-exp over `options`; an empty axis list reduces every axis.
-    /// Half inputs accumulate in F32 and round once to the input dtype on publication.
+    /// Numerically stable log-sum-exp over the axes in `options` (`torch.logsumexp`); an empty
+    /// axis list reduces every axis.
+    ///
+    /// Half inputs accumulate in F32 and round once to the input dtype. Values for empty and
+    /// non-finite rows are as in [`Self::logsumexp_dim`].
     ///
     /// # Errors
-    /// Invalid or duplicate axes, unsupported dtype/device, or a shape overflow.
+    ///
+    /// [`ErrorKind::Index`] for an axis outside the rank, [`ErrorKind::Shape`] for a duplicate
+    /// axis or an output size that overflows, [`ErrorKind::Dtype`] for an unsupported dtype and
+    /// [`ErrorKind::Device`] for a non-CPU tensor.
     pub fn logsumexp_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         options.require_no_dtype("logsumexp")?;
         self.apply(LogSumExp::with_options(options.clone()))

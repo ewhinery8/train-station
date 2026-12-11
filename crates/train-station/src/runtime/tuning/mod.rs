@@ -286,31 +286,29 @@ impl TuningState {
 }
 
 impl Runtime {
-    /// The validated policy this runtime was built with.
+    /// The tuning policy this runtime was built with.
     #[inline]
     pub fn tuning_policy(&self) -> TuningPolicy {
         self.inner.tuning.policy()
     }
 
-    /// Cumulative counters of this owner's tuning: sessions, trial time, declines,
-    /// hits, retained records and the payback of the latest winner. A fork counts
-    /// separately.
+    /// Cumulative tuning counters of this runtime: sessions, trial time, declines, hits,
+    /// retained records and the payback of the latest winner. A fork counts separately.
     pub fn tuning_stats(&self) -> TuningStats {
         self.inner.tuning.stats()
     }
 
-    /// Drops this owner's retained tuning records, shape-bucket winners and the
-    /// reuse sketch, and releases their storage: `records` and `record_bytes` return
-    /// to zero and the next calls start from the analytical choice. Counters stay
-    /// cumulative, the policy and the machine binding are unchanged, and a session
-    /// already running continues and stores its record when it concludes. A runtime
-    /// that never tunes holds no records, so this does nothing there. A fork has its
-    /// own table.
+    /// Drops this runtime's retained tuning records, shape-bucket winners and reuse estimates.
+    ///
+    /// Later calls start from the analytical choice again. Counters stay cumulative and the
+    /// policy is unchanged. A tuning session already running continues and stores its record
+    /// when it concludes. Does nothing for a runtime that never tunes. A fork has its own
+    /// records.
     pub fn clear_tuning_records(&self) {
         self.inner.tuning.table.borrow_mut().flush();
     }
 
-    /// The first quarantines this owner recorded, oldest first, at most
+    /// The first candidates quarantined by this runtime's tuning, oldest first, at most
     /// [`MAX_DIAGNOSTICS`].
     pub fn tuning_diagnostics(&self) -> Vec<TuningDiagnostic> {
         self.inner.tuning.diagnostics.borrow().clone()

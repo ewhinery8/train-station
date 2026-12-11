@@ -14,7 +14,9 @@ use crate::ops::uniform::schedule::{SampleBody, SampleFill};
 use crate::runtime::RuntimeBuilder;
 use crate::{ErrorKind, I64_DTYPE, Tensor, TensorError, TensorOptions};
 
-/// Exclusive upper integer bound. Both endpoints retain their full I64 precision.
+/// Half-open integer range `[low, high)` sampled by [`Tensor::randint`].
+///
+/// Both endpoints keep their full I64 precision.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct IntegerRange {
     pub(crate) low: i64,
@@ -23,7 +25,7 @@ pub struct IntegerRange {
 
 impl IntegerRange {
     #[inline]
-    /// Describes `[low, high)`; sampling validates its width and destination dtype.
+    /// The range `[low, high)`. Sampling checks that it is non-empty and fits the dtype.
     pub const fn new(low: i64, high: i64) -> Self {
         Self { low, high }
     }
@@ -35,7 +37,7 @@ impl IntegerRange {
     }
 
     #[inline]
-    /// Replaces the inclusive lower integer bound.
+    /// Returns the range with its inclusive lower bound replaced.
     pub const fn with_low(mut self, low: i64) -> Self {
         self.low = low;
         self
@@ -48,7 +50,7 @@ impl IntegerRange {
     }
 
     #[inline]
-    /// Replaces the exclusive upper integer bound.
+    /// Returns the range with its exclusive upper bound replaced.
     pub const fn with_high(mut self, high: i64) -> Self {
         self.high = high;
         self
@@ -136,9 +138,27 @@ impl SampleBody for Randint {
 }
 
 impl Tensor {
-    /// I64 samples uniformly in `[low, high)`; retries are bounded to 128 per sample.
-    /// Exhaustion returns an execution error and publishes no partial output.
-    /// See [`GeneratorState`] for the counter allocation recipe.
+    /// I64 samples drawn uniformly from `range` (`torch.randint`) from an explicit random stream.
+    ///
+    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// replay. Each sample is bounded-rejection sampled with at most 128 retries.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if `range.low() >= range.high()`, the shape is invalid, or the
+    /// sample count overflows the generator counter.
+    /// [`ErrorKind::Execution`] if a sample exhausts its retries; no partial output is published.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::{GeneratorState, IntegerRange, Tensor};
+    ///
+    /// let key = GeneratorState::new(3);
+    /// let rolls = Tensor::randint(&[5], key, IntegerRange::new(1, 7))?;
+    /// assert!(rolls.to_vec::<i64>()?.iter().all(|roll| (1..7).contains(roll)));
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn randint(
         shape: &[usize],
         generator: GeneratorState,
@@ -147,11 +167,18 @@ impl Tensor {
         Self::randint_with(shape, generator, range, TensorOptions::new(&I64_DTYPE))
     }
 
-    /// Uniform samples in Bool, any built-in integer dtype, or F16, BF16, F32 or F64.
-    /// Bounds retain I64 precision; `low` and `high - 1` must fit the output dtype
-    /// (a float must hold both endpoints as exact integers), including for empty outputs.
-    /// Dtypes share the same sample coordinates and values.
-    /// Retries and counter reservation follow [`Self::randint`].
+    /// Integer samples with an explicit dtype and optional device placement
+    /// (see [`Tensor::randint`]).
+    ///
+    /// The dtype is Bool, any built-in integer or F16, BF16, F32 or F64. `low` and `high - 1`
+    /// must fit the dtype, and a float dtype must hold both as exact integers, even for an
+    /// empty output. Every dtype draws the same sample values.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Tensor::randint`], and [`ErrorKind::Shape`] if the bounds do not fit the dtype.
+    /// [`ErrorKind::Dtype`] for another dtype. [`ErrorKind::Device`] if the result cannot be
+    /// placed on `options.device`.
     #[allow(
         clippy::too_many_arguments,
         reason = "the constructor retains shape, key, range and output options"

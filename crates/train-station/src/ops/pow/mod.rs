@@ -12,7 +12,7 @@
 //! results relative to native.
 //! Primal operands retain their storage precision. A single requested slot skips the other
 //! adjoint. F64 and half compute both requested slots in one pass; F32 both-slot stays the
-//! certified tangent kernel.
+//! dedicated tangent kernel.
 use crate::dtype::{
     BF16_DTYPE, DtypeIdentity, F16_DTYPE, F32_DTYPE, F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE,
     I64_DTYPE, I128_DTYPE, U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
@@ -38,12 +38,11 @@ mod fused;
 mod mixed;
 mod requested;
 
-/// Out-of-place broadcast power on F32, F64, F16, BF16, integer and complex CPU tensors.
+/// Out-of-place broadcast tensor-tensor power (`torch.pow`) on F32, F64, F16, BF16, integer
+/// and complex tensors; not the scalar-base overload.
 ///
-/// Not `pow.Scalar` (scalar base). In-place [`Tensor::pow_`] is snapshot rebind. For real
-/// floats `0^0` is IEEE `1.0`; a negative base and non-integer exponent yield IEEE NaN (allowed,
-/// not an error); the specials are those of LibTorch `std::pow` on F32, which is not
-/// unmodified Torch autograd policy.
+/// For real floats `0^0` is IEEE `1.0`, and a negative base with a non-integer exponent gives NaN
+/// rather than an error; the special cases are those of LibTorch's `std::pow` on F32.
 ///
 /// Mixed operands use pairwise result-type promotion before power and its VJP. A rank-zero
 /// operand does not widen a dimensioned operand within the same numeric category. The cast
@@ -57,7 +56,8 @@ mod requested;
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Pow;
 
-/// Tensor-scalar power on real floating, integer, Bool and complex CPU tensors.
+/// Out-of-place tensor-scalar power (`torch.pow`) on real floating, integer, Bool and
+/// complex tensors.
 ///
 /// The exponent's wrapped-number class controls promotion. Integer exponents on integer
 /// tensors stay exact; floating exponents promote an integer base to F32.
@@ -118,14 +118,14 @@ fn is_complex(identity: DtypeIdentity) -> bool {
 
 impl PowScalar {
     #[inline]
-    /// Captures an F32 exponent exactly in the scalar's binary64 representation.
+    /// Power with an F32 exponent, held exactly as an F64.
     pub const fn new(exponent: f32) -> Self {
         Self {
             exponent: ScalarRhs::F64((exponent as f64).to_bits()),
         }
     }
 
-    /// Retain a double-precision exponent for an F64 tensor.
+    /// Power with an F64 exponent, which keeps its full precision for an F64 tensor.
     #[inline]
     pub const fn from_f64(exponent: f64) -> Self {
         Self {
@@ -134,13 +134,13 @@ impl PowScalar {
     }
 
     #[inline]
-    /// Exponent narrowed to F32.
+    /// The exponent narrowed to F32.
     pub const fn exponent(self) -> f32 {
         self.exponent.real_f32()
     }
 
     #[inline]
-    /// The exponent without narrowing to the legacy F32 accessor.
+    /// The exponent as an F64, without narrowing.
     pub const fn exponent_f64(self) -> f64 {
         self.exponent.real_f64()
     }
@@ -395,34 +395,44 @@ pub(crate) fn install_pow(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Out-of-place broadcast power (`torch.pow` / `pow.Tensor_Tensor`).
+    /// Out-of-place broadcast power (`torch.pow`, tensor exponent).
     ///
-    /// `0^0` is `1.0`. Negative base and non-integer exponent yield IEEE NaN.
+    /// `0^0` is `1.0`. A negative base with a non-integer exponent gives NaN.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn pow(&self, exponent: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Pow, &[exponent])
     }
 
-    /// Out-of-place tensor-scalar power (`torch.pow` / `pow.Tensor_Scalar`).
+    /// Out-of-place tensor-scalar power (`torch.pow`, scalar exponent).
+    ///
+    /// The exponent's wrapped-number class (integer, Bool, floating or complex) controls
+    /// promotion, as in PyTorch: integer exponents keep an integer base exact, and a
+    /// floating exponent promotes an integer base to F32.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`] for a dtype or exponent class the power does not support.
+    /// [`ErrorKind::Device`] and [`ErrorKind::Shape`] as for [`Tensor::pow`].
     pub fn pow_scalar(&self, exponent: impl Into<ScalarRhs>) -> Result<Self, TensorError> {
         scalar_pow_out(self, exponent.into())
     }
 
-    /// Snapshot in-place power. `exponent` may broadcast; this handle never expands.
-    /// The promoted result is cast back within the target's numeric category; a float result
-    /// cannot be written to an integer target, nor a complex result to a real target.
+    /// In-place [`Tensor::pow`]: writes the result into `self`.
+    ///
+    /// The promoted result is cast back within `self`'s numeric category: a float result cannot be
+    /// written to an integer `self`, nor a complex result to a real `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`]. A
-    /// failed op leaves the previous handle unchanged.
+    /// As [`Tensor::pow`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on. A
+    /// failed call leaves `self` unchanged.
     pub fn pow_(&mut self, exponent: &Tensor) -> Result<(), TensorError> {
         self.check_inplace_cast_dtype("pow_", exponent)?;
         crate::gradtrack::pilot(self)?;
@@ -432,25 +442,25 @@ impl Tensor {
         self.commit_snapshot("pow_", result)
     }
 
-    /// In-place power of a wrapped scalar.
+    /// In-place [`Tensor::pow_scalar`]: writes the result into `self`.
     ///
-    /// Integer or Bool exponents keep an integer base's dtype. A floating exponent cannot
-    /// write its promoted F32 result to an integer target.
+    /// An integer or Bool exponent keeps an integer `self`'s dtype; a floating exponent would
+    /// promote it to F32, so it is refused.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] when the wrapped-number class changes this dtype, or when
-    /// [`Tensor::pow_scalar`] rejects the exponent. A failed update leaves the previous handle
-    /// unchanged.
+    /// As [`Tensor::pow_scalar`], plus [`ErrorKind::Dtype`] if the result does not have `self`'s
+    /// dtype and [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording
+    /// is on. A failed call leaves `self` unchanged.
     pub fn pow_scalar_(&mut self, exponent: impl Into<ScalarRhs>) -> Result<(), TensorError> {
         scalar_pow_inplace(self, exponent.into())
     }
 
-    /// Out-of-place power with the same wrapped-number rule as [`Tensor::pow_scalar`].
+    /// Same as [`Tensor::pow_scalar`].
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Tensor::pow_scalar`].
     pub fn pow_scalar_class(&self, exponent: impl Into<ScalarRhs>) -> Result<Self, TensorError> {
         scalar_pow_out(self, exponent.into())
     }

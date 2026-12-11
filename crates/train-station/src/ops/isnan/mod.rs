@@ -11,7 +11,10 @@ use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
 detached_operation!(
-    /// Elementwise NaN test. Bool and integer values (every width) are not NaN.
+    /// Elementwise NaN test (`torch.isnan`) with a Bool result.
+    ///
+    /// Bool and integer values (every width) are not NaN. Nondifferentiable. Applied through
+    /// [`Tensor::isnan`].
     struct IsNan,
     identity: ISNAN,
     name: "isnan",
@@ -50,7 +53,8 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn isnan(&self) -> Result<Self, TensorError> {
         self.apply(IsNan)
     }

@@ -21,26 +21,20 @@ mod kernels;
 #[cfg(test)]
 mod tests;
 
-/// Out-of-place broadcast true division. Matches `torch.div` / `div.Tensor`
-/// with `rounding_mode=None` on F32 CPU.
+/// Out-of-place broadcast true division (`torch.div` with `rounding_mode=None`).
 ///
-/// Integer and Bool operands convert to `f32` (round to nearest, ties to even) and the
-/// result is `f32`; mixed integer dtypes promote first, an integer with a float promotes to
-/// the float. `div_trunc` is the integer quotient.
+/// Integer and Bool operands convert to F32 (round to nearest, ties to even) and the result is F32;
+/// mixed integer dtypes promote first, and an integer with a float promotes to the float. Use
+/// [`Tensor::div_trunc`] or [`Tensor::div_floor`] for an integer quotient. A half divided by a
+/// single-element operand of another real dtype divides by that operand's value converted to F32,
+/// never by its rounding to the half, and rounds the quotient once, as ATen does.
 ///
-/// A half divided by a single-element second operand of another real dtype (an integer, Bool,
-/// `F32`, `F64` or the other half) divides by the F32 value of that operand's original, never by
-/// its rounding to the half, and rounds the quotient once, as ATen's half kernel does.
+/// A zero divisor of a real dtype is not an error: the quotient is the IEEE one (`x / 0` is `+-inf`
+/// with the sign of `x` times the sign of the zero, and `0 / 0` is NaN), for float, half and
+/// integer dtypes alike. A complex zero divisor gives the component results `(re / +0, im / +0)`,
+/// ignoring the signs of both denominator zeros.
 ///
-/// In-place [`Tensor::div_`] is snapshot rebind, not storage mutation. Not
-/// `div.Scalar` or floor mode.
-///
-/// A zero divisor (including `-0`) of a real dtype is no error: the quotient is the IEEE one,
-/// `x / 0` is `+-inf` (the sign of `x` times the sign of the zero) and `0 / 0` is NaN, for the
-/// float, half and integer dtypes alike, as `torch.div` gives. Complex zero divisors
-/// produce component IEEE results `(re / +0, im / +0)`, ignoring both denominator zero signs.
-/// Division is content-total on every declared
-/// CPU dtype; shape, dtype, allocation and backend errors still propagate.
+/// Applied through [`Tensor::div`] and [`Tensor::div_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Div;
 
@@ -100,14 +94,17 @@ pub(crate) fn install_div(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Out-of-place broadcast true-div (`torch.div` / `div.Tensor`, no rounding).
+    /// Out-of-place broadcast true division (`torch.div`, no rounding mode).
     ///
-    /// Real zero divisors give the IEEE quotient. Complex zero divisors give
-    /// `(re / +0, im / +0)`, ignoring both denominator zero signs.
+    /// Integer and Bool operands give a floating result. Real zero divisors give the IEEE quotient;
+    /// see [`Div`](crate::Div).
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], [`crate::ErrorKind::Shape`], or a backend error.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast;
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the dtype pair is not supported or cannot
+    /// be promoted; [`ErrorKind::Device`](crate::ErrorKind::Device) if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn div(&self, other: &Tensor) -> Result<Self, TensorError> {
         if original_scalar::applies(self, other)
             && let Some(quotient) = original_scalar::evaluate::<Div>(self, other, Tensor::div)?
@@ -117,21 +114,20 @@ impl Tensor {
         self.apply_inputs(Div, &[other])
     }
 
-    /// Snapshot in-place div. `other` may broadcast; this handle never expands.
+    /// In-place [`Tensor::div`]: writes the result into `self`.
     ///
-    /// A failed update leaves the previous handle unchanged. Zero divisors commit the
-    /// component IEEE results while existing aliases retain their previous snapshot.
-    ///
-    /// A real float target follows ATen's `canCast`: the quotient is computed in the promoted
-    /// dtype and rounds once into the target, so a wider real float (`f32.div_(f64)`) is
-    /// accepted and a complex source is refused. An integer or Bool target is refused for every
-    /// source before anything is evaluated, because the quotient is a float (`canCast` refuses
-    /// it); a source that does not broadcast to the target's shape reports the shape first, as
-    /// ATen does. A complex target requires the computed dtype to match its own dtype.
+    /// The quotient is computed in the promoted dtype and rounds once into a real float `self`, so
+    /// a wider real float operand is accepted and a complex one is refused. An integer or Bool
+    /// `self` is refused for every operand because the quotient is a float. A complex `self`
+    /// requires the computed dtype to be its own.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], [`crate::ErrorKind::Shape`], or a backend error.
+    /// As [`Tensor::div`], plus [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the result would
+    /// expand `self`, [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the result cannot be stored
+    /// in `self`'s dtype, and [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if `self` is a
+    /// requires-grad leaf while gradient recording is on. Shape errors are reported before dtype
+    /// errors. A failed call leaves `self` unchanged.
     pub fn div_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         let caps = self.dtype().caps();
         if caps.integer || caps.boolean {
@@ -165,5 +161,7 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     div_scalar_complex_,
     div_scalar_complex128,
     div_scalar_complex128_,
-    "div"
+    "div",
+    "True division always gives a floating or complex dtype.",
+    ""
 );

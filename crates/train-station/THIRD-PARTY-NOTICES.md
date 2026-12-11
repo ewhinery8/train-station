@@ -1,12 +1,8 @@
 # Third-party numerical code
 
-The numerical routines below adapt upstream algorithms, coefficients or exceptional-value
-branches. Their upstream notices remain applicable. These are source attributions, not Rust
-crate dependencies. Train Station's own code is MIT OR Apache-2.0.
-
-Versions below identify the upstream files each routine corresponds to. Standard mathematical
-identities, locally evaluated Taylor series, lane plumbing and calls to Rust's standard library
-are not attributed as copied implementations.
+Train Station links no third-party code and has no dependencies. The routines listed below are
+Rust ports of upstream C and C++ math code: their algorithms, coefficient tables and special-case
+handling. The upstream licences require these notices to accompany the ported code.
 
 ## Inventory
 

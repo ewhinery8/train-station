@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::error::{ErrorKind, TensorError};
 
-/// Which tuning behaviour a runtime allows.
+/// Which tuning behavior a runtime allows.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum TuningMode {
     /// Analytical selection only. No trial is ever started.
@@ -31,35 +31,29 @@ pub enum Rigor {
     Exhaustive,
 }
 
-/// Finite tuning budgets and thresholds. Validated by `RuntimeBuilder::build`.
+/// Finite tuning budgets and thresholds.
 ///
-/// Rationale for the defaults: the work gate and `minimum_reuse` keep one-shot and tiny
-/// calls free (the byte gate is eight times higher when the analytical schedule is
-/// already serial, because such a call can gain no team and the table lookup would be a
-/// visible share of a call a few microseconds long); the 20 ms session and 1 s owner
-/// budgets bound added latency to one perceptible stall and a fixed lifetime total;
-/// the pair counts give a median and
-/// a spread from at most `candidates * 2 * (1 + measured_pairs) + confirmation` runs;
-/// retention is a fixed number of `Copy` records; cooldown and stale settings stop a
-/// noisy host from retuning every call.
+/// Start from [`TuningPolicy::new`] and adjust with the `with_*` methods, then pass the
+/// policy to [`RuntimeBuilder::tuning`](crate::RuntimeBuilder::tuning), whose `build`
+/// validates it. The defaults are provisional starting points, not claimed optimal. They keep
+/// one-shot and tiny calls free of tuning, bound added latency with a 20 ms session budget and
+/// a 1 s budget per runtime, and keep retention to a fixed number of records.
 ///
-/// `minimum_reuse` accepts `1..=255`, the saturating admission sketch's range.
-/// Sightings share fingerprint buckets and age periodically; this is a recurrence
-/// estimate, not an exact per-key count. Explicit preparation bypasses this gate;
-/// Disabled never starts trials. Invalid thresholds are rejected in every mode.
-///
-/// `trial_workers` is an optional ceiling on the team of a tuning trial, inherited from
-/// the client's own limit when `None`. It only narrows: the client limit, caller-only
-/// threading and capacity still bound it, and zero clamps to one worker like
-/// `CpuExecutionOptions::with_max_workers(0)`. A schedule above it is never a candidate;
-/// when the analytical incumbent itself is above it, no trial can time the baseline, so
-/// the call stays analytical.
-///
-/// `scratch_bytes` bounds the checked private output working sets before reference
-/// execution. Compiled definitions conservatively count all source output spans,
-/// the retained comparison reference and, on devices, pinned and host observation
-/// backing, including the pool's current size-class and host allocator charges.
-/// Kernel workspace and cached backing retain the pool's own limits.
+/// - `minimum_reuse` accepts `1..=255`. Recurrence is estimated from a saturating sketch whose
+///   buckets are shared and age periodically, so it is not an exact per-key count. Explicit
+///   preparation bypasses this gate, and [`TuningMode::Disabled`] never starts trials.
+///   Invalid thresholds are rejected in every mode.
+/// - `trial_workers` is an optional ceiling on the team of a tuning trial; `None` inherits
+///   the client's own limit. It only narrows: the client limit, caller-only threading and
+///   capacity still apply, and zero clamps to one worker like
+///   [`CpuExecutionOptions::with_max_workers`](crate::CpuExecutionOptions::with_max_workers)`(0)`.
+///   A schedule above it is never a candidate; when the analytical choice itself is above it,
+///   no trial can time the baseline and the call stays analytical.
+/// - `scratch_bytes` bounds the private output working sets of a trial before the reference
+///   runs. For compiled definitions it conservatively counts all source output spans and the
+///   retained comparison reference, and on devices the pinned and host observation backing
+///   including the pool's size-class and host allocator charges. Kernel workspace and cached
+///   backing keep the pool's own limits.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct TuningPolicy {
     mode: TuningMode,
@@ -95,7 +89,7 @@ const MAX_PAIRS: u16 = 64;
 const MAX_PERMILLE: u16 = 10_000;
 
 impl TuningPolicy {
-    /// Provisional defaults described on the type.
+    /// The default policy described on the type.
     pub const DEFAULT: Self = Self {
         mode: TuningMode::Automatic,
         rigor: Rigor::Measure,
@@ -123,13 +117,14 @@ impl TuningPolicy {
         stale_margin_permille: 500,
     };
 
+    /// The default policy: bounded automatic tuning.
     #[inline]
-    /// Uses the default bounded automatic tuning policy.
     pub const fn new() -> Self {
         Self::DEFAULT
     }
 
-    /// Checks every field once. `RuntimeBuilder::build` calls this.
+    /// Checks the policy for consistency; [`RuntimeBuilder::build`](crate::RuntimeBuilder::build)
+    /// calls this.
     ///
     /// # Errors
     ///
@@ -309,8 +304,8 @@ impl Default for TuningPolicy {
 }
 
 impl TuningMode {
-    #[inline]
     /// Stable lowercase name used in tuning metadata.
+    #[inline]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -321,8 +316,8 @@ impl TuningMode {
 }
 
 impl Rigor {
-    #[inline]
     /// Stable lowercase name used in tuning metadata.
+    #[inline]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Estimate => "estimate",

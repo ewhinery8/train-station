@@ -3,14 +3,12 @@
 use crate::error::{ErrorKind, TensorError};
 use crate::layout::axes::{Axes, INLINE_RANK};
 
-/// Checked logical index-to-storage mapping with signed byte strides.
+/// Checked mapping from logical tensor indices to storage bytes, with signed byte strides.
 ///
-/// Logical element count and address span are distinct. Index arithmetic is
-/// checked when metadata is built and cached on the layout.
-///
-/// Stored by value on the heap `Value`. Callers borrow (`&Layout`). Do not
-/// clone in realize/drop/backward loops. `size_of::<Layout>()` is capped so
-/// millions of tensors cannot silently grow metadata.
+/// A layout records the shape, the byte stride of each axis, the byte offset of the origin
+/// and the element stride. The logical element count and the address span are distinct, and
+/// all index arithmetic is checked once, when the layout is built. Get a tensor's layout with
+/// [`Tensor::layout`](crate::Tensor::layout).
 #[derive(PartialEq, Eq)]
 pub struct Layout {
     pub(super) byte_offset: usize,
@@ -27,22 +25,25 @@ const _: () = assert!(
 );
 
 impl Layout {
-    /// Rank-0 layout: shape `[]`, empty strides, offset 0.
+    /// Creates a rank-0 layout: shape `[]`, no strides, byte offset 0.
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Layout`] if the element stride is zero.
+    /// [`ErrorKind::Layout`] if `element_stride` is zero.
     pub fn scalar(element_stride: usize) -> Result<Self, TensorError> {
         Self::from_shape(&[], element_stride)
     }
 
-    /// Row-major contiguous strides. Empty shape is scalar. Empty extents use
-    /// zero strides if the unused row-major strides cannot be represented.
+    /// Creates a contiguous row-major layout for `shape`, with elements `element_stride`
+    /// bytes apart.
+    ///
+    /// An empty `shape` is a scalar. If a layout with a zero extent cannot represent its
+    /// row-major strides, those strides are zero.
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Layout`] if the element stride is zero or a nonempty
-    /// layout's stride, shape product, or address span overflows.
+    /// [`ErrorKind::Layout`] if `element_stride` is zero, or if the strides, the element count
+    /// or the address span of a nonempty layout overflow.
     pub fn from_shape(shape: &[usize], element_stride: usize) -> Result<Self, TensorError> {
         if shape.len() <= INLINE_RANK {
             let mut strides = [0isize; INLINE_RANK];
@@ -67,7 +68,8 @@ impl Layout {
         self.shape().len()
     }
 
-    /// Product of dimensions; 1 for scalar; 0 if any dimension is 0.
+    /// Logical element count: the product of the dimensions, 1 for a scalar and 0 if any
+    /// dimension is 0.
     #[inline]
     pub const fn numel(&self) -> usize {
         self.numel
@@ -91,7 +93,9 @@ impl Layout {
         self.element_stride
     }
 
-    /// Unit-stride row-major from the layout offset. Empty and scalar layouts are contiguous.
+    /// Whether the elements are compact row-major from the byte offset.
+    ///
+    /// Empty and scalar layouts are contiguous.
     #[inline]
     pub const fn is_contiguous(&self) -> bool {
         self.contiguous
@@ -103,9 +107,9 @@ impl Layout {
         self.numel == 0
     }
 
-    /// Reachable byte range from the allocation base, including element width.
+    /// Reachable byte range `(start, end)` from the allocation base, including element width.
     ///
-    /// Empty layouts return `None` and do not compute element addresses.
+    /// Returns `None` for an empty layout.
     #[inline]
     pub const fn address_span(&self) -> Option<(usize, usize)> {
         self.span

@@ -79,7 +79,11 @@ impl Hasher for TypeIdHasher {
     }
 }
 
-/// Frozen dtype, device, operation, and kernel tables. `Send + Sync`.
+/// Frozen dtype, device, operation and kernel tables built by
+/// [`RuntimeBuilder::build`](crate::RuntimeBuilder::build).
+///
+/// A catalog is immutable and `Send + Sync`, so runtimes on several threads can share it
+/// through [`Runtime::from_shared`](crate::Runtime::from_shared).
 pub struct Catalog {
     pub(super) requires_library_helpers: bool,
     pub(super) token: CatalogToken,
@@ -107,7 +111,8 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// Backend for this exact registered context; metadata-only entries have none.
+    /// Backend registered for exactly this device instance, or `None` for a stale instance or a
+    /// metadata-only device.
     pub fn device_backend(&self, device: DeviceInstance) -> Option<&Arc<dyn Device>> {
         self.device(device.id()).filter(|known| **known == device)?;
         self.device_backends[device.index() as usize].as_ref()
@@ -118,7 +123,7 @@ impl Catalog {
         self.device_dependencies[device.index() as usize]
     }
 
-    /// Token that scopes this catalog's ids.
+    /// Token that identifies this catalog; ids from another catalog do not match it.
     #[inline]
     pub const fn token(&self) -> CatalogToken {
         self.token
@@ -167,7 +172,7 @@ impl Catalog {
             .is_some_and(|dtype| dtype.caps().real_float)
     }
 
-    /// Catalog id of the registered dtype with `identity`.
+    /// Catalog id of the registered dtype with `identity`, or `None` if there is none.
     pub fn lookup_dtype(&self, identity: DtypeIdentity) -> Option<CatalogDtypeId> {
         self.dtypes
             .iter()
@@ -184,14 +189,14 @@ impl Catalog {
         self.devices.get(id.index() as usize)
     }
 
-    /// Registered device with `identity`.
+    /// The registered device with `identity`, or `None` if there is none.
     pub fn lookup_device(&self, identity: DeviceIdentity) -> Option<&DeviceInstance> {
         self.devices
             .iter()
             .find(|device| device.identity().same_as(identity))
     }
 
-    /// How this runtime chooses among registered kernels.
+    /// How the catalog chooses among registered kernels.
     #[inline]
     pub fn dispatch_mode(&self) -> &DispatchMode {
         &self.dispatch_mode
@@ -209,14 +214,15 @@ impl Catalog {
         &self.disabled_features
     }
 
-    /// CPU SIMD features kernels may select.
+    /// CPU SIMD features that kernel selection may use.
     #[inline]
     pub const fn cpu_features(&self) -> CpuFeatures {
         self.cpu_features
     }
 
-    /// Stable digest of every installed identity and version that tuning records
-    /// depend on. Equal for equal installations in any process.
+    /// Stable digest of the installed identities and versions that tuning records depend on.
+    ///
+    /// Equal installations produce equal revisions in any process.
     #[inline]
     pub const fn revision(&self) -> CatalogRevision {
         self.revision

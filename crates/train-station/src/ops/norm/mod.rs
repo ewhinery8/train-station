@@ -30,9 +30,10 @@ pub use kernels::cpu::{
     NormCpuAvx2Kernel, NormCpuAvx512Kernel, NormCpuScalarKernel, NormCpuSseKernel,
 };
 
-/// Vector p-norm axes. `dims: None` reduces every axis.
+/// Order, axes, keep-dimension flag and dtype for a vector p-norm.
 ///
-/// The heap axis list is not `Copy`. Equality compares `p` bits so NaN orders match.
+/// `dims: None` reduces every axis. Equality compares the bits of `p`, so equal NaN
+/// orders compare equal.
 #[derive(Clone, Debug)]
 #[allow(clippy::min_ident_chars)]
 pub struct NormOptions {
@@ -72,7 +73,7 @@ impl Eq for NormOptions {}
 impl NormOptions {
     #[inline]
     #[allow(clippy::min_ident_chars)]
-    /// Captures the norm order, axes and output shape policy without a dtype override.
+    /// Options for the order `p` norm over `dims` (`None` for every axis), with no dtype set.
     pub fn new(p: f32, dims: Option<Box<[isize]>>, keepdim: bool) -> Self {
         Self {
             p,
@@ -156,7 +157,7 @@ impl NormOptions {
     }
 }
 
-/// Vector p-norm along [`NormOptions`].
+/// Vector p-norm over the axes in [`NormOptions`] (`torch.linalg.vector_norm`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Norm {
     options: NormOptions,
@@ -164,13 +165,13 @@ pub struct Norm {
 
 impl Norm {
     #[inline]
-    /// Captures the norm order, axes, output shape and dtype policy.
+    /// The norm reduction with the order, axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: NormOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Norm policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &NormOptions {
         &self.options
     }
@@ -408,33 +409,35 @@ pub(crate) fn install_norm(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Euclidean norm of every element.
+    /// Euclidean norm of every element (`torch.linalg.vector_norm`, order 2).
     ///
     /// # Errors
-    /// Same errors as [`Self::norm_dims`].
+    ///
+    /// As for [`Self::norm_dims`].
     pub fn norm(&self) -> Result<Self, TensorError> {
         self.norm_dims(&NormOptions::new(2.0, None, false))
     }
 
-    /// Euclidean norm along one axis.
-    /// Use [`Self::norm_dims`] for operation-specific options.
+    /// Euclidean norm along one axis (`torch.linalg.vector_norm`, order 2).
+    ///
+    /// Use [`Self::norm_dims`] for another order, several axes or a dtype.
     ///
     /// # Errors
-    /// Same errors as [`Self::norm_dims`].
+    ///
+    /// As for [`Self::norm_dims`].
     pub fn norm_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.norm_dims(&NormOptions::new(2.0, Some(Box::new([dim])), keepdim))
     }
 
-    /// Vector p-norm (`linalg.vector_norm`, floating or complex CPU storage).
+    /// Vector p-norm over the axes in `options` (`torch.linalg.vector_norm`).
     ///
-    /// `p == 2.0` bits take the square-sum path. Empty `p < 0` or `p == ±Inf`
-    /// has no identity. A zero lane at finite negative `p` makes the norm 0.
-    /// Complex inputs return the corresponding real dtype. `dtype` selects the
-    /// computation dtype; complex inputs require a non-narrowing complex request.
-    /// Real results use the requested dtype, or the input dtype when none is supplied.
-    /// Half inputs accumulate in F32 and round once on publication.
-    /// Backward saves the input and the published norm;
-    /// half gradients compute in F32 and round once at their output.
+    /// Defined for floating and complex dtypes. An empty reduction with `p < 0` or
+    /// `p = ±Inf` has no identity and is an error. A zero element at finite negative `p`
+    /// makes the norm 0. Complex inputs give the corresponding real dtype. `dtype` selects
+    /// the computation dtype; a complex input requires a complex request that does not
+    /// narrow. Real results use the requested dtype, or the input dtype when none is
+    /// given. Half inputs accumulate in F32 and round once to the result. Half
+    /// gradients also compute in F32 and round once.
     ///
     /// # Errors
     ///

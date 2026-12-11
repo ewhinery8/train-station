@@ -18,10 +18,10 @@ mod math;
 #[cfg(test)]
 mod tests;
 
-/// Out-of-place broadcast `atan2(y, x)`.
+/// Out-of-place broadcast `atan2(y, x)` (`torch.atan2`), with `self` as `y` and `other` as `x`.
 ///
-/// C99 Annex F specials are values, including signed-zero quadrants. An empty
-/// axis broadcasts: shape `0` with `1` yields `0`.
+/// The C99 Annex F special cases are values, including the signed-zero quadrants. Complex
+/// operands are refused. Applied through [`Tensor::atan2`] and [`Tensor::atan2_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Atan2;
 
@@ -96,20 +96,27 @@ pub(crate) fn install_atan2(builder: &mut RuntimeBuilder) -> Result<(), TensorEr
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `atan2` (`torch.atan2`: `self` is y, `other` is x).
+    /// Out-of-place broadcast `atan2` (`torch.atan2`): `self` is `y`, `other` is `x`.
+    ///
+    /// Complex operands are refused.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn atan2(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Atan2, &[other])
     }
 
-    /// Snapshot in-place `atan2_`. `other` may broadcast; this handle does not expand.
+    /// In-place [`Tensor::atan2`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// As [`Tensor::atan2`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result does not have `self`'s dtype, and [`ErrorKind::Gradient`]
+    /// if `self` is a requires-grad leaf while gradient recording is on. A failed call leaves
+    /// `self` unchanged.
     pub fn atan2_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.atan2(other)?;

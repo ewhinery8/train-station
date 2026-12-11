@@ -9,13 +9,13 @@ use crate::plan::{PlanCache, PlanCacheStats};
 use crate::runtime::{Runtime, RuntimeBuilder};
 
 impl Runtime {
-    /// Effective backing, ready-cache and retention policy shared by this pool's owners.
+    /// The memory policy in effect for the pool this runtime shares with its forks.
     #[inline]
     pub fn memory_policy(&self) -> MemoryPolicy {
         self.inner.pool.memory_policy()
     }
 
-    /// Owner-local plan generation, lookup and retention accounting.
+    /// Plan generation, lookup and retention counters of this runtime's plan cache.
     #[inline]
     pub fn plan_cache_stats(&self) -> PlanCacheStats {
         self.inner.plan_cache.borrow().stats()
@@ -32,13 +32,14 @@ impl Runtime {
         self.inner.registration.preferred_numa.get()
     }
 
-    /// Current owner-local optional packed retention. Counts are backing, not RSS.
+    /// Counters of this runtime's cache of packed operand preparations. Byte counts are
+    /// backing, not RSS.
     #[inline]
     pub fn packed_cache_stats(&self) -> PackedCacheStats {
         self.inner.packed_cache.borrow().stats()
     }
 
-    /// Evicts this owner's optional packs; active readers keep their leases.
+    /// Evicts this runtime's cached packed operand preparations; active readers keep theirs.
     #[inline]
     pub fn clear_packed_cache(&self) {
         self.inner.packed_cache.borrow_mut().clear();
@@ -49,15 +50,18 @@ impl Runtime {
         &self.inner.packed_cache
     }
 
-    /// Finite pass over current cached slots. Returns confirmed released backing
-    /// charge (not RSS, not a global-counter delta). Unconfirmed VM/device releases remain
-    /// charged until pool destruction and produce bounded diagnostics. Escaped device handles
-    /// keep their backing charged until successful last-owner release. Forks share the effect.
-    /// Concurrent returns may leave new ready blocks; pending last-access blocks
-    /// remain cached and charged until a later pass observes completion.
-    /// Live checkouts, host reads, graph saves, and submissions stay valid. No
-    /// device-work sync. No wall-clock reclamation without library calls: idle
-    /// processes call `trim_memory`.
+    /// Releases cached pool blocks that are ready, and returns the backing bytes released
+    /// (not RSS).
+    ///
+    /// Forks share the pool and see the effect. Blocks returned concurrently may remain cached,
+    /// and blocks whose last access is still pending stay cached and charged until a later call
+    /// observes completion. Releases of virtual memory or devices that cannot be confirmed stay
+    /// charged until the pool is destroyed and produce bounded diagnostics, as do escaped device
+    /// handles until their last owner releases them. Live checkouts, host reads, graph saves
+    /// and submissions stay valid, and no device work is waited on.
+    ///
+    /// The pool never reclaims memory on a timer, so an idle process should call this
+    /// periodically.
     #[inline]
     pub fn trim_memory(&self) -> usize {
         self.inner.pool.trim_ready()
@@ -123,8 +127,8 @@ impl Runtime {
 }
 
 impl RuntimeBuilder {
-    /// Bounds optional immutable CPU preparations by entry count and actual
-    /// rounded backing bytes. Either zero disables retention. Default:64/32MiB.
+    /// Bounds the cache of packed operand preparations by entry count and rounded backing
+    /// bytes. A zero in either bound disables retention. The default is 64 entries and 32 MiB.
     #[inline]
     #[must_use]
     pub fn packed_cache_limits(mut self, entries: usize, bytes: usize) -> Self {

@@ -14,7 +14,7 @@ use crate::runtime::{DeviceInstance, Runtime};
 mod pressure;
 mod waiting;
 
-/// A stream in one registered device context.
+/// Identifies a stream of one registered device.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct StreamId {
     device: DeviceInstance,
@@ -28,7 +28,7 @@ impl StreamId {
         Self { device, index }
     }
 
-    /// Device context the stream belongs to.
+    /// The device the stream belongs to.
     #[inline]
     pub const fn device(self) -> DeviceInstance {
         self.device
@@ -41,7 +41,7 @@ impl StreamId {
     }
 }
 
-/// A last-access event, including its originating stream and context.
+/// Identifies the event that marks the last access of a submission, on one stream.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct EventId {
     stream: StreamId,
@@ -68,38 +68,49 @@ impl EventId {
     }
 }
 
-/// A provider's completion primitive for every access of a submission.
+/// A provider's completion primitive covering every access of a submission.
 ///
 /// # Safety
-/// `wait` must never unwind, and on either success or error establishes that no
-/// submitted access can occur again. Device loss must drain or revoke access.
-/// `is_complete` returning true establishes the same last-access fact. Calls may
-/// originate on any thread. Output readiness alone is insufficient.
+///
+/// - `wait` must never unwind. Whether it succeeds or fails, it establishes that no submitted
+///   access can occur again; on device loss it must drain or revoke access.
+/// - `is_complete` returning `true` establishes the same last-access fact.
+/// - Calls may come from any thread.
+/// - Output readiness alone is not sufficient.
 pub unsafe trait Completion: Send + Sync + 'static {
-    /// Blocks until every submitted access has ended; `Err` reports a failed or lost device.
+    /// Blocks until every submitted access has ended.
+    ///
+    /// # Errors
+    ///
+    /// The device failure, or loss, that ended the work.
     fn wait(&self) -> Result<(), TensorError>;
-    /// True once every submitted access has ended; never blocks.
+    /// Whether every submitted access has ended; never blocks.
     fn is_complete(&self) -> bool;
 }
 
-/// Independently owned allocations, code, contexts, frames and predecessors.
+/// Owners of everything a submission's accesses depend on: allocations, code, contexts,
+/// frames and predecessors.
 #[derive(Default)]
 pub struct SubmissionResources(Vec<Box<dyn Any + Send + Sync>>);
 
 impl SubmissionResources {
-    /// Empty resource list.
+    /// Creates an empty resource list.
     #[inline]
     pub const fn new() -> Self {
         Self(Vec::new())
     }
 
-    /// Retains an actual Send+Sync owner, rather than a metadata assertion.
+    /// Adds an owner to retain until the submission's last access; it must be the real owner,
+    /// not a marker.
     pub fn retain(&mut self, resource: impl Any + Send + Sync) {
         self.0.push(Box::new(resource));
     }
 }
 
-/// In-flight ownership. The final handle waits before releasing any resource.
+/// Handle to in-flight device work and the resources it uses.
+///
+/// Handles are cheap to clone. The last handle to drop waits for completion before releasing
+/// any resource.
 #[derive(Clone)]
 pub struct Submission {
     inner: Option<Arc<Flight>>,
@@ -121,15 +132,19 @@ impl Submission {
         self.inner.as_deref().expect("live submission")
     }
 
-    /// Captures a provider's last-access event and every independently owned use.
+    /// Creates a submission from a provider's last-access event, its completion and the
+    /// resources the work uses.
     ///
     /// # Safety
-    /// Resources cover every outstanding read/write, code and context, without
-    /// an ownership cycle. A Kernel outcome may hand its still-live scoped
-    /// bindings to core, which attaches their allocation owners before waiting;
-    /// all other uses must already be owned here. Success initializes all declared logical outputs.
-    /// Partial launch failure is carried by `completion.wait`, never returned
-    /// before retirement ownership exists. `event` identifies this completion.
+    ///
+    /// - `resources` must cover every outstanding read and write, the code and the context,
+    ///   without an ownership cycle. The one exception is still-live scoped bindings that a
+    ///   kernel outcome hands to the core, which attaches their allocation owners before
+    ///   waiting; every other use must already be owned here.
+    /// - Success must initialize all declared logical outputs.
+    /// - A partial launch failure must be reported by `completion.wait`, never returned before
+    ///   retirement ownership exists.
+    /// - `event` must identify this completion.
     pub unsafe fn new(
         event: EventId,
         completion: impl Completion,
@@ -158,13 +173,20 @@ impl Submission {
         }
     }
 
-    /// Event that marks the last access of this submission.
+    /// The event that marks the last access of this submission.
     #[inline]
     pub fn event(&self) -> EventId {
         self.flight().event
     }
 
-    /// Waits for last access and preserves the original terminal failure.
+    /// Waits for the last access to end.
+    ///
+    /// Every call returns the same outcome.
+    ///
+    /// # Errors
+    ///
+    /// The failure reported by the completion, or [`ErrorKind::Execution`] if the submission
+    /// was observed reentrantly from within its own completion.
     pub fn wait(&self) -> Result<(), TensorError> {
         let flight = self.flight();
         let result = flight
@@ -193,7 +215,7 @@ impl Submission {
         self.flight().poisoned.store(true, Ordering::Release);
     }
 
-    /// True once the last access has ended; never blocks.
+    /// Whether the last access has ended; never blocks.
     #[inline]
     pub fn is_complete(&self) -> bool {
         self.flight().verdict.get().is_some() || self.flight().completion.is_complete()

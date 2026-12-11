@@ -1,6 +1,7 @@
 use crate::{ErrorKind, GeneratorState, TensorError};
 
-/// Causal, scaling, keyed dropout and grouped-query attention options.
+/// Causal, scaling, dropout and grouped-query options for
+/// [`Tensor::scaled_dot_product_attention_with`](crate::Tensor::scaled_dot_product_attention_with).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct AttentionOptions {
     packed: PackedOptions,

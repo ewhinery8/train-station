@@ -130,14 +130,14 @@ pub(crate) fn fold_bytes(bytes: &[u8]) -> u64 {
 pub struct HardwareFingerprint(u64);
 
 impl HardwareFingerprint {
-    /// Rebuilds a fingerprint read from exported bytes.
+    /// Rebuilds a fingerprint from a digest read from exported tuning bytes.
     #[inline]
     pub const fn from_digest(digest: u64) -> Self {
         Self(digest)
     }
 
+    /// The digest value, as stored in exported tuning bytes.
     #[inline]
-    /// Digest carried by exported hardware identity bytes.
     pub const fn digest(self) -> u64 {
         self.0
     }
@@ -203,14 +203,14 @@ impl fmt::Display for HardwareFingerprint {
 pub struct CatalogRevision(u64);
 
 impl CatalogRevision {
-    /// Rebuilds a revision read from exported bytes.
+    /// Rebuilds a revision from a digest read from exported tuning bytes.
     #[inline]
     pub const fn from_digest(digest: u64) -> Self {
         Self(digest)
     }
 
+    /// The digest value, as stored in exported tuning bytes.
     #[inline]
-    /// Digest carried by exported catalog identity bytes.
     pub const fn digest(self) -> u64 {
         self.0
     }

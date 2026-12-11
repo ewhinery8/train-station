@@ -119,12 +119,31 @@ macro_rules! unary_math {
         }
 
         impl $crate::tensor::Tensor {
-            #[doc = concat!("Out-of-place `", $name, "` (`torch.", $name, "` on CPU).")]
+            #[doc = concat!("Out-of-place elementwise `", $name, "` (`torch.", $name, "`).")]
+            ///
+            /// # Errors
+            ///
+            /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for a dtype the operation does not
+            /// support. [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
             pub fn $forward(&self) -> Result<Self, $crate::error::TensorError> {
                 self.apply($op)
             }
 
-            #[doc = concat!("Snapshot in-place `", $name, "_`. Target does not expand.")]
+            #[doc = concat!(
+                "In-place [`Tensor::", stringify!($forward), "`](crate::Tensor::",
+                stringify!($forward), "): writes the result into `self`."
+            )]
+            ///
+            /// # Errors
+            ///
+            #[doc = concat!(
+                "As [`Tensor::", stringify!($forward), "`](crate::Tensor::",
+                stringify!($forward), "), plus"
+            )]
+            /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the result does not have `self`'s
+            /// dtype (an integer input with an F32 result, for example) and
+            /// [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if `self` is a requires-grad
+            /// leaf while gradient recording is on. A failed call leaves `self` unchanged.
             pub fn $inplace(&mut self) -> Result<(), $crate::error::TensorError> {
                 $crate::gradtrack::pilot(self)?;
                 let result = self.$forward()?;

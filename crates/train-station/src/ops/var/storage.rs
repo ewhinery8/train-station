@@ -5,7 +5,9 @@ use std::ops::{Div, Mul, Sub};
 use crate::dtype::{Bf16, Element, F16};
 use crate::layout::Layout;
 use crate::ops::shared::canonical::{CanonicalFloat, LANES, LANES_F64, logical_offset};
-use crate::ops::shared::lane_ops::{LaneElement, LaneOps, ScalarNan};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::lane_ops::LaneOps;
+use crate::ops::shared::lane_ops::{LaneElement, ScalarNan};
 
 pub(super) trait MomentFloat:
     CanonicalFloat
@@ -67,6 +69,7 @@ pub(super) trait MomentStorage: Element {
 
     /// # Safety
     /// `pointer` addresses `L::WIDTH` initialized storage elements and the ISA is enabled.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     unsafe fn load<L: LaneOps<Elem = Self::Float>>(pointer: *const Self) -> L {
         let mut values = [Self::Float::ZERO; 16];
@@ -97,6 +100,7 @@ macro_rules! native_storage {
 
             /// # Safety
             /// The caller proves the initialized vector and enabled ISA.
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
             #[inline(always)]
             unsafe fn load<L: LaneOps<Elem = Self>>(pointer: *const Self) -> L {
                 // SAFETY: the caller proves the initialized vector and enabled ISA.

@@ -141,28 +141,24 @@ pub(crate) fn install_gather(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Gather values along `dim` (`torch.gather`, `Tensor.gather`).
+    /// Gathers values along `dim` (`torch.gather`).
     ///
     /// `out[i][j][k] = self[index[i][j][k]][j][k]` for `dim = 0`, and so on. The
     /// result has the index's shape. A nonempty `index` must be I32 or I64, have
     /// `self`'s rank (a scalar counts as rank 1), and be no larger than `self` on
     /// every axis but `dim`. Each index must lie in `0..self.size(dim)`; a negative
     /// index is an error, not a wrap. The backward pass scatter-adds, so a repeated
-    /// index sums its gradients in ascending order of `dim`.
+    /// index sums its gradients.
     ///
-    /// Values may have any built-in dtype. Half gradients accumulate in F32
-    /// and round once to the primal dtype; real and complex gradients retain
-    /// their precision. Only index data and source layout are saved.
-    /// There is no sparse gradient or output-buffer overload. Empty indices
-    /// skip dtype and shape checks, while `dim` must still be valid, as in ATen.
+    /// Values may have any built-in dtype. Half gradients accumulate in F32 and round once to the
+    /// primal dtype. There is no sparse-gradient or output-buffer variant. An empty index skips
+    /// the dtype and shape checks, but `dim` must still be valid, as in ATen.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an out-of-range `dim` or, at realization, an
-    /// index outside `0..self.size(dim)` (the lowest position is reported, the
-    /// same for every worker count). [`ErrorKind::Dtype`] for a nonempty index
-    /// outside I32/I64.
-    /// [`ErrorKind::Shape`] when the index does not fit.
+    /// [`ErrorKind::Index`] for an out-of-range `dim` or, at evaluation, an index outside
+    /// `0..self.size(dim)` (the lowest position is reported). [`ErrorKind::Dtype`] for a nonempty
+    /// index outside I32 and I64. [`ErrorKind::Shape`] if the index does not fit `self`.
     pub fn gather(&self, dim: isize, index: &Tensor) -> Result<Self, TensorError> {
         let dim = wrap_dim(dim, self.rank())?;
         self.apply_inputs(Gather { dim }, &[index])

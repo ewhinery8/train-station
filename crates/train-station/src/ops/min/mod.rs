@@ -39,7 +39,7 @@ use crate::ops::shared::simd::Isa;
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Minimum along the axes in [`ReduceOptions`].
+/// Minimum along the axes in [`ReduceOptions`] (`torch.amin`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Min {
     options: ReduceOptions,
@@ -68,13 +68,13 @@ const MIN: OperationIdentity = OperationIdentity {
 
 impl Min {
     #[inline]
-    /// Builds the minimum reduction with the supplied axes and output policy.
+    /// The minimum reduction with the axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axis, keep-dimension and output dtype policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }
@@ -160,18 +160,21 @@ pub(crate) fn install_min(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Minimum along `options` (`amin`, ordered CPU input).
+    /// Minimum along the axes in `options` (`torch.amin`).
     ///
-    /// Empty `dims` reduces every axis. An empty reduced domain is
-    /// [`crate::ErrorKind::Execution`] because min has no identity. A zero-element
-    /// output over a non-empty reduced extent succeeds. Ties, including signed zero, keep the first value in
-    /// row-major order of the reduced axes. The first NaN's bits are the result.
+    /// Empty `dims` reduces every axis. An empty reduced domain is an error because the minimum has
+    /// no identity; a zero-element output over a non-empty reduced extent succeeds. Ties, including
+    /// signed zero, keep the first value in row-major order of the reduced axes, and the first
+    /// NaN's bits are the result. The gradient splits the incoming gradient across ties. A dtype in
+    /// `options` is rejected.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Execution`] for an empty reduced domain, [`crate::ErrorKind::Index`]
-    /// for an axis outside the rank, [`crate::ErrorKind::Shape`] for a duplicate axis,
-    /// or [`crate::ErrorKind::Dtype`] / [`crate::ErrorKind::Device`].
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) for an empty reduced domain.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a duplicate axis.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype or a dtype in
+    /// `options`, [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU device.
     pub fn min_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         options.require_no_dtype("min")?;
         self.apply(Min::new(options.clone()))

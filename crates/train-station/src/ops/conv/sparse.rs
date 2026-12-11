@@ -1,7 +1,7 @@
 //! Nonfinite input adjoints retain the selected ISA and mask absent edges.
-use super::kernels::{
-    gemm::Pointer, gemm::direct, pack::Cursor, pack::Task, pack::output_coordinates,
-};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use super::kernels::pack::{Cursor, output_coordinates};
+use super::kernels::{gemm::Pointer, gemm::direct, pack::Task};
 use crate::ops::shared::simd::Isa;
 
 pub(super) fn execute(isa: Isa, task: Task<'_>, owner: (Pointer, usize, usize)) {
@@ -14,8 +14,10 @@ pub(super) fn execute(isa: Isa, task: Task<'_>, owner: (Pointer, usize, usize)) 
     }
 }
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 type Update<const L: usize> = unsafe fn((&[f32; L], f32), &mut [f32; L], u16);
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn ranked<const L: usize>(
     task: Task<'_>,
     (out, rank, workers): (Pointer, usize, usize),

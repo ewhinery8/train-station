@@ -26,7 +26,7 @@ use crate::tensor::Tensor;
 
 use crate::ops::shared::reduction::rows::{RowJob, map_rows, row_schedules};
 
-/// Sum along the axes in [`ReduceOptions`].
+/// Sum along the axes in [`ReduceOptions`] (`torch.sum`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SumDims {
     options: ReduceOptions,
@@ -56,13 +56,13 @@ pub(super) const SUM_DIMS: OperationIdentity = OperationIdentity {
 const VERSION: &str = "1.0.0";
 impl SumDims {
     #[inline]
-    /// Selects summation axes, output shape and dtype policy.
+    /// The sum reduction with the axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Reduction policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }

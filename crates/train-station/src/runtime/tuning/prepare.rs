@@ -28,26 +28,19 @@ const SLOT_ATTEMPTS: u32 = 1000;
 
 impl Runtime {
     /// Measures `executable` on representative `inputs` under this runtime's
-    /// [`TuningPolicy`](crate::TuningPolicy) and publishes only a tuning record.
+    /// [`TuningPolicy`](crate::TuningPolicy) and retains only a tuning record.
     ///
-    /// A plain single operation, a tiled region and a compiled definition are tuned; a
-    /// physical-layout or native-code plan outside a compiled set is counted as
-    /// unsupported and still returns `Ok`. A compiled definition whose operands live on a
-    /// device is timed with each trial fenced to the completion of all its outputs; the
-    /// outputs are compared bitwise on host copies after the timed span, and the trials run
-    /// one at a time inside the runtime's bounded submission grant.
-    ///
-    /// The session runs synchronously within the policy's prepare budget, yielding to
-    /// waiting production work; it never changes the inputs, the executable or any
-    /// gradient history. A subject that cannot be replayed is recorded as declined and
-    /// still returns `Ok`.
-    /// Use [`Self::prepare_report`] to inspect what this call achieved.
+    /// The session runs synchronously within the policy's prepare budget and yields to
+    /// waiting production work. It never changes the inputs, the executable or any gradient
+    /// history. A plan that cannot be tuned or replayed is counted as declined and still
+    /// returns `Ok`. Use [`Self::prepare_report`] to see what the call achieved.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Catalog`] when tuning is disabled, the executable belongs to
-    /// another catalog or the arity differs; [`ErrorKind::Layout`] or
-    /// [`ErrorKind::Execution`] when an input does not match the executable.
+    /// - [`ErrorKind::Catalog`] if tuning is disabled, the executable belongs to another
+    ///   catalog or the number of inputs differs.
+    /// - [`ErrorKind::Layout`] or [`ErrorKind::Execution`] if an input does not match the
+    ///   executable.
     pub fn prepare(
         &self,
         executable: &Arc<Executable>,
@@ -64,14 +57,15 @@ impl Runtime {
         prepare_executable(self, executable, inputs)
     }
 
-    /// Prepares a representative binding and reports its outcome without running a
-    /// production request. Like [`Self::prepare`], this may realize deferred inputs.
-    /// The report covers this subject's successful private trials only, not input
-    /// realization or unrelated automatic tuning triggered by it.
+    /// Prepares a representative binding as [`Self::prepare`] does and reports the outcome.
+    ///
+    /// Like `prepare`, this may realize deferred inputs. The report counts only this
+    /// subject's successful private trials, not input realization or unrelated automatic
+    /// tuning it triggers.
     ///
     /// A measured report is a preference for this binding, not a promise of resident
-    /// workspace, a prepared training path or the next request's latency.
-    /// Ordinary work gates and invocation guards still govern selection.
+    /// workspace, a prepared training path or the next request's latency. Ordinary work
+    /// gates and invocation guards still govern selection.
     ///
     /// ```
     /// use train_station::{BuiltinCpuProvider, Runtime, Tensor, TensorError,

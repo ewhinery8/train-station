@@ -93,8 +93,8 @@ pub struct RegionSave {
 /// Borrowed concrete source metadata, with no invocation data or Tensor handles.
 ///
 /// # Stability
-/// Preview in 0.4. This planning extension surface and its [`RegionNode`] and
-/// [`RegionSave`] metadata may change as step-level planning evolves.
+/// Preview: this planning extension surface and its [`RegionNode`] and [`RegionSave`]
+/// metadata may change in a 0.x release.
 #[derive(Clone, Copy, Debug)]
 pub struct Region<'a> {
     pub(super) fusion: &'a Fusion,

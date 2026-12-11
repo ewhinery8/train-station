@@ -58,7 +58,7 @@ impl KernelConfiguration {
         }
     }
 
-    /// Legacy one-worker opaque candidate. Used when a kernel enumerates nothing.
+    /// One-worker opaque serial schedule, used when a kernel enumerates no configurations.
     pub const OPAQUE: Self = Self {
         identity: ConfigurationIdentity {
             name: "opaque-serial",
@@ -84,7 +84,14 @@ impl KernelConfiguration {
         force_only: false,
     };
 
-    /// Checked schedule for an external provider. Rates cannot be claimed known.
+    /// Builds a checked schedule for an external provider. Hardware rates cannot be claimed
+    /// known.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the identity is empty, no worker is
+    /// required, the tail strategy is not implemented for the ISA, the work facts claim known
+    /// hardware rates, or the lane or dtype facts are inconsistent with the ISA.
     pub fn try_new(parts: ConfigurationParts) -> Result<Self, TensorError> {
         if parts.identity.name.is_empty() || parts.identity.version.is_empty() {
             return Err(TensorError::catalog("configuration identity is empty"));

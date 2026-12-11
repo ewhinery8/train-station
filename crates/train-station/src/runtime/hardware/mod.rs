@@ -1,4 +1,4 @@
-//! Detected CPU topology, quota, ISA, and checked executor options.
+//! Detected CPU topology, quota and ISA facts, and CPU execution options.
 
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
@@ -29,7 +29,7 @@ pub enum PlacementPreference {
     Logical,
 }
 
-/// How a worker is actually placed.
+/// How a worker thread is placed on the hardware.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[repr(u8)]
 pub enum PlacementClass {
@@ -65,7 +65,7 @@ pub enum FactProvenance {
     Unsupported,
 }
 
-/// CPU-time quota. Not a CPU identifier.
+/// CPU-time quota imposed on the process, such as a container limit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CpuQuota {
     max_micros: Option<u64>,
@@ -74,7 +74,7 @@ pub struct CpuQuota {
     unlimited: bool,
 }
 
-/// P/E (or Windows efficiency) class for one logical CPU. Not SMT capacity variance.
+/// Performance or efficiency class of one logical CPU on a hybrid processor.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum CoreClass {
     /// Performance / `cpu_core` / EfficiencyClass high.
@@ -96,7 +96,9 @@ pub struct CorePlacement {
     pub(in crate::runtime) core_class: CoreClass,
 }
 
-/// Cache capacity for the first queried CPU; a sharing count of zero is unknown.
+/// One cache level observed for a CPU: its size and how many logical CPUs share it.
+///
+/// A sharing count of zero means unknown.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CacheGroup {
     level: u8,
@@ -133,7 +135,12 @@ pub enum CpuPreparation {
     Disabled = 1,
 }
 
-/// Checked advanced CPU execution limits. Ordinary builds use [`Self::DEFAULT`].
+/// CPU execution policy for one runtime's client: worker ceiling, affinity, placement,
+/// threading, preparation and an optional CPU subset.
+///
+/// Start from [`Self::new`] (the same as [`Self::DEFAULT`]) and adjust with the `with_*`
+/// methods. Pass it to [`RuntimeBuilder::cpu_execution`](crate::RuntimeBuilder::cpu_execution).
+/// Invalid combinations are rejected when the client is registered.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct CpuExecutionOptions {
     max_workers: Option<u32>,
@@ -145,13 +152,14 @@ pub struct CpuExecutionOptions {
     spin_iterations: u16,
 }
 
-/// Owned topology snapshot. Survives later executor topology refresh.
+/// Owned snapshot of a [`HardwareProfile`] that stays valid after the executor refreshes
+/// its topology. Dereferences to the profile.
 #[derive(Clone, Debug)]
 pub struct HardwareSnapshot {
     inner: Arc<HardwareProfile>,
 }
 
-/// Immutable ISA, topology, quota, and pinning facts owned by an executor.
+/// Immutable ISA, topology, quota and pinning facts about the CPUs an executor may use.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct HardwareProfile {
     pub(in crate::runtime) cpu_features: CpuFeatures,

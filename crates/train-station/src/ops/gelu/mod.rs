@@ -15,20 +15,22 @@ use crate::tensor::Tensor;
 
 use kernels::cpu::GeluGrad;
 
-/// Which GELU approximation the kernel evaluates.
+/// Which GELU formula to evaluate (the `approximate` argument of `torch.nn.functional.gelu`).
 ///
 /// `Erf` is `0.5 * x * (1 + erf(x / sqrt(2)))`. `Tanh` is
-/// `0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 * x^3)))`. Both are evaluated in the
-/// equivalent cancellation-free forms `x * Phi(x)` and `x * sigma(2u)` (see `math_gelu`).
+/// `0.5 * x * (1 + tanh(sqrt(2/pi) * (x + 0.044715 * x^3)))`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum GeluApproximation {
     /// Gaussian error-function definition.
     Erf,
-    /// Hyperbolic-tangent approximation with the documented cubic term.
+    /// Hyperbolic-tangent approximation with a cubic term.
     Tanh,
 }
 
-/// Out-of-place GELU. The approximation is an operation attribute.
+/// Out-of-place GELU (`torch.nn.functional.gelu`) with the formula chosen by a
+/// [`GeluApproximation`].
+///
+/// Applied through [`Tensor::gelu`] and [`Tensor::gelu_`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Gelu {
     approximate: GeluApproximation,
@@ -48,13 +50,13 @@ const GELU: OperationIdentity = OperationIdentity {
 
 impl Gelu {
     #[inline]
-    /// Selects the GELU formula evaluated by the operation.
+    /// Evaluates the GELU formula `approximate`.
     pub const fn new(approximate: GeluApproximation) -> Self {
         Self { approximate }
     }
 
     #[inline]
-    /// Formula selected for the forward and derivative operations.
+    /// The formula used by the forward value and its derivative.
     pub const fn approximate(self) -> GeluApproximation {
         self.approximate
     }
@@ -163,20 +165,22 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Out-of-place GELU (`gelu`; F32, F64, F16 and BF16 CPU).
+    /// Out-of-place GELU (`torch.nn.functional.gelu`) on F32, F64, F16 and BF16 CPU tensors.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`] for an unsupported dtype and [`ErrorKind::Device`] for a non-CPU
+    /// tensor.
     pub fn gelu(&self, approximate: GeluApproximation) -> Result<Self, TensorError> {
         self.apply(Gelu::new(approximate))
     }
 
-    /// Snapshot in-place GELU. The target does not expand.
+    /// In-place [`Tensor::gelu`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Tensor::gelu`], plus [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while
+    /// gradient recording is on. A failed call leaves `self` unchanged.
     pub fn gelu_(&mut self, approximate: GeluApproximation) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.gelu(approximate)?;

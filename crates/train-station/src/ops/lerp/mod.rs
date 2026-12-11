@@ -45,14 +45,16 @@ pub(super) const LERP: OperationIdentity = OperationIdentity {
     version: "1.0.0",
 };
 
-/// Out-of-place `lerp`.
+/// Out-of-place linear interpolation `self + weight * (end - self)` (`torch.lerp`).
+///
+/// Applied through [`Tensor::lerp`] and [`Tensor::lerp_tensor`].
 #[derive(Clone, Copy, Debug)]
 pub struct Lerp {
     weight: LerpWeight,
 }
 
 impl Lerp {
-    /// Builds the operation for `weight`.
+    /// Builds the operation for `weight`, a scalar or a tensor third operand.
     #[inline]
     pub const fn new(weight: LerpWeight) -> Self {
         Self { weight }
@@ -144,30 +146,34 @@ pub(crate) fn install_lerp(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Linear interpolation toward `end` by a scalar `weight` (`torch.lerp`).
+    /// Linear interpolation `self + weight * (end - self)` toward `end` by a scalar `weight`
+    /// (`torch.lerp`).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtypes
+    /// are not supported or cannot be promoted; [`ErrorKind::Device`] for a non-CPU operand.
     pub fn lerp(&self, end: &Tensor, weight: impl Into<LerpScalar>) -> Result<Self, TensorError> {
         self.apply_inputs(Lerp::new(LerpWeight::Scalar(weight.into())), &[end])
     }
 
-    /// Linear interpolation toward `end` by a tensor `weight`.
+    /// Linear interpolation toward `end` by a tensor `weight` (`torch.lerp`).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Tensor::lerp`].
     pub fn lerp_tensor(&self, end: &Tensor, weight: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Lerp::new(LerpWeight::Tensor), &[end, weight])
     }
 
-    /// In-place scalar `lerp`. Snapshot rebind: the target must not expand or change dtype.
+    /// In-place [`Tensor::lerp`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or [`ErrorKind::Gradient`].
-    /// A failed update leaves the previous handle unchanged.
+    /// As [`Tensor::lerp`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result does not have `self`'s dtype, and [`ErrorKind::Gradient`]
+    /// if `self` is a requires-grad leaf while gradient recording is on. A failed call leaves
+    /// `self` unchanged.
     pub fn lerp_(
         &mut self,
         end: &Tensor,
@@ -181,12 +187,11 @@ impl Tensor {
         self.commit_snapshot("lerp_", result)
     }
 
-    /// In-place tensor `lerp`. Snapshot rebind: the target must not expand or change dtype.
+    /// In-place [`Tensor::lerp_tensor`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or [`ErrorKind::Gradient`].
-    /// A failed update leaves the previous handle unchanged.
+    /// As [`Tensor::lerp_`].
     pub fn lerp_tensor_(&mut self, end: &Tensor, weight: &Tensor) -> Result<(), TensorError> {
         prepare_inplace("lerp_tensor_", self, end, LerpWeight::Tensor, Some(weight))?;
         crate::gradtrack::pilot(self)?;

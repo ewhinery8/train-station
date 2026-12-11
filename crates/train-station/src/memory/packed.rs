@@ -51,8 +51,9 @@ impl AllocationPlacement {
     }
 }
 
-/// Optional packed ownership. Idle and actively borrowed bytes are disjoint;
-/// pool-ready bytes are reported separately by `MemoryStats`. Not RSS.
+/// Statistics of the optional packed-operand cache. Idle and borrowed bytes are disjoint;
+/// pool-ready bytes are reported separately by [`crate::MemoryStats`]. These are not resident set
+/// size.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct PackedCacheStats {
     /// Entries currently retained by the cache.

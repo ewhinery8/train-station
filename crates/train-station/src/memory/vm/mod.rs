@@ -1,36 +1,27 @@
 //! Optional whole-mapping host backing, with original extent ownership.
 //!
-//! Host allocator extension boundary (v0.4): [`HostAllocator`] plans backing on
-//! a pool miss. Global backing uses the padded layout from `headers::host_layout`;
-//! VM backing adds interior-alignment slack and rounds the extent to whole pages
-//! in [`HostAllocator::mapping_bytes`]. The pool reserves that full charge before
-//! [`crate::memory::Block::allocate_backing`] acquires storage. Logical capacity
-//! and initialized bytes do not include this padding or mapping slack.
+//! Host backing placement: global allocation or whole OS mappings.
 //!
-//! A block owns either the exact global pointer/layout or a [`Mapping`] with the
-//! original OS base/extent. An aligned payload pointer may be interior; it is
-//! never the mapping's release base. `Mapping::drop` releases the whole extent:
-//! Unix passes the original base/bytes to `munmap`; Windows passes the original
-//! reservation base and size zero to `VirtualFree(MEM_RELEASE)`.
-//! See the [Unix release contract] and [Windows release contract].
+//! [`HostAllocator`] plans backing on a pool miss. Global backing uses the padded layout from
+//! `headers::host_layout`; VM backing adds interior-alignment slack and rounds the extent to
+//! whole pages in [`HostAllocator::mapping_bytes`]. The pool reserves that full charge before
+//! [`crate::memory::Block::allocate_backing`] acquires storage. Logical capacity and
+//! initialized bytes do not include this padding or mapping slack.
+//!
+//! A block owns either the exact global pointer and layout or a [`Mapping`] with the
+//! original OS base and extent. An aligned payload pointer may be interior; it is never the
+//! mapping's release base. `Mapping::drop` releases the whole extent: Unix passes the
+//! original base and bytes to `munmap`; Windows passes the original reservation base and
+//! size zero to `VirtualFree(MEM_RELEASE)`. See the [Unix release contract] and
+//! [Windows release contract].
 //!
 //! [Unix release contract]: https://man7.org/linux/man-pages/man2/munmap.2.html
 //! [Windows release contract]: https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
 //!
-//! The first additional host allocator is the trigger for the memory subsystem
-//! to replace these coordinated choices with an internal allocation plan and
-//! owning origin coupling charge, acquisition and exact release data. That
-//! change must cover over-alignment, empty requests, refusal before acquisition,
-//! rollback and cross-thread last drop with a counting origin. Keep the global
-//! representation compact and origin dispatch at acquisition/final release;
-//! warm reuse and numeric loops must not gain allocator dispatch. A public
-//! allocator trait requires a concrete downstream allocator consumer first.
-//!
-//! Existing contract coverage is `memory::vm::tests::` (including
-//! `vm_origin_survives_pool_and_cross_thread_last_lease`) and the pool's
-//! `warm_header_reuses_without_churn` control, which reports the target header
-//! size. VM native execution is exercised on Linux x86-64 GNU/WSL2; Windows,
-//! Darwin and Linux AArch64 are not exercised natively.
+//! Adding another host allocator means coupling charge, acquisition and exact release data
+//! in one owning origin, covering over-alignment, empty requests, refusal before
+//! acquisition, rollback and cross-thread last drop. Origin dispatch belongs at acquisition
+//! and final release only; warm reuse and numeric loops must not dispatch on the allocator.
 use std::alloc::Layout;
 use std::ptr::NonNull;
 
@@ -43,23 +34,24 @@ use release::release_extent;
 /// Host backing provider. Ordinary Rust allocation is the default.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum HostAllocatorKind {
-    #[default]
     /// Use the ordinary Rust global allocator for host backing.
+    #[default]
     Global,
-    /// Use OS mappings when padded backing size reaches `min_bytes`.
-    /// Pool size-class rounding precedes this comparison.
+    /// Use OS mappings for backing whose padded size reaches `min_bytes`.
     ///
-    /// For example, `min_bytes: 1 << 24` selects 16 MiB blocks; this is only an
-    /// example, not a recommended threshold. Mapping failure returns an error.
-    /// Available on Linux x86-64/AArch64, macOS and Windows with 64-bit pointers
-    /// and the default target ABI. GNU x32 is excluded. On other targets that
-    /// support the core crate, explicit selection returns
-    /// [`crate::ErrorKind::Allocation`] at runtime construction regardless of
-    /// `min_bytes`; Global allocation remains available.
-    /// Failed releases do not panic or retry an uncertain OS operation. Their
-    /// charge stays installed while the pool lives; uncertain backing is
-    /// abandoned until process exit. The first eight failures per process are
-    /// reported to stderr with the original base, extent and OS error code.
+    /// Pool size-class rounding precedes the comparison. For example, `min_bytes: 1 << 24`
+    /// selects 16 MiB blocks; this is an illustration, not a recommended threshold. A
+    /// mapping failure returns an error.
+    ///
+    /// Available on Linux x86-64/AArch64, macOS and Windows with 64-bit pointers and the default
+    /// target ABI; GNU x32 is excluded. On other targets, explicit selection returns
+    /// [`ErrorKind::Allocation`](crate::ErrorKind::Allocation) at runtime construction regardless
+    /// of `min_bytes`, and [`Self::Global`] remains available.
+    ///
+    /// Failed releases do not panic or retry an uncertain OS operation. Their charge stays
+    /// installed while the pool lives, and uncertain backing is abandoned until process
+    /// exit. The first eight failures per process are reported to stderr with the original
+    /// base, extent and OS error code.
     VirtualMemory {
         /// Minimum padded backing size in bytes that selects an OS mapping.
         min_bytes: usize,

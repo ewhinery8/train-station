@@ -24,11 +24,15 @@ pub(crate) fn install(builder: &mut crate::RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Layer normalization over `normalized_shape`, with optional affine operands.
-    /// Uses epsilon `1e-5`; parameters and their gradients remain user-owned.
+    /// Layer normalization over the trailing `normalized_shape` dimensions, with optional
+    /// affine `weight` and `bias` (`torch.nn.functional.layer_norm`).
+    ///
+    /// Uses epsilon `1e-5`; see [`Self::layer_norm_eps`] to choose it. The parameters are
+    /// ordinary tensors and receive their own gradients.
     ///
     /// # Errors
-    /// Invalid trailing/affine shapes, unsupported dtype/device, or execution failure.
+    ///
+    /// As [`Self::layer_norm_eps`].
     // Keep the named PyTorch-class tensor operands explicit in the public API.
     #[allow(clippy::too_many_arguments)]
     pub fn layer_norm(
@@ -40,14 +44,18 @@ impl Tensor {
         self.layer_norm_eps(normalized_shape, weight, bias, 1e-5)
     }
 
-    /// Layer normalization with an explicit epsilon.
+    /// Layer normalization with an explicit `epsilon` (`torch.nn.functional.layer_norm`).
     ///
-    /// On CPU, F16 and BF16 input can use F32 affine operands. The output and input
-    /// gradient retain the input dtype, and affine gradients use F32. When the input
-    /// has rows, backward with F32 bias alone returns a dtype error, as in LibTorch 2.14.
+    /// On CPU, F16 and BF16 input can use F32 affine operands. The output and input gradient keep
+    /// the input dtype, and affine gradients use F32. When the input has rows, backward with an
+    /// F32 bias and no weight returns a dtype error, as in LibTorch.
     ///
     /// # Errors
-    /// Invalid trailing/affine shapes, unsupported dtype/device, or execution failure.
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if `normalized_shape` is not a trailing shape
+    /// of the input or an affine operand does not match it.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     // Keep the named PyTorch-class tensor operands explicit in the public API.
     #[allow(clippy::too_many_arguments)]
     pub fn layer_norm_eps(

@@ -20,7 +20,9 @@ pub use kernels::cpu::{
     LogSoftmaxCpuSseKernel,
 };
 
-/// Log-softmax along one axis.
+/// Log-softmax along one axis (`torch.log_softmax`).
+///
+/// Applied through [`Tensor::log_softmax`] and [`Tensor::log_softmax_with`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct LogSoftmax {
     dim: i64,
@@ -33,13 +35,13 @@ const LOG_SOFTMAX: OperationIdentity = OperationIdentity {
 
 impl LogSoftmax {
     #[inline]
-    /// Selects the axis for log-softmax; negative dimensions wrap at application.
+    /// Applies log-softmax along axis `dim`; a negative `dim` counts from the last axis.
     pub const fn new(dim: isize) -> Self {
         Self { dim: dim as i64 }
     }
 
     #[inline]
-    /// Requested axis, before negative-dimension normalization.
+    /// The requested axis, as given (a negative value is not yet resolved).
     pub const fn dim(self) -> isize {
         self.dim as isize
     }
@@ -133,7 +135,14 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Log-softmax along an axis with an optional computation and result dtype.
+    /// Log-softmax along an axis, with an optional computation and result dtype
+    /// (`torch.log_softmax` with `dtype=`).
+    ///
+    /// Without a dtype in `options` this is [`Self::log_softmax`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::log_softmax`].
     pub fn log_softmax_with(
         &self,
         options: &crate::tensor::AxisOptions,
@@ -148,15 +157,17 @@ impl Tensor {
         self.log_softmax(options.dim())
     }
 
-    /// Stable log-softmax along `dim` (`log_softmax.int`, F32/F64/F16/BF16 CPU).
+    /// Numerically stable log-softmax along `dim` (`torch.log_softmax`) on F32, F64, F16 and BF16
+    /// CPU tensors.
     ///
-    /// Half inputs accumulate in F32 and round once to their input dtype.
-    /// A finite singleton axis is 0. A NaN, `+Inf`, or all-`-Inf` row is NaN.
+    /// Half inputs accumulate in F32 and round once to their input dtype. A finite singleton
+    /// axis gives 0; a row containing NaN or `+Inf`, or consisting only of `-Inf`, gives NaN.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] when `dim` is out of range, or [`crate::ErrorKind::Dtype`],
-    /// [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` is outside the rank,
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn log_softmax(&self, dim: isize) -> Result<Self, TensorError> {
         if self.dtype().identity() == crate::F32_DTYPE.identity()
             && self.numel() != 0

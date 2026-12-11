@@ -17,7 +17,10 @@ mod truth;
 pub(crate) use truth::{AND, NOT, OR, infer, install};
 
 detached_operation!(
-    /// Out-of-place logical NOT on any built-in dtype. Returns Bool; nondifferentiable.
+    /// Out-of-place logical NOT (`torch.logical_not`) on any built-in dtype.
+    ///
+    /// Each element is read as a truth value and the result is Bool; nondifferentiable. Applied
+    /// through [`Tensor::logical_not`].
     struct LogicalNot,
     identity: LOGICAL_NOT,
     name: "logical_not",
@@ -52,11 +55,12 @@ impl Tensor {
     /// Out-of-place logical NOT (`torch.logical_not`) on any dtype.
     ///
     /// Each element is read as a truth value (`value != 0`, NaN true, a complex value true when
-    /// either component is nonzero); the result is Bool. Truth conversion is fused into the load.
+    /// either component is nonzero); the result is Bool.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn logical_not(&self) -> Result<Self, TensorError> {
         self.apply(LogicalNot)
     }

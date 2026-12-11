@@ -2,26 +2,28 @@
 use crate::error::{ErrorKind, TensorError};
 use crate::operation::OperationKey;
 
-/// Explicit random draw coordinates for SplitMix-derived algorithm `splitmix-substreams-v1`.
+/// Explicit coordinates (seed and counter) of a reproducible random stream.
 ///
-/// Counter units are logical samples (one permutation shuffle decision is one sample).
-/// Calls consume no state: a repeated seed/counter replays exactly. Reserve `numel` counters
-/// for uniform/normal/randint and `n.saturating_sub(1)` for randperm; use [`Self::advance`]
-/// before reusing the stream. Empty calls reserve zero. Keep separate seeds for parameter
-/// initialization, dropout and sampling, and persist those seeds and the next counters with
-/// optimizer state. Counter exhaustion errors; no wrapping or implicit reseeding occurs.
+/// The algorithm is SplitMix-derived (`splitmix-substreams-v1`), reproducible and
+/// noncryptographic; it does not reproduce LibTorch's generator. Sampling consumes no state:
+/// the same seed and counter replay exactly, whatever the shape, worker team, caching or
+/// compilation.
 ///
-/// Sample `i` uses `draw = counter + i`; word `r` is
-/// `mix(mix(seed) + draw * GOLDEN + r * SUBSTREAM)` with wrapping word arithmetic,
-/// `GOLDEN=0x9e3779b97f4a7c15`, `SUBSTREAM=0xd1342543de82ef95` and SplitMix64's
-/// two multiply/xorshift finalizer. Coordinates, not output values, define stream allocation.
-/// Uniform uses word 0; normal words 0 and 1; bounded draws try words 0..128. Retries never
-/// consume a neighboring sample's counter. Shape, team, caching and compilation do not
-/// change the logical row-major sample mapping. This is a reproducible noncryptographic
-/// stream; it does not reproduce LibTorch's generator.
+/// Counters are logical samples, assigned in row-major order: sample `i` of a call uses
+/// counter `counter + i`. A sampling call reserves one counter per output element, except
+/// [`randperm`](crate::Tensor::randperm), which reserves `length - 1` (one per shuffle
+/// decision); an empty call reserves none. Use [`Self::advance`] to get the state for the
+/// next call. Keep separate seeds for parameter initialization, dropout and sampling, and
+/// persist the seeds and next counters with optimizer state. Counter exhaustion is an error;
+/// the counter never wraps or reseeds implicitly.
 ///
-/// This is a random-number stream. It is unrelated to [`crate::Generator`], the optional
-/// provider that builds compiled variants for [`crate::Runtime::compile`].
+/// Word `r` of sample `i` is `mix(mix(seed) + (counter + i) * GOLDEN + r * SUBSTREAM)` with
+/// wrapping arithmetic, `GOLDEN = 0x9e3779b97f4a7c15`, `SUBSTREAM = 0xd1342543de82ef95` and
+/// SplitMix64's finalizer as `mix`. Uniform uses word 0, normal words 0 and 1, and bounded
+/// draws try words 0 to 127; retries never consume a neighboring sample's counter.
+///
+/// This is unrelated to [`crate::Generator`], the optional provider that builds compiled
+/// variants for [`crate::Runtime::compile`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct GeneratorState {
     /// Stream identity; separate seeds give unrelated streams.
@@ -32,38 +34,42 @@ pub struct GeneratorState {
 
 impl GeneratorState {
     #[inline]
-    /// Starts the named stream at sample counter zero.
+    /// The stream `seed` at counter zero.
     pub const fn new(seed: u64) -> Self {
         Self { seed, counter: 0 }
     }
 
     #[inline]
-    /// Identity of the stateless random stream.
+    /// The stream identity; different seeds give unrelated streams.
     pub const fn seed(self) -> u64 {
         self.seed
     }
 
     #[inline]
-    /// Selects another stream while retaining the sample counter.
+    /// Returns the state with another seed and the same counter.
     pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     #[inline]
-    /// Next unallocated logical sample coordinate.
+    /// The next unallocated sample counter.
     pub const fn counter(self) -> u64 {
         self.counter
     }
 
     #[inline]
-    /// Selects the next logical sample coordinate without drawing values.
+    /// Returns the state with the counter set to `counter` and the same seed.
     pub const fn with_counter(mut self, counter: u64) -> Self {
         self.counter = counter;
         self
     }
 
-    /// Returns the next unallocated sample coordinate, or errors without changing this key.
+    /// Returns the state with the counter advanced by `samples`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if the counter would exceed `u64::MAX`.
     pub fn advance(self, samples: u64) -> Result<Self, TensorError> {
         Ok(Self {
             seed: self.seed,
@@ -83,10 +89,13 @@ impl GeneratorState {
     }
 }
 
-/// Parameters of a continuous distribution: mean/location and nonnegative width/stddev.
-/// Parameters use F64 precision and must be finite. Uniform is half-open after output
-/// rounding; zero width rounds `loc` to storage, retaining its sign of zero. Normal uses
-/// Box–Muller in F64.
+/// Location and scale of the distribution sampled by [`uniform`](crate::Tensor::uniform) and
+/// [`normal`](crate::Tensor::normal).
+///
+/// For uniform draws `loc` is the lower endpoint and `scale` the interval width; for normal
+/// draws they are the mean and standard deviation. Both are F64, must be finite, and `scale`
+/// must be nonnegative; sampling checks this. A zero scale rounds `loc` to the output dtype,
+/// keeping its sign of zero.
 #[derive(Clone, Copy, Debug)]
 pub struct Distribution {
     /// Mean for normal draws, lower endpoint for uniform draws.
@@ -113,7 +122,7 @@ impl std::hash::Hash for Distribution {
 
 impl Distribution {
     #[inline]
-    /// Captures location and scale; the sampling call validates the distribution domain.
+    /// A distribution with the given `loc` and `scale`; sampling validates them.
     pub const fn new(loc: f64, scale: f64) -> Self {
         Self { loc, scale }
     }

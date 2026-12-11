@@ -1,8 +1,8 @@
 //! Compute kernels, one file per dtype family.
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub(super) mod across_avx2;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub(super) mod column_across_avx2;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub(super) mod column_avx2;

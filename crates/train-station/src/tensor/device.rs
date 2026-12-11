@@ -5,8 +5,15 @@ use crate::runtime::DeviceInstance;
 use crate::tensor::Tensor;
 
 impl Tensor {
-    /// Copies to an exactly registered context; the same instance is identity.
-    /// Pending copies retain every access until observation or last-handle drop.
+    /// Copies this tensor to `device`, which must be registered in this tensor's runtime.
+    ///
+    /// Copying to the tensor's current device returns an equivalent handle. A pending copy
+    /// keeps its inputs alive until it is observed or its last handle is dropped.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Device`] if `device` is not registered in this tensor's runtime or has no
+    /// copy backend; allocation and execution failures when the copy is scheduled.
     pub fn to_device(&self, device: &DeviceInstance) -> Result<Self, TensorError> {
         // The source's catalog-qualified id already proves this exact instance.
         if self.device().id() == device.id() {

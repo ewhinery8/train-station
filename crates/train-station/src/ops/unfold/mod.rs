@@ -7,13 +7,13 @@ use crate::tensor::Tensor;
 
 mod rows;
 
-/// Window spec for [`Tensor::unfold`].
+/// Sliding-window spec for [`Tensor::unfold`] (`torch.Tensor.unfold`).
 ///
-/// `dim` may be negative. `size` is the window length and `step` is the
-/// distance between window starts.
+/// `dim` may be negative to count from the end. `size` is the window length and `step`
+/// the distance between window starts.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Unfold {
-    /// Axis along which windows are taken; negative values wrap once.
+    /// Axis along which windows are taken; a negative value counts from the end.
     pub dim: isize,
     /// Number of elements in each window.
     pub size: usize,
@@ -23,13 +23,14 @@ pub struct Unfold {
 
 impl Unfold {
     #[inline]
-    /// Captures a window mapping; applying it validates axis, size and nonzero step.
+    /// Windows of `size` elements every `step` along `dim`. The values are validated when
+    /// the spec is applied.
     pub const fn new(dim: isize, size: usize, step: usize) -> Self {
         Self { dim, size, step }
     }
 
     #[inline]
-    /// Requested window axis before normalization.
+    /// The window axis as given, before a negative value is wrapped.
     pub const fn dim(self) -> isize {
         self.dim
     }
@@ -48,15 +49,17 @@ impl Unfold {
 }
 
 impl Tensor {
-    /// View of sliding windows along `spec.dim`, with the window axis appended.
+    /// View of sliding windows along `spec.dim`, with the window axis appended
+    /// (`torch.Tensor.unfold`).
     ///
-    /// Windows may overlap. The result aliases the parent. The vector-Jacobian
-    /// product scatter-adds each window. A width-3 window over length 5 with a
-    /// unit seed yields `[1, 2, 3, 2, 1]`.
+    /// Windows may overlap. The result aliases the parent. The gradient scatter-adds each window
+    /// back, so overlapping elements accumulate: a width-3 window over length 5 with an incoming
+    /// gradient of ones gives `[1, 2, 3, 2, 1]`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] when `step` is 0 or `size` exceeds the axis.
+    /// [`ErrorKind::Index`] when `spec.dim` is out of range, `step` is 0 or `size` exceeds
+    /// the axis.
     /// [`ErrorKind::Layout`] when a stride overflows.
     pub fn unfold(&self, spec: Unfold) -> Result<Self, TensorError> {
         let dim = wrap_dim(spec.dim, self.rank().max(1))?;

@@ -1,24 +1,23 @@
-//! The build-produced PTX artifact route: the same chain, geometry and emitter as runtime
-//! emission, produced ahead of time in pure Rust (a build script may call [`Artifact::build`]
-//! with the core crate's `cuda` feature, without a driver or toolkit) and carried to the deployment as a
-//! manifest and a PTX file.
+//! Build-time PTX artifacts for fused chains.
 //!
-//! An artifact is one strict F32 chain in one count mode with one PTX module per distinct
-//! block of the schedules [`FusedOptions`] publishes: the bytes of each module are exactly
-//! what [`ptx::emit`] returns for the same [`FusedSpec`]. The runtime side
-//! (`CudaFusedProvider::with_artifact`) checks the manifest against the request and hands
-//! the stored text to the driver; nothing is emitted or compiled at that point.
+//! An [`Artifact`] holds the PTX of one fused chain, produced ahead of time in pure Rust. A
+//! build script calls [`Artifact::build`] (no driver or toolkit needed) and writes
+//! [`Artifact::manifest`] and [`Artifact::ptx_bytes`]; the deployment reads them back with
+//! [`Artifact::parse`] and installs the result with
+//! [`CudaFusedProvider::with_artifact`](crate::cuda::CudaFusedProvider::with_artifact). Nothing
+//! is emitted at install time. The driver still JIT-compiles the PTX when it loads, and NVRTC is
+//! still needed for the built-in kernels.
 //!
-//! Integrity is a non-cryptographic FNV-1a 128-bit checksum of the manifest body and the
-//! PTX bytes. It detects truncation and accidental or careless edits; it is not a signature
-//! and does not authenticate the producer. Safe import instead verifies every module's full
-//! text against the current emitter for the declared ABI, schedule and strict F32 numerics.
-//! This pure-Rust verification emits one module at a time at import, even when runtime
-//! emission by the provider is disabled; loading and application do not repeat it.
-//! Only a shape-variant (runtime count) artifact can serve every size; an exact-count
-//! artifact serves only its own extent.
-//! Machine code (cubin) is not part of the route: it needs `ptxas`, and the driver's PTX
-//! JIT at load already targets the installed device.
+//! An artifact covers one strict F32 chain in one count mode, with one PTX module per distinct
+//! block of the schedules [`FusedOptions`] offers. A runtime-count artifact serves every size;
+//! an exact-count artifact serves only its own element count. [`Artifact::check`] reports
+//! whether an artifact serves a request.
+//!
+//! The manifest carries a non-cryptographic FNV-1a 128-bit checksum. It detects truncation and
+//! accidental edits and does not authenticate the producer. [`Artifact::parse`] also compares
+//! every module byte for byte with what the current emitter produces for the declared chain, so
+//! an edited module is refused before it reaches the driver. Machine code (cubin) is not
+//! carried.
 use crate::cuda::fused::options::FusedOptions;
 use crate::cuda::fused::ptx::{self, Count, FusedNode, FusedSpec};
 use crate::cuda::fused::schedule;
@@ -26,35 +25,35 @@ use crate::{ErrorKind, TensorError};
 
 mod text;
 
-/// Emitter, PTX ISA, numerics and entry family. Part of every compile identity and of every
-/// artifact manifest: an artifact from another emitter generation never matches.
+/// Version of the PTX generator: emitter, PTX ISA, numerics and entry set. Every artifact
+/// manifest records it, and an artifact built by another version is not served.
 pub const GENERATOR_VERSION: &str = "1.0.0+ptx8.0.sm75.rn-exact.nan-ordered.v1248.strict.chain8";
-/// The numerics every generated kernel implements (core's strict F32 rounding rule).
+/// The numerics every generated kernel implements (the strict F32 rounding rule).
 pub(crate) const NUMERICS: &str = "strict";
 /// The only element type the emitter serves.
 pub(crate) const DTYPE: &str = "f32";
 
-/// Why an artifact does not serve a request. Every variant is a fixed, specific reason.
+/// Why an [`Artifact`] does not serve a request, as reported by [`Artifact::check`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Mismatch {
-    /// Another emitter generation produced it.
+    /// Built by another generator version.
     Generator,
-    /// Another PTX ISA or `.target`.
+    /// Built for another PTX ISA or `.target`.
     Target,
-    /// Not the strict numerics.
+    /// Does not carry the strict numerics.
     Numerics,
-    /// Not F32.
+    /// Is not F32.
     Dtype,
-    /// Another operation chain (operations, order or operand wiring).
+    /// Carries another chain (operations, order or operand wiring).
     Chain,
-    /// Another count mode, or another exact extent.
+    /// Has another count mode, or another exact element count.
     Count,
-    /// A block or width set the request's schedules need is not in the artifact.
+    /// Lacks a block or width set that the request's schedules need.
     Modules,
 }
 
 impl Mismatch {
-    /// The decline reason core records.
+    /// A fixed description of the mismatch; it is also the `Display` text.
     #[inline]
     pub const fn reason(self) -> &'static str {
         match self {
@@ -86,7 +85,7 @@ pub struct ArtifactModule {
 }
 
 impl ArtifactModule {
-    /// Threads per block the module's tail elision and `.maxntid` are fixed for.
+    /// Threads per block the module is emitted for.
     #[inline]
     pub const fn block(&self) -> u32 {
         self.block
@@ -98,17 +97,18 @@ impl ArtifactModule {
         &self.widths
     }
 
-    /// The module text, byte for byte what the emitter returns for its spec.
+    /// The module's PTX text.
     #[inline]
     pub fn ptx(&self) -> &str {
         &self.ptx
     }
 }
 
-/// The manifest and PTX of one chain, produced by [`Self::build`] or read back by
-/// [`Self::parse`].
-/// Both constructors establish that every module is the approved deterministic emission;
-/// only bodies matching that emission can be installed through this safe artifact API.
+/// The manifest and PTX of one fused chain, produced by [`Artifact::build`] or read back by
+/// [`Artifact::parse`].
+///
+/// Both constructors guarantee that every module is exactly what the emitter produces for the
+/// chain.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Artifact {
     generator: String,
@@ -122,13 +122,13 @@ pub struct Artifact {
 }
 
 impl Artifact {
-    /// Emits every module the runtime path would load for `nodes` under `options` in the
-    /// given count mode: one per distinct block of the schedules `options` publishes
-    /// (the default only when candidates are off).
+    /// Emits the PTX for the chain `nodes` in the given count mode. There is one module per
+    /// distinct block of the schedules `options` offers (only the default schedule's block when
+    /// candidates are off), which are the modules the runtime path would load.
     ///
     /// # Errors
-    /// [`ErrorKind::Catalog`] for options outside the named block/width set or a chain or
-    /// count [`FusedSpec::try_new`] rejects.
+    /// [`ErrorKind::Catalog`] if `options` has a block or width outside the allowed set, or
+    /// [`FusedSpec::try_new`] rejects the chain or count.
     pub fn build(
         nodes: &[FusedNode],
         options: FusedOptions,
@@ -166,7 +166,7 @@ impl Artifact {
         })
     }
 
-    /// The emitter generation that produced the artifact.
+    /// The generator version that produced the artifact.
     #[inline]
     pub fn generator(&self) -> &str {
         &self.generator
@@ -202,12 +202,12 @@ impl Artifact {
         &self.modules
     }
 
-    /// Whether the artifact serves a request for `nodes` in `count` mode whose schedules
-    /// are `geometries`, with the specific reason when it does not.
+    /// Checks whether the artifact serves a request for the chain `nodes` in `count` mode whose
+    /// schedules are the `(block, width)` pairs in `geometries`.
     ///
     /// # Errors
-    /// The first [`Mismatch`], checked in the order generator, target, numerics, dtype,
-    /// chain, count, modules.
+    /// The first [`Mismatch`], checked in the order generator, target, numerics, dtype, chain,
+    /// count, modules.
     pub fn check(
         &self,
         (nodes, count): (&[FusedNode], Count),

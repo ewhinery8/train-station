@@ -14,46 +14,85 @@ mod empty;
 pub(crate) use empty::initialize_empty_fallback;
 
 impl Tensor {
-    /// Rank-0 tensor containing `value`.
-    /// Uploads the supplied value when the runtime's default device is non-CPU.
+    /// Creates a rank-0 tensor holding `value`.
+    ///
+    /// The value is uploaded when the default runtime's default device is not the CPU.
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Dtype`] or [`ErrorKind::Device`] if `T` is not
-    /// installed on the default runtime, [`ErrorKind::Allocation`] if
-    /// checkout fails.
+    /// [`ErrorKind::Dtype`] or [`ErrorKind::Device`] if `T` is not installed in the default
+    /// runtime, [`ErrorKind::Allocation`] if storage cannot be allocated.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let weight = Tensor::scalar(0.5_f32)?;
+    /// assert_eq!(weight.rank(), 0);
+    /// assert_eq!(weight.item::<f32>()?, 0.5);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn scalar<T: Element>(value: T) -> Result<Self, TensorError> {
         Self::from_iter([value], &[])
     }
 
-    /// Rank-1 tensor copied from `values`, shape `[values.len()]`.
-    /// Uploads the supplied values when the runtime's default device is non-CPU.
+    /// Creates a rank-1 tensor of shape `[values.len()]` copied from `values`.
+    ///
+    /// The values are uploaded when the default runtime's default device is not the CPU.
     ///
     /// # Errors
     ///
-    /// Same catalog, layout, and allocation failures as [`Self::from_iter`].
+    /// Same as [`Self::from_iter`], without the shape mismatch.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let tensor = Tensor::from_slice(&[1.0_f32, 2.0, 3.0])?;
+    /// assert_eq!(tensor.shape(), &[3]);
+    /// assert_eq!(tensor.to_vec::<f32>()?, vec![1.0, 2.0, 3.0]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn from_slice<T: Element>(values: &[T]) -> Result<Self, TensorError> {
         Self::from_iter(values.iter().copied(), &[values.len()])
     }
 
-    /// Rank-1 Boolean tensor. Each Rust `bool` is encoded as byte `0` or `1`.
-    /// Uploads the supplied values when the runtime's default device is non-CPU.
+    /// Creates a rank-1 Boolean tensor of shape `[values.len()]`.
+    ///
+    /// Each Rust `bool` is stored as byte `0` or `1`. Read the values back with
+    /// `T =` [`Bool`](crate::Bool).
     ///
     /// # Errors
     ///
-    /// Same catalog, layout, and allocation failures as [`Self::from_iter`].
+    /// Same as [`Self::from_iter`], without the shape mismatch.
     pub fn from_bool_slice(values: &[bool]) -> Result<Self, TensorError> {
         Self::from_iter(values.iter().copied().map(Bool::from_bool), &[values.len()])
     }
 
-    /// Contiguous tensor filled from `values` with logical `shape`.
-    /// Packs the supplied values on the CPU, then uploads them when the runtime's
-    /// default device is non-CPU. Upload failure returns before publishing a tensor.
+    /// Creates a contiguous tensor of `shape` filled from `values` in row-major order.
+    ///
+    /// The values are packed on the CPU, then uploaded when the default runtime's default
+    /// device is not the CPU; an upload failure returns before a tensor is published.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Shape`] if the iterator length differs from `shape`'s
-    /// numel. Also dtype, device, layout, and allocation failures.
+    /// [`ErrorKind::Shape`] if the iterator length differs from the element count of `shape`.
+    /// [`ErrorKind::Layout`] if `shape` is invalid, [`ErrorKind::Dtype`] if `T` is not
+    /// installed in the default runtime or a Boolean element is not byte `0` or `1`, and
+    /// [`ErrorKind::Device`] or [`ErrorKind::Allocation`] if storage cannot be set up.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let matrix = Tensor::from_iter(1..=6_i32, &[2, 3])?;
+    /// assert_eq!(matrix.shape(), &[2, 3]);
+    /// assert_eq!(matrix.to_vec::<i32>()?, vec![1, 2, 3, 4, 5, 6]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn from_iter<T: Element, I: IntoIterator<Item = T>>(
         values: I,
         shape: &[usize],
@@ -83,12 +122,24 @@ impl Tensor {
         })
     }
 
-    /// F32 tensor filled with typed numeric zero.
-    /// Requires native fill support on a non-CPU default device; never uploads a host fill.
+    /// Creates an F32 tensor of zeros (`torch.zeros`).
+    ///
+    /// A non-CPU default device must support native fill; a host fill is never uploaded.
     ///
     /// # Errors
     ///
-    /// Layout, catalog, device, or allocation failure.
+    /// [`ErrorKind::Layout`] if `shape` is invalid, [`ErrorKind::Device`] if the default
+    /// device lacks native fill, [`ErrorKind::Allocation`] if storage cannot be allocated.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let zeros = Tensor::zeros(&[2, 2])?;
+    /// assert_eq!(zeros.to_vec::<f32>()?, vec![0.0; 4]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn zeros(shape: &[usize]) -> Result<Self, TensorError> {
         filled_encoded(shape, &F32_DTYPE, None)
     }
@@ -99,44 +150,53 @@ impl Tensor {
         filled_encoded(shape, dtype, None)
     }
 
-    /// Tensor of `options.dtype` filled with that dtype's typed numeric zero.
-    /// Requires native fill support on the selected non-CPU device, including empty shapes.
+    /// Creates a zero-filled tensor with the dtype and device of `options`
+    /// (`torch.zeros` with `dtype`).
+    ///
+    /// A non-CPU device must support native fill, including for empty shapes.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] if the dtype is not installed in the default
-    /// runtime catalog, or layout, device, or allocation failure.
+    /// [`ErrorKind::Dtype`] if the dtype is not installed in the default runtime,
+    /// [`ErrorKind::Layout`] if `shape` is invalid, [`ErrorKind::Device`] if the device lacks
+    /// native fill, [`ErrorKind::Allocation`] if storage cannot be allocated.
     pub fn zeros_with(shape: &[usize], options: TensorOptions) -> Result<Self, TensorError> {
         filled_encoded(shape, options.dtype, options.device)
     }
 
-    /// F32 tensor filled with `1.0`.
-    /// Requires native fill support on a non-CPU default device; never uploads a host fill.
+    /// Creates an F32 tensor of ones (`torch.ones`).
+    ///
+    /// A non-CPU default device must support native fill; a host fill is never uploaded.
     ///
     /// # Errors
     ///
-    /// Layout, catalog, device, or allocation failure.
+    /// Same as [`Self::zeros`].
     pub fn ones(shape: &[usize]) -> Result<Self, TensorError> {
         filled_f32(shape, 1.0)
     }
 
-    /// Ones in the requested dtype and placement.
-    /// Uses the same native fill requirement as [`Self::full_with`].
+    /// Creates a tensor of ones with the dtype and device of `options` (`torch.ones` with
+    /// `dtype`).
     ///
     /// # Errors
     ///
-    /// Dtype, layout, device, or allocation failure.
+    /// Same as [`Self::full_with`].
     pub fn ones_with(shape: &[usize], options: TensorOptions) -> Result<Self, TensorError> {
         Self::full_with(shape, 1i32, options)
     }
 
-    /// Repeats a scalar converted once to the requested dtype. The result is detached.
-    /// A non-CPU target must support native fill for the exact dtype, even for an empty
-    /// shape; otherwise returns [`ErrorKind::Device`] without filling or uploading on the host.
+    /// Creates a detached tensor filled with `value` in the dtype and device of `options`
+    /// (`torch.full` with `dtype`).
+    ///
+    /// The scalar is converted once to the requested dtype. A non-CPU target must support
+    /// native fill for that exact dtype, even for an empty shape; otherwise the call fails
+    /// without filling or uploading on the host.
     ///
     /// # Errors
     ///
-    /// Dtype or scalar overflow, layout, device, or allocation failure.
+    /// [`ErrorKind::Dtype`] if the dtype is not installed or `value` does not fit it,
+    /// [`ErrorKind::Layout`] if `shape` is invalid, [`ErrorKind::Device`] if the device lacks
+    /// native fill, [`ErrorKind::Allocation`] if storage cannot be allocated.
     pub fn full_with(
         shape: &[usize],
         value: impl Into<crate::FillScalar>,
@@ -150,23 +210,36 @@ impl Tensor {
         )
     }
 
-    /// F32 tensor filled with `value`.
-    /// Requires native fill support on a non-CPU default device; never uploads a host fill.
+    /// Creates an F32 tensor filled with `value` (`torch.full`).
+    ///
+    /// A non-CPU default device must support native fill; a host fill is never uploaded.
     ///
     /// # Errors
     ///
-    /// Layout, catalog, device, or allocation failure.
+    /// Same as [`Self::zeros`].
     pub fn full(shape: &[usize], value: f32) -> Result<Self, TensorError> {
         filled_f32(shape, value)
     }
 
-    /// Detached zeros with this tensor's shape, dtype, device and owning runtime.
-    /// The output is contiguous, including for a noncontiguous source.
-    /// Returns [`ErrorKind::Device`] when a non-CPU source device lacks native dtype fill.
+    /// Creates detached zeros with this tensor's shape, dtype, device and runtime
+    /// (`torch.zeros_like`).
+    ///
+    /// The result is contiguous even for a noncontiguous source. The source is not realized.
     ///
     /// # Errors
     ///
-    /// Layout, device, or allocation failure. Does not realize the source.
+    /// [`ErrorKind::Device`] if a non-CPU source device lacks native fill for the dtype,
+    /// [`ErrorKind::Layout`] or [`ErrorKind::Allocation`] if storage cannot be set up.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let source = Tensor::from_slice(&[1.0_f32, 2.0])?;
+    /// assert_eq!(source.zeros_like()?.to_vec::<f32>()?, vec![0.0, 0.0]);
+    /// # Ok::<(), train_station::TensorError>(())
+    /// ```
     pub fn zeros_like(&self) -> Result<Self, TensorError> {
         filled(
             self.value().runtime().clone(),
@@ -175,7 +248,8 @@ impl Tensor {
         )
     }
 
-    /// Detached contiguous ones with this tensor's shape, dtype and device.
+    /// Creates detached, contiguous ones with this tensor's shape, dtype and device
+    /// (`torch.ones_like`).
     ///
     /// # Errors
     ///
@@ -184,14 +258,16 @@ impl Tensor {
         self.full_like(1i32)
     }
 
-    /// Detached contiguous fill with this tensor's shape, dtype and device.
-    /// Converts the scalar once and allocates in the source's owning runtime.
-    /// Returns [`ErrorKind::Device`] when a non-CPU source device lacks native dtype fill.
+    /// Creates a detached, contiguous tensor filled with `value`, with this tensor's shape,
+    /// dtype, device and runtime (`torch.full_like`).
+    ///
+    /// The scalar is converted once. The source is not realized.
     ///
     /// # Errors
     ///
-    /// Dtype or scalar overflow, layout, device, or allocation failure.
-    /// Does not realize the source.
+    /// [`ErrorKind::Dtype`] if `value` does not fit the dtype, [`ErrorKind::Device`] if a
+    /// non-CPU source device lacks native fill for the dtype, [`ErrorKind::Layout`] or
+    /// [`ErrorKind::Allocation`] if storage cannot be set up.
     pub fn full_like(&self, value: impl Into<crate::FillScalar>) -> Result<Self, TensorError> {
         let descriptor = self.dtype();
         let encoding = value.into().encode(descriptor)?;

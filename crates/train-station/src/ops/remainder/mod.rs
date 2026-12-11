@@ -43,8 +43,8 @@ pub use kernels::{
 /// Two `F16` or two `Bf16` operands give that half: each element widens exactly, takes the `F32`
 /// floor remainder and narrows once (the only rounding), with no single-element-divisor class.
 /// Every F32-family ISA entry runs this one serial body. A half composes its divisor gradient in
-/// the half: the half `div_floor` quotient of the saved operands, the product with the seed
-/// rounded once, the exact negation, summed over broadcast axes in the half.
+/// the half: the half `div_floor` quotient of the saved operands, the product with the incoming
+/// gradient rounded once, the exact negation, summed over broadcast axes in the half.
 ///
 /// Integer operands give the exact floor remainder: the truncating remainder plus the divisor
 /// when it is nonzero and its sign differs from the divisor's (`-7 % 3 == 2`, `7 % -3 == -2`),
@@ -62,12 +62,10 @@ pub use kernels::{
 /// not copy that lane, and every finite pair has the scalar answer, as for
 /// `fmod`.
 ///
-/// In-place [`Tensor::remainder_`] is snapshot rebind, not storage mutation.
-///
-/// Piecewise differentiable: `∂r/∂a = 1`, `∂r/∂b = -div_floor(a, b)`, where the quotient is
-/// the c10 `div_floor_floating` sequence ATen's `-grad * self.div(other, "floor")` uses, not
-/// `floor(a / b)` or `(a - r) / b`. A zero divisor gives the IEEE quotient `a / 0`, so the
-/// divisor cotangent is infinite or NaN.
+/// Piecewise differentiable: `∂r/∂a = 1`, `∂r/∂b = -div_floor(a, b)`, where the quotient is the c10
+/// `div_floor_floating` sequence ATen's `-grad * self.div(other, "floor")` uses, not `floor(a / b)`
+/// or `(a - r) / b`. A zero divisor gives the IEEE quotient `a / 0`, so the divisor gradient is
+/// infinite or NaN.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Remainder;
 
@@ -171,15 +169,17 @@ pub(crate) fn install_remainder(builder: &mut RuntimeBuilder) -> Result<(), Tens
 }
 
 impl Tensor {
-    /// Out-of-place broadcast floor `remainder` (`torch.remainder`; sign of the divisor).
+    /// Out-of-place broadcast floor remainder with the sign of the divisor (`torch.remainder`).
     ///
-    /// Runs on the halves, `F32`, `F64` and the ten integers; a float zero divisor gives NaN and
-    /// an integer one is rejected.
+    /// A float zero divisor gives NaN; an integer one is an error. Bool and complex operands are
+    /// refused.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] for a Bool result dtype, [`ErrorKind::Device`],
-    /// [`ErrorKind::Shape`] or [`ErrorKind::Execution`] on an integer zero divisor.
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support. An integer zero divisor is
+    /// an [`ErrorKind::Execution`] error at evaluation.
     pub fn remainder(&self, other: &Tensor) -> Result<Self, TensorError> {
         if original_divisor::applies(self, other) {
             return original_divisor::remainder(self, other);
@@ -189,19 +189,19 @@ impl Tensor {
             .map_err(|error| self.shape_before_dtype("remainder", (other, error)))
     }
 
-    /// Snapshot in-place floor remainder. `other` may broadcast; this handle never expands.
+    /// In-place [`Tensor::remainder`]: writes the result into `self`.
     ///
-    /// A failed call (an integer zero divisor included) leaves the previous handle unchanged. A
-    /// real float or integer target follows ATen's `canCast`: the remainder is computed in the
-    /// promoted dtype, then rounds into a float target or wraps into an integer target. A wider
-    /// integer or Bool source with a common promotion is accepted by an integer target; a float
-    /// or complex source is refused. A Bool target refuses every source. An invalid broadcast or
-    /// target expansion is reported before a refused cast or an integer zero divisor.
+    /// The remainder is computed in the promoted dtype, then rounds into a float `self` or wraps
+    /// into an integer `self`. An integer `self` accepts a wider integer or Bool operand but
+    /// refuses a float or complex one; a Bool `self` refuses every operand.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`] or
-    /// [`ErrorKind::Execution`].
+    /// As [`Tensor::remainder`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on.
+    /// Shape errors are reported before dtype errors and an integer zero divisor. A failed call
+    /// leaves `self` unchanged.
     pub fn remainder_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         let caps = self.dtype().caps();
         if caps.boolean {
@@ -240,5 +240,7 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     remainder_scalar_complex_,
     remainder_scalar_complex128,
     remainder_scalar_complex128_,
-    "remainder"
+    "remainder",
+    "",
+    " An integer zero divisor is an [`ErrorKind::Execution`](crate::ErrorKind::Execution) error at evaluation."
 );

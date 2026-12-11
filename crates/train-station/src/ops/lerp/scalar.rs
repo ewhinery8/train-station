@@ -6,7 +6,7 @@
 
 use crate::dtype::{C64, C128};
 
-/// Scalar interpolation weight.
+/// Scalar weight of [`Tensor::lerp`](crate::Tensor::lerp).
 ///
 /// Build one from an integer up to 64 bits (signed, or unsigned up to `u32`), from `f32` or
 /// `f64`, or from [`C64`] / [`C128`].
@@ -140,7 +140,7 @@ impl From<C128> for LerpScalar {
     }
 }
 
-/// Scalar weight, or a tensor weight carried as the third input.
+/// Weight of a [`Lerp`](crate::Lerp): a scalar, or a tensor passed as the third input.
 #[derive(Clone, Copy, Debug)]
 pub enum LerpWeight {
     /// Weight is [`LerpScalar`]. The call has two tensor inputs.

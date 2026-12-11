@@ -10,9 +10,14 @@ macro_rules! binary_operators {
     ($trait:ident::$method:ident, $assign:ident::$assign_method:ident, $call:ident, $inplace:ident) => {
         impl std::ops::$trait<&Tensor> for &Tensor {
             type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $method(self, other: &Tensor) -> Tensor {
@@ -25,9 +30,14 @@ macro_rules! binary_operators {
 
         impl std::ops::$trait<&Tensor> for Tensor {
             type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $method(self, other: &Tensor) -> Tensor {
@@ -40,9 +50,14 @@ macro_rules! binary_operators {
 
         impl std::ops::$trait<Tensor> for &Tensor {
             type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $method(self, other: Tensor) -> Tensor {
@@ -55,9 +70,14 @@ macro_rules! binary_operators {
 
         impl std::ops::$trait<Tensor> for Tensor {
             type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $method(self, other: Tensor) -> Tensor {
@@ -69,9 +89,15 @@ macro_rules! binary_operators {
         }
 
         impl std::ops::$assign<&Tensor> for Tensor {
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($inplace), "`](crate::Tensor::",
+                stringify!($inplace), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $assign_method(&mut self, other: &Tensor) {
@@ -83,9 +109,15 @@ macro_rules! binary_operators {
         }
 
         impl std::ops::$assign<Tensor> for Tensor {
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($inplace), "`](crate::Tensor::",
+                stringify!($inplace), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $assign_method(&mut self, other: Tensor) {

@@ -32,12 +32,14 @@ mod shape;
 #[cfg(test)]
 mod tests;
 
-/// `Y = X Wᵀ + b` with weight stored output-by-input.
+/// Linear projection `Y = X Wᵀ + b` with the weight stored output-by-input
+/// (`torch.nn.functional.linear`).
 ///
-/// `X[...,K]` and weight `[N,K]` yield `[...,N]`. Weight `[K]` yields `[...]`
-/// (a rank-1 input yields scalar `[]`). Bias broadcasts to the output, subject to
-/// ATen's fused matrix/flattened-matrix rules for contiguous operands.
-/// Batched weights are not this operation.
+/// `X[...,K]` and weight `[N,K]` yield `[...,N]`. Weight `[K]` yields `[...]` (a rank-1 input
+/// yields a scalar `[]`). The bias broadcasts to the output, subject to ATen's fused matrix rules
+/// for contiguous operands. Batched weights are not supported.
+///
+/// Applied through [`Tensor::linear`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Linear {
     weight_vector: bool,
@@ -59,7 +61,8 @@ const LINEAR: OperationIdentity = OperationIdentity {
 const KERNEL_VERSION: &str = "1.0.0";
 
 impl Linear {
-    /// Records the weight rank and the bias form inferred from the call.
+    /// Builds the operation from the weight rank (`weight_vector`) and the bias form: `None` for
+    /// no bias, `Some(true)` for a scalar bias, `Some(false)` for a vector bias.
     #[inline]
     pub const fn new(weight_vector: bool, bias: Option<bool>) -> Self {
         Self {
@@ -69,19 +72,19 @@ impl Linear {
         }
     }
 
-    /// Weight was rank 1, so the output drops the feature axis.
+    /// Whether the weight is rank 1, so the output drops the feature axis.
     #[inline]
     pub const fn weight_vector(&self) -> bool {
         self.weight_vector
     }
 
-    /// A bias operand is present.
+    /// Whether a bias operand is present.
     #[inline]
     pub const fn bias(&self) -> bool {
         self.bias
     }
 
-    /// The bias operand is a scalar.
+    /// Whether the bias operand is a scalar.
     #[inline]
     pub const fn bias_scalar(&self) -> bool {
         self.bias_scalar
@@ -215,15 +218,16 @@ pub(crate) fn install_linear(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Linear projection (`torch.nn.functional.linear`).
+    /// Linear projection `self * weightᵀ + bias` (`torch.nn.functional.linear`).
     ///
-    /// Weight is `[N,K]` or `[K]`. Bias broadcasts to the output. A rank-2 input
-    /// with bias requires a matrix weight. Contiguous input and a contiguous
-    /// vector-like bias use ATen's flattened-matrix broadcast rules.
+    /// Weight is `[N,K]` or `[K]`. The bias broadcasts to the output. A rank-2 input with a bias
+    /// requires a matrix weight. A contiguous input with a contiguous vector-like bias uses
+    /// ATen's flattened-matrix broadcast rules.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operand shapes are incompatible, [`ErrorKind::Dtype`] for an
+    /// unsupported or mismatched dtype and [`ErrorKind::Device`] for a device mismatch.
     pub fn linear(&self, weight: &Tensor, bias: Option<&Tensor>) -> Result<Self, TensorError> {
         let scalar = bias.is_some_and(|bias| bias.rank() == 0);
         let attributes = Linear::new(weight.rank() == 1, bias.map(|_| scalar));

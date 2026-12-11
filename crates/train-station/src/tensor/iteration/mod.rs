@@ -2,7 +2,7 @@
 //!
 //! An item is an alias of the owner: the same storage under a lower-rank layout, so iterating
 //! copies no element buffer and never evaluates a deferred owner. A tracked item records one
-//! node with a small position save (`gradtrack/item.rs`) whose reverse pass adds into one
+//! node with a small position save whose reverse pass adds into one
 //! shared buffer, so `N` items of an `M`-element tensor cost `O(N + M)` backward.
 //!
 //! [`TensorIteratorExt::collect_tensor`] stacks the items. It returns the original tensor
@@ -23,7 +23,7 @@ use crate::tensor::Tensor;
 #[cfg(test)]
 mod tests;
 
-/// Rank-0 views of a tensor in logical row-major order. See [`Tensor::iter`].
+/// Iterator over rank-0 views of a tensor's elements in row-major order, from [`Tensor::iter`].
 #[derive(Clone)]
 pub struct TensorIterator {
     owner: Tensor,
@@ -34,7 +34,7 @@ pub struct TensorIterator {
     remaining: usize,
 }
 
-/// Lower-rank views of a tensor, one per position of one axis. See [`Tensor::iter_axis`].
+/// Iterator over the views of a tensor along one axis, from [`Tensor::iter_axis`].
 #[derive(Clone)]
 pub struct TensorAxisIterator {
     owner: Tensor,
@@ -48,15 +48,16 @@ pub struct TensorAxisIterator {
 }
 
 impl Tensor {
-    /// Owned iterator over rank-0 views in logical row-major order.
+    /// Iterates over rank-0 views of the elements in row-major order.
     ///
-    /// Items share this tensor's storage and copy no element buffer. A deferred tensor stays
-    /// unevaluated. With gradient recording on and this tensor tracked, each item carries its
-    /// selection derivative, so backward through items adds each cotangent at the item's
-    /// position. The iterator owns a handle to the tensor as it is now; mutating a leaf
-    /// afterwards makes a later `backward` through these items fail with a generation error.
-    /// A rank-0 tensor yields itself once; an empty tensor yields nothing. The iterator cannot
-    /// fail. Item derivatives support every builtin floating and complex dtype.
+    /// Items share this tensor's storage, copy no element buffer, and leave a deferred tensor
+    /// unevaluated. When gradients are recorded and this tensor is tracked, each item carries its
+    /// selection derivative, so backward through the items adds each item's gradient at the item's
+    /// position. Item derivatives support every built-in floating and complex dtype.
+    ///
+    /// The iterator holds a handle to the tensor as it is now: mutating a leaf afterwards
+    /// makes a later `backward` through these items fail with a generation error. A rank-0
+    /// tensor yields itself once; an empty tensor yields nothing.
     pub fn iter(&self) -> TensorIterator {
         let layout = self.layout();
         let numel = layout.numel();
@@ -79,10 +80,10 @@ impl Tensor {
         }
     }
 
-    /// Owned iterator over the views `select(axis, i)` for `i` in `0..shape[axis]`.
+    /// Iterates over the views `select(axis, i)` for `i` in `0..shape[axis]`.
     ///
-    /// Same sharing, laziness and recording as [`Self::iter`]. Negative `axis` wraps.
-    /// An empty axis yields no items without constructing a selected layout.
+    /// Items share storage, defer evaluation and record gradients as in [`Self::iter`].
+    /// A negative `axis` counts from the end. An empty axis yields no items.
     ///
     /// # Errors
     ///
@@ -340,35 +341,35 @@ mod sealed {
     }
 }
 
-/// An iterator item [`TensorIteratorExt::collect_tensor`] accepts: a [`Tensor`] or a
-/// `Result<Tensor, TensorError>`. Sealed.
+/// An iterator item that [`TensorIteratorExt::collect_tensor`] accepts: a [`Tensor`] or a
+/// `Result<Tensor, TensorError>`.
+///
+/// This trait is sealed.
 pub trait TensorItem: sealed::Sealed {}
 
 impl TensorItem for Tensor {}
 impl TensorItem for Result<Tensor, TensorError> {}
 
-/// Collection of tensor items into one tensor.
+/// Collects an iterator of tensors into one tensor.
 pub trait TensorIteratorExt: Iterator + Sized {
-    /// Stacks the items along a new axis `axis`, promoting to a common dtype like
-    /// [`Tensor::stack`].
+    /// Stacks the items along a new axis `axis` (see [`Tensor::stack`]).
     ///
-    /// Items may be filtered, reordered or computed from; gradients flow to their sources. The
-    /// first `Err` item ends the collection and is returned unchanged; later items are never
-    /// pulled. When the items prove, by their own recorded identity, that they are every item
-    /// of one tracked [`Tensor::iter`] or [`Tensor::iter_axis`] in order and unchanged, the
-    /// result can reuse that tensor's view and gradient edge instead of a copy. Recorded
-    /// collection keeps item edges when their handles or graph edges have escaped, retention
-    /// was requested, or history was consumed. Otherwise this result aliases
-    /// the source, so [`Tensor::host_read`] of it can need [`Tensor::contiguous`] first, as
-    /// for any view. Equal adjacent addresses, equal values or a transformed copy never
-    /// qualify.
+    /// Items of differing dtypes are promoted to a common dtype. Items may be filtered,
+    /// reordered or computed from, and gradients flow to their sources. The first `Err` item
+    /// ends the collection and is returned unchanged; later items are never pulled.
+    ///
+    /// When the items are, by their own recorded identity, every item of one tracked
+    /// [`Tensor::iter`] or [`Tensor::iter_axis`] in order and unchanged, the result is a view
+    /// of that tensor with its gradient edge instead of a copy. It then aliases the source, so
+    /// [`Tensor::host_read`] of it can need [`Tensor::contiguous`] first, as for any view. A
+    /// transformed copy never qualifies, and neither do items whose handles or graph edges
+    /// escaped, whose retention was requested, or whose history was consumed.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Shape`] for an empty sequence (no dtype or component shape exists) or
-    /// unequal item shapes, [`ErrorKind::Index`] for `axis`, [`ErrorKind::Dtype`] for an
-    /// unsupported common dtype, [`ErrorKind::Device`] for unsupported placement, or the
-    /// first `Err` item. Differing item dtypes use Stack's common-dtype promotion.
+    /// [`ErrorKind::Shape`] for an empty sequence or unequal item shapes,
+    /// [`ErrorKind::Index`] for an invalid `axis`, [`ErrorKind::Dtype`] for an unsupported
+    /// common dtype, [`ErrorKind::Device`] for unsupported placement, or the first `Err` item.
     fn collect_tensor(self, axis: isize) -> Result<Tensor, TensorError>
     where
         Self::Item: TensorItem;

@@ -45,23 +45,27 @@ pub(crate) fn install_bitwise_and(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `bitwise_and`.
+    /// Out-of-place broadcast bitwise AND (`torch.bitwise_and`).
+    ///
+    /// Defined for Bool and the integer dtypes; Bool with Bool stays Bool.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`] or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast;
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if an operand is not Bool or an integer, or
+    /// the pair cannot be promoted; [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU
+    /// operand.
     pub fn bitwise_and(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(BitwiseAnd, &[other])
     }
 
-    /// Snapshot in-place `bitwise_and`. `other` may broadcast; this handle never expands.
-    ///
-    /// A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::bitwise_and`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::bitwise_and`], and [`crate::ErrorKind::Dtype`] if the result would not have this
-    /// tensor's dtype.
+    /// As [`Tensor::bitwise_and`], plus [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the result
+    /// would expand `self` and [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the result does not
+    /// have `self`'s dtype. A failed call leaves `self` unchanged.
     pub fn bitwise_and_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.update_integer_inplace(("bitwise_and_", Tensor::bitwise_and), other)
     }

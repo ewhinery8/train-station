@@ -47,9 +47,10 @@ pub(crate) use kernels::microkernel::{
 pub use kernels::simd::{MatmulCpuAvx2Kernel, MatmulCpuAvx512Kernel, MatmulCpuSseKernel};
 pub(crate) use orient::{Facts, Projection, row_tree};
 
-/// Rank-1 operands introduce a matrix axis for the contraction and drop it from
-/// the public output. Those flags are stored for the VJP. Not `mm`, `bmm`,
-/// `dot`, or `linear`.
+/// Out-of-place matrix product (`torch.matmul`; not `mm`, `bmm`, `dot` or `linear`).
+///
+/// A rank-1 operand gains a matrix axis for the contraction and loses it from the output;
+/// the operation records which operands were rank-1 for its gradient.
 ///
 /// F32 NaN results are `0xffc00000` at publication on every kernel and layout.
 /// Other results keep the bits of the contraction: the ascending-K FMA chain, including
@@ -77,7 +78,7 @@ const MATMUL: OperationIdentity = OperationIdentity {
 const KERNEL_VERSION: &str = "1.0.0";
 
 impl Matmul {
-    /// Records which operands were rank-1 (introduced matrix axes).
+    /// Matrix product for operands of which `left_vector` and `right_vector` are rank-1.
     #[inline]
     pub const fn new(left_vector: bool, right_vector: bool) -> Self {
         Self {
@@ -107,13 +108,13 @@ impl Matmul {
         self
     }
 
-    /// Left operand was rank-1: a leading `1` was introduced and then removed.
+    /// Whether the left operand was rank-1 (a leading `1` is added, then removed).
     #[inline]
     pub const fn left_vector(&self) -> bool {
         self.left_vector
     }
 
-    /// Right operand was rank-1: a trailing `1` was introduced and then removed.
+    /// Whether the right operand was rank-1 (a trailing `1` is added, then removed).
     #[inline]
     pub const fn right_vector(&self) -> bool {
         self.right_vector
@@ -305,7 +306,7 @@ pub(crate) fn run_linear_packed(
     }
 }
 
-/// Half VJP product in F32; narrowing follows the existing prefix sum.
+/// Half VJP product in F32; narrowing follows the prefix sum.
 pub(crate) fn half_product(left: &Tensor, right: &Tensor) -> Result<Tensor, TensorError> {
     let mut attributes = Matmul::new(left.rank() == 1, right.rank() == 1);
     attributes.accumulate_f32 = true;
@@ -361,13 +362,17 @@ pub(crate) fn install_matmul(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Matrix product with vector/matrix/batched prefix broadcast (`torch.matmul`).
+    /// Matrix product with vector, matrix and batched operands (`torch.matmul`).
     ///
-    /// Rank-0 operands are invalid. Not `mm`, `bmm`, `dot`, or `linear`.
+    /// Batch axes broadcast. A rank-1 left operand is a row vector and a rank-1 right
+    /// operand a column vector; the added axis is dropped from the result. Not `mm`,
+    /// `bmm`, `dot` or `linear`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] for a rank-0 operand or mismatched contraction extents.
+    /// [`ErrorKind::Dtype`] for a dtype the product does not support.
+    /// [`ErrorKind::Device`] when the operands are on different devices.
     pub fn matmul(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Matmul::new(self.rank() == 1, other.rank() == 1), &[other])
     }

@@ -29,7 +29,8 @@ use crate::ops::shared::predicate::{
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Bool `where`. `self` is the true value and `other` is the false value.
+/// Elementwise select by a Bool condition (`torch.where`). Input 0 is the true value, input 1
+/// the condition and input 2 the false value, in the order [`Tensor::where_cond`] passes them.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct WhereCond;
 
@@ -131,7 +132,7 @@ pub(crate) fn install_where_cond(builder: &mut RuntimeBuilder) -> Result<(), Ten
 }
 
 impl Tensor {
-    /// Select `self` where `condition` is true and `other` otherwise (`where.self`).
+    /// Selects `self` where `condition` is true and `other` otherwise (`torch.where`).
     ///
     /// The condition must be Bool. Value branches accept every built-in dtype;
     /// mixed branches use tensor result-type promotion, with conversion fused into

@@ -10,36 +10,45 @@ use crate::{ErrorKind, Layout, TensorError};
 use super::{fill_device, filled, installed_dtype};
 
 impl Tensor {
-    /// Allocates contiguous F32 storage without initializing its elements.
-    /// Safe observation establishes valid values before exposing typed data.
-    /// A non-CPU default device must support native F32 fill for that observation.
+    /// Allocates an F32 tensor of `shape` without initializing its elements (`torch.empty`).
+    ///
+    /// Contents are unspecified until overwritten; safe reads of the elements observe valid
+    /// values. A non-CPU default device must support native F32 fill.
     ///
     /// # Errors
     ///
-    /// Dtype, layout, device, or allocation failure.
+    /// Same as [`Self::empty_with`].
     pub fn empty(shape: &[usize]) -> Result<Self, TensorError> {
         Self::empty_with(shape, TensorOptions::new(&F32_DTYPE))
     }
 
-    /// Allocates detached storage in the requested dtype and placement, without a fill.
-    /// Contents are unspecified until overwritten; safe reads initialize valid elements.
-    /// Returns [`ErrorKind::Device`] before allocation if a non-CPU target lacks native
-    /// fill for this dtype, including for empty shapes. No host fill or upload is used.
+    /// Allocates a detached tensor with the dtype and device of `options`, without a fill
+    /// (`torch.empty` with `dtype`).
+    ///
+    /// Contents are unspecified until overwritten; safe reads of the elements observe valid
+    /// values. A non-CPU target must support native fill for the dtype, even for an empty
+    /// shape; no host fill or upload is used.
     ///
     /// # Errors
     ///
-    /// Dtype, layout, device, or allocation failure.
+    /// [`ErrorKind::Dtype`] if the dtype is not installed in the default runtime,
+    /// [`ErrorKind::Layout`] if `shape` is invalid, [`ErrorKind::Device`] if the target lacks
+    /// native fill (reported before allocation), [`ErrorKind::Allocation`] if storage cannot
+    /// be allocated.
     pub fn empty_with(shape: &[usize], options: TensorOptions) -> Result<Self, TensorError> {
         allocated(default_runtime()?, shape, (options.dtype, options.device))
     }
 
-    /// Allocates detached contiguous storage with this tensor's shape, dtype and device.
-    /// Does not realize the source or initialize the new elements.
-    /// Requires native dtype fill on a non-CPU source device, as in [`Self::empty_with`].
+    /// Allocates a detached, contiguous tensor with this tensor's shape, dtype and device,
+    /// without a fill (`torch.empty_like`).
+    ///
+    /// The source is not realized. A non-CPU source device must support native fill, as in
+    /// [`Self::empty_with`].
     ///
     /// # Errors
     ///
-    /// Layout, device, or allocation failure.
+    /// [`ErrorKind::Device`] if a non-CPU source device lacks native fill for the dtype,
+    /// [`ErrorKind::Layout`] or [`ErrorKind::Allocation`] if storage cannot be set up.
     pub fn empty_like(&self) -> Result<Self, TensorError> {
         allocated(
             self.value().runtime().clone(),

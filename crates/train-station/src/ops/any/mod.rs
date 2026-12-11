@@ -21,7 +21,9 @@ use crate::ops::shared::simd::Isa;
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// True when any reduced element is true.
+/// Boolean any reduction (`torch.any`): true when any reduced element is nonzero.
+///
+/// Applied through [`Tensor::any`], [`Tensor::any_dim`] and [`Tensor::any_dims`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Any {
     options: ReduceOptions,
@@ -50,7 +52,7 @@ const ANY: OperationIdentity = OperationIdentity {
 
 impl Any {
     #[inline]
-    /// Builds the Boolean any reduction with the supplied axes and output policy.
+    /// Builds the reduction over the axes and keep-dimension policy in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
@@ -148,34 +150,46 @@ pub(crate) fn install_any(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Whether any element is nonzero, reducing every axis.
+    /// Whether any element is nonzero, reducing every axis (`torch.any`).
+    ///
     /// U8 input returns U8; other inputs return Bool. An empty reduction is false.
-    /// Truth is nonzero: NaN is true and both signed zeros are false. Nondifferentiable.
+    /// Truth is nonzero: NaN is true and both signed zeros are false. The result is
+    /// nondifferentiable.
     ///
     /// # Errors
-    /// Unsupported dtype or device.
+    ///
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) or
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported dtype or device.
     pub fn any(&self) -> Result<Self, TensorError> {
         self.apply(Any::new(ReduceOptions::all()))
     }
 
-    /// Reduce truth values along one axis. Negative axes wrap once.
+    /// Reduces truth values along `dim` (`torch.any`), as [`Tensor::any`] does for every axis.
+    ///
+    /// A negative `dim` counts from the last axis; `keepdim` keeps the reduced axis at size one.
     ///
     /// # Errors
-    /// An invalid axis, unsupported dtype or device.
+    ///
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if `dim` is outside the rank, otherwise as
+    /// [`Tensor::any`].
     pub fn any_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.apply(Any::new(ReduceOptions::new([dim], keepdim)))
     }
 
-    /// Reduce truth values along an axis list. Unlike other reductions, an empty list
-    /// converts each element to truth without reducing its shape, matching PyTorch.
-    /// Use [`Self::any`] to reduce every element.
+    /// Reduces truth values along the axes in `options` (`torch.any`).
     ///
-    /// U8 input returns U8; other inputs return Bool. Empty domains are false.
-    /// Complex truth tests either component. The result is nondifferentiable.
-    /// There is no `dtype=` argument; a requested dtype is refused.
+    /// Unlike other reductions, an empty axis list converts each element to truth without
+    /// reducing its shape, matching PyTorch; use [`Tensor::any`] to reduce every axis. U8 input
+    /// returns U8; other inputs return Bool. An empty reduced domain is false. A complex value
+    /// is true when either component is nonzero. The result is nondifferentiable.
     ///
     /// # Errors
-    /// Invalid or duplicate axes, unsupported dtype/device, or a requested dtype.
+    ///
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank,
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a duplicate axis,
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if `options` sets an output dtype (there is no
+    /// `dtype=` argument) or the input dtype is unsupported, and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unsupported device.
     pub fn any_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         options.require_no_dtype("any")?;
         if options.dims().is_empty() {

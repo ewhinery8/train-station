@@ -1,19 +1,25 @@
 //! AVX-512 / AVX2 / SSE2 entries for the F64 truncating fmod. The fmod is the native
 //! scalar `fmod` per element (there is no vector `fmod` instruction), so each entry runs the shared
-//! loop under its own target features; the zero-divisor probe these entries used to carry is gone
-//! because `fmod(x, 0)` is NaN, as in PyTorch.
+//! loop under its own target features. No zero-divisor check is needed because `fmod(x, 0)` is NaN,
+//! as in PyTorch.
 
 use crate::error::TensorError;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::kernel::partition_contiguous;
 use crate::kernel::{
     ConfigurationQuery, ConfigurationSet, Kernel, KernelCall, KernelConfiguration, KernelIdentity,
-    KernelOutcome, KernelSignature, KernelSpec, partition_contiguous,
+    KernelOutcome, KernelSignature, KernelSpec,
 };
 use crate::ops::shared::cpu::{direct_serial, elementwise_configs, packed_elementwise};
 use crate::ops::shared::drivers::run::PrioritySlot;
-use crate::ops::shared::simd::{Isa, PackedRange, SpecialistReg, register_specialist};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::simd::PackedRange;
+use crate::ops::shared::simd::{Isa, SpecialistReg, register_specialist};
 use crate::runtime::{BuiltinCpuProvider, ProviderIdentity, RuntimeBuilder};
 
-use super::f64::{fmod_cpu_f64, fmod_span, supports_f64};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use super::f64::fmod_span;
+use super::f64::{fmod_cpu_f64, supports_f64};
 use crate::ops::fmod::FMOD;
 
 /// AVX-512 entry with native scalar fmod and unaligned accesses, on `F64`.

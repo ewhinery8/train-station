@@ -21,32 +21,25 @@ use crate::tensor::Tensor;
 
 mod kernels;
 
-/// Out-of-place broadcast division rounded toward zero (`torch.div(a, b, rounding_mode="trunc")`)
-/// on the ten integer dtypes, `F32`, `F64`, `F16` and `Bf16`.
+/// Out-of-place broadcast division rounded toward zero (`torch.div` with `rounding_mode="trunc"`)
+/// on the ten integer dtypes, F32, F64, F16 and BF16.
 ///
-/// Two `F16` or two `Bf16` operands, a half with an integer or Bool, or a half with a rank-zero
-/// operand of any real dtype (which the catalog's rank rule leaves a half result) give that
-/// half, truncated as PyTorch does: a
-/// divisor that is a single element (one element, or every extent above one at stride zero)
-/// computes `narrow(trunc(f32 a / f32 b))`, any other divisor `trunc(narrow(f32 a / f32 b))`,
-/// which rounds the quotient to the half before truncating. A single-element divisor of another
-/// dtype than the dividend (an integer, Bool, `F32`, `F64` or the other half) divides by the F32
-/// value of its original, never by its rounding to the half. A half with `F32`/`F64` of the same
-/// rank promotes to the wider float, and the `F16` with the `Bf16` to `F32`.
+/// A mixed pair promotes to the dtype of PyTorch's `result_type`: mixed integer dtypes through the
+/// catalog table, and an integer with a float or F32 with F64 in the float dtype (the integer
+/// rounded to it first). Two halves of one format, or a half with an integer, Bool or rank-zero
+/// operand, give that half; a single-element divisor is converted to F32 from its original value,
+/// never from its rounding to the half. Bool is not a division operand. A float result is
+/// `trunc(left / right)` in that dtype with IEEE infinities and NaN, so a float zero divisor gives
+/// `+-inf` (`0 / 0` is NaN) as in PyTorch.
 ///
-/// A mixed pair promotes to the dtype of PyTorch's `result_type` before the operation: mixed
-/// integer dtypes through the catalog table, an integer with a float or `F32` with `F64` in the
-/// float dtype (the integer rounded to it first). Bool is not a division operand. A float result
-/// is `trunc(left / right)` in that dtype with IEEE infinities and NaN, so a float zero divisor
-/// gives `+-inf` (`0 / 0` is NaN) as in PyTorch. An
-/// integer zero divisor and a signed minimum divided by -1 (whose quotient does not fit) are
-/// [`crate::ErrorKind::Execution`] at the lowest logical position (PyTorch raises
-/// `ZeroDivisionError` for the integers), which is why the operation stays
-/// [`FailureBehavior::ContentFallible`]; no float kernel checks a divisor. Failed evaluation
-/// publishes nothing. A floating requested input gradient is a present positive zero at that
-/// input's own shape and dtype, including for nonfinite seeds; only shape/dtype metadata is saved
-/// and an original-scalar divisor's gradient keeps the divisor's dtype. Integers have no
-/// gradients and higher-order differentiation is unsupported.
+/// An integer zero divisor, and a signed minimum divided by -1, are
+/// [`ErrorKind::Execution`](crate::ErrorKind::Execution) at the lowest logical position, which is
+/// why the operation is [`FailureBehavior::ContentFallible`]. A failed evaluation publishes
+/// nothing.
+///
+/// The gradient with respect to each floating input is zero, and higher-order differentiation is
+/// unsupported; integers have no gradients. Applied through [`Tensor::div_trunc`] and
+/// [`Tensor::div_trunc_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct DivTrunc;
 
@@ -124,11 +117,19 @@ pub(crate) fn install_div_trunc(builder: &mut RuntimeBuilder) -> Result<(), Tens
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `div_trunc`.
+    /// Out-of-place broadcast division rounded toward zero (`torch.div` with
+    /// `rounding_mode="trunc"`).
+    ///
+    /// See [`DivTrunc`](crate::DivTrunc) for dtype promotion and zero-divisor behavior.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`] or [`crate::ErrorKind::Shape`], or [`crate::ErrorKind::Execution`] at evaluation for the rejected integer pair at the lowest logical position. Two operands that do not broadcast report the shape even when their dtype has no quotient (two Bools), as ATen does.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast, even when
+    /// their dtype has no quotient (two Bools), as in ATen.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported pair.
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a device mismatch.
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution), at evaluation, for an integer zero
+    /// divisor or a signed minimum divided by -1.
     pub fn div_trunc(&self, other: &Tensor) -> Result<Self, TensorError> {
         if original_scalar::applies(self, other)
             && let Some(quotient) =
@@ -140,22 +141,20 @@ impl Tensor {
             .map_err(|error| self.shape_before_dtype("div_trunc", (other, error)))
     }
 
-    /// Snapshot in-place `div_trunc`. `other` may broadcast; this handle never expands.
+    /// In-place [`Tensor::div_trunc`]: writes the result into `self`.
     ///
-    /// A failed call leaves the previous handle unchanged. A real float or integer target
-    /// follows ATen's `canCast`: the quotient is computed and truncated in the promoted dtype and
-    /// converts once into the target, so a wider real float (`f32.div_trunc_(f64)`) rounds into
-    /// it and a wider integer (`i32.div_trunc_(i64)`, a Bool source) wraps into it, while a
-    /// complex source into a real float target and a float or complex source into an integer
-    /// target are refused. A Bool target is refused for every source (ATen has no Bool
-    /// truncating quotient). A refused or invalid call reports the shape (an invalid broadcast
-    /// or a source that would expand this handle) before the dtype. An integer zero divisor or
-    /// `MIN / -1` fails at evaluation and leaves the target as it was.
+    /// The quotient is computed and truncated in the promoted dtype, then rounds into a real float
+    /// `self` or wraps into an integer `self` (a wider integer or Bool operand included). A complex
+    /// operand into a real float `self`, a float or complex operand into an integer `self`, and a
+    /// Bool `self` are refused.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::div_trunc`], and [`crate::ErrorKind::Dtype`] if the result would not have this
-    /// tensor's dtype.
+    /// As [`Tensor::div_trunc`], plus [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the result
+    /// would expand `self`, [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the result cannot be
+    /// stored in `self`'s dtype, and [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if `self`
+    /// is a requires-grad leaf while gradient recording is on. Shape errors are reported before
+    /// dtype errors. A failed call leaves `self` unchanged.
     pub fn div_trunc_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         let caps = self.dtype().caps();
         if caps.boolean {

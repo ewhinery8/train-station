@@ -127,6 +127,7 @@ pub(super) struct Scratch {
     /// `BLOCK × GROUP` scores, then probabilities, of one leaf.
     scores: *mut f32,
     /// `LANES × GROUP` canonical lane sums of a key-major tile.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     lanes: *mut f32,
     /// `GROUP × values` value sums of one leaf.
     current: *mut f32,
@@ -164,6 +165,7 @@ impl Scratch {
             Self {
                 queries,
                 scores,
+                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
                 lanes,
                 current,
                 levels,

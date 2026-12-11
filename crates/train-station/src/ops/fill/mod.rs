@@ -21,9 +21,10 @@ use crate::ops::shared::predicate::{CPU_DEVICES, NUMERIC_DTYPES};
 use crate::runtime::{CPU_DEVICE, RuntimeBuilder};
 use crate::tensor::Tensor;
 
-/// Functional fill of every logical element. [`Tensor::fill_`] rebinds the handle.
+/// Out-of-place fill of every logical element with one scalar (`torch.Tensor.fill_` without the
+/// mutation). The result is packed contiguous.
 ///
-/// Not `fill_.Tensor` or `fill_diagonal_`. Result layout is packed contiguous.
+/// [`Tensor::fill_`] applies it and rebinds the handle.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct Fill {
     value: FillScalar,
@@ -40,7 +41,7 @@ const FILL: OperationIdentity = OperationIdentity {
 
 impl Fill {
     #[inline]
-    /// Captures an F32 scalar for conversion to the destination dtype.
+    /// Fills with an F32 value, converted to the destination dtype.
     pub const fn new(value: f32) -> Self {
         Self {
             value: FillScalar::from_f32(value),
@@ -48,12 +49,12 @@ impl Fill {
     }
 
     #[inline]
-    /// Fill scalar converted to F32; other scalar kinds may lose precision.
+    /// The fill value converted to F32; other scalar kinds may lose precision.
     pub const fn value(self) -> f32 {
         self.value.as_f32()
     }
 
-    /// A scalar that retains its integer, floating or complex kind and precision.
+    /// Fills with `value`, keeping its integer, floating or complex kind and precision.
     #[inline]
     pub fn with_value(value: impl Into<FillScalar>) -> Self {
         Self {
@@ -230,15 +231,16 @@ pub(crate) fn install_fill(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Snapshot fill of every logical element (`torch.Tensor.fill_` / `fill_.Scalar`).
+    /// Sets every element of `self` to `value` (`torch.Tensor.fill_`).
     ///
-    /// Writes into a new packed buffer, then rebinds this handle. The result
-    /// layout may become contiguous. Underscore does not promise zero allocation.
+    /// `self`'s layout may become contiguous.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`]. A
-    /// failed op leaves the previous handle unchanged.
+    /// [`ErrorKind::Dtype`] if `value` cannot be converted to `self`'s dtype or the dtype is not
+    /// supported. [`ErrorKind::Device`] for an unsupported device. [`ErrorKind::Gradient`] if
+    /// `self` is a requires-grad leaf while gradient recording is on. A failed call leaves `self`
+    /// unchanged.
     pub fn fill_(&mut self, value: impl Into<FillScalar>) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         if self.track().is_none() && self.value().is_uninitialized() {

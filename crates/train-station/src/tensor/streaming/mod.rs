@@ -12,10 +12,13 @@ use crate::runtime::Runtime;
 
 use crate::tensor::{Tensor, construct};
 
-/// Copied native elements in logical row-major order, retaining completed host storage.
-/// The borrowed layout prevents rebinding the source while this iterator exists.
-/// Counting reads no values; `nth` and `last` read only the selected value.
-/// Skips take constant time for compact layouts and time proportional to rank otherwise.
+/// Iterator over a tensor's native host values in logical row-major order, from
+/// [`Tensor::logical_elements`].
+///
+/// Each item is a copy of one element; the iterator keeps the completed host storage alive and
+/// borrows the tensor, so the tensor cannot be rebound while it exists. `count` reads no
+/// values, and `nth` and `last` read only the selected value. Skipping takes constant time for
+/// compact layouts and time proportional to the rank otherwise.
 pub struct LogicalElements<'a, T: Element> {
     lease: StorageLease,
     layout: &'a Layout,
@@ -25,9 +28,14 @@ pub struct LogicalElements<'a, T: Element> {
 }
 
 impl Tensor {
-    /// Observes completed native host values without gathering a full vector.
+    /// Streams the tensor's native host values in row-major order without gathering a full
+    /// vector (compare [`Self::to_vec`]).
     ///
-    /// Returns an error for dtype mismatch, non-native or device storage, or failed realization.
+    /// # Errors
+    ///
+    /// [`ErrorKind::Dtype`] if `T` does not match the dtype or the dtype has no native host
+    /// representation, [`ErrorKind::Layout`] if the encoding cannot be borrowed as native `T`,
+    /// [`ErrorKind::Device`] if the storage is not host memory, and realization failures.
     pub fn logical_elements<T: Element>(&self) -> Result<LogicalElements<'_, T>, TensorError> {
         let (lease, layout) = self.realize_native::<T>()?;
         Ok(LogicalElements {
@@ -109,9 +117,11 @@ impl<T: Element> Iterator for LogicalElements<'_, T> {
 impl<T: Element> ExactSizeIterator for LogicalElements<'_, T> {}
 impl<T: Element> FusedIterator for LogicalElements<'_, T> {}
 
-/// Unpublished pooled CPU storage filled with typed chunks before one atomic publication.
-/// Finishing uploads the supplied values when the owning runtime's default device is non-CPU.
-/// Dropping or unwinding releases partial storage without exposing a Tensor.
+/// Builds a tensor of known shape from typed chunks, without staging a full `Vec`.
+///
+/// Values are copied into unpublished CPU storage and become a [`Tensor`] only at
+/// [`Self::finish`], which uploads them when the owning runtime's default device is not the
+/// CPU. Dropping the builder releases the partial storage.
 pub struct TensorBuilder<T: Element> {
     runtime: Runtime,
     dtype: CatalogDtypeId,
@@ -122,7 +132,14 @@ pub struct TensorBuilder<T: Element> {
 }
 
 impl<T: Element> TensorBuilder<T> {
-    /// Checks the installed native dtype, shape, CPU support and allocation budget.
+    /// Creates a builder for a contiguous tensor of `shape` and dtype `T` in `runtime`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Dtype`] if `T` is not installed in the runtime catalog or has no exact
+    /// native host representation, [`ErrorKind::Layout`] if `shape` is invalid, and
+    /// [`ErrorKind::Device`] or [`ErrorKind::Allocation`] if the CPU storage cannot be
+    /// allocated.
     pub fn try_new(runtime: &Runtime, shape: &[usize]) -> Result<Self, TensorError> {
         let descriptor = T::descriptor();
         let dtype = construct::installed_dtype(runtime, descriptor)?;
@@ -151,8 +168,14 @@ impl<T: Element> TensorBuilder<T> {
         })
     }
 
-    /// Copies a chunk after checking capacity and canonical Boolean values.
+    /// Appends `values` after the elements already written.
+    ///
     /// An error leaves the previously accepted prefix intact.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if `values` would exceed the shape's element count, and
+    /// [`ErrorKind::Dtype`] for a Boolean element other than byte `0` or `1`.
     pub fn extend(&mut self, values: &[T]) -> Result<(), TensorError> {
         if values.len() > self.layout.numel() - self.written {
             return Err(TensorError::new(
@@ -189,9 +212,17 @@ impl<T: Element> TensorBuilder<T> {
         Ok(())
     }
 
-    /// Publishes a fresh contiguous untracked tensor only at the exact count.
-    /// Uploads to the owning runtime's non-CPU default device; upload failure returns
-    /// before publication. CPU packing and device staging share the runtime's pool budget.
+    /// Publishes the contiguous, untracked tensor once exactly the shape's element count has
+    /// been written.
+    ///
+    /// When the runtime's default device is not the CPU the values are uploaded first; an
+    /// upload failure returns before publication. CPU packing and device staging share the
+    /// runtime's pool budget.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if fewer elements were written than the shape holds, and
+    /// device or allocation failures from the upload.
     pub fn finish(self) -> Result<Tensor, TensorError> {
         if self.written != self.layout.numel() {
             return Err(TensorError::new(

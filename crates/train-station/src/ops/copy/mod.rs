@@ -295,18 +295,19 @@ pub(crate) fn install_copy(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Snapshot copy of `source` into this handle.
+    /// Copies `source` into `self` (`torch.Tensor.copy_`).
     ///
-    /// Broadcasts `source` to this tensor's shape and converts to its dtype using
-    /// [`CastMode::Truncate`]. Source and destination must share a device and runtime.
-    /// Writes a new packed buffer, then rebinds; sibling handles keep their old values.
-    /// Same-dtype copies preserve encoded bits. Underscore does not promise zero allocation.
+    /// `source` broadcasts to `self`'s shape and converts to `self`'s dtype with
+    /// [`CastMode::Truncate`]; a same-dtype copy preserves the encoded bits. `self`'s layout may
+    /// become contiguous.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or
-    /// mixed runtimes, or [`ErrorKind::Execution`] for an out-of-range float-to-integer
-    /// conversion. A failed op leaves the previous handle unchanged.
+    /// [`ErrorKind::Shape`] if `source` does not broadcast to `self`'s shape. [`ErrorKind::Device`]
+    /// if the devices differ. [`ErrorKind::Dtype`] if no conversion exists between the dtypes.
+    /// [`ErrorKind::Execution`] if the runtimes differ or a float-to-integer conversion is out of
+    /// range. [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is
+    /// on. A failed call leaves `self` unchanged.
     pub fn copy_(&mut self, source: &Tensor) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         if !self.value().runtime().same_owner(source.value().runtime()) {

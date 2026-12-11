@@ -11,7 +11,10 @@ use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
 detached_operation!(
-    /// Elementwise finiteness. Bool and integer values (every width) are finite.
+    /// Elementwise finiteness test (`torch.isfinite`) with a Bool result.
+    ///
+    /// Bool and integer values (every width) are finite. Nondifferentiable. Applied through
+    /// [`Tensor::isfinite`].
     struct IsFinite,
     identity: ISFINITE,
     name: "isfinite",
@@ -50,7 +53,8 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn isfinite(&self) -> Result<Self, TensorError> {
         self.apply(IsFinite)
     }

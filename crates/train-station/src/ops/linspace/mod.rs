@@ -123,8 +123,23 @@ unsafe fn write_typed<T: Sample>(
 }
 
 impl Tensor {
-    /// `steps` F32 values including both finite endpoints. Zero steps is empty; one is
-    /// exactly `start` (including signed zero). Interior interpolation uses F64 then rounds.
+    /// `steps` evenly spaced F32 values from `start` to `end`, both included (`torch.linspace`).
+    ///
+    /// Zero steps gives an empty tensor; one step gives exactly `start` (including signed zero).
+    /// Interior values are interpolated in F64 and rounded once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::linspace_with`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use train_station::{Tensor, TensorError};
+    /// let ramp = Tensor::linspace(0.0, 1.0, 5)?;
+    /// assert_eq!(ramp.to_vec::<f32>()?, [0.0, 0.25, 0.5, 0.75, 1.0]);
+    /// # Ok::<(), TensorError>(())
+    /// ```
     pub fn linspace(start: f32, end: f32, steps: usize) -> Result<Self, TensorError> {
         Self::linspace_with(
             f64::from(start),
@@ -134,10 +149,20 @@ impl Tensor {
         )
     }
 
-    /// Inclusive interpolation from F64 endpoints with explicit output dtype and placement.
-    /// Real floating interiors retain the F64 interpolation contract. Integer endpoints
+    /// `steps` evenly spaced values from `start` to `end`, both included, in the dtype and on the
+    /// device of `options` (`torch.linspace`).
+    ///
+    /// Real floating interiors are interpolated in F64 and rounded once. Integer endpoints
     /// convert before interpolation; complex outputs have zero imaginary components and
-    /// interpolate in their component precision. Zero steps is empty; one uses `start`.
+    /// interpolate in their component precision. Zero steps gives an empty tensor; one step
+    /// gives `start`. `options.device`, when set, places the result like [`Self::zeros_with`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a nonfinite endpoint or an endpoint an
+    /// integer dtype cannot represent. [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if
+    /// `options.dtype` is not a built-in real, integer or complex dtype.
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for an unregistered device.
     #[allow(
         clippy::too_many_arguments,
         reason = "the public constructor retains both endpoints, count and output options"

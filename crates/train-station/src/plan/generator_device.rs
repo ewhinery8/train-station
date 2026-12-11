@@ -1,9 +1,10 @@
 //! Device-resident generated code behind a compiled variant.
 //!
 //! The device analogue of [`crate::NativeEntry`]: an optional provider generates code for one
-//! non-CPU device at [`crate::Runtime::compile`] time and hands core an entry that submits it
-//! as a device kernel. Core owns guard selection, output checkout, completion publication and
-//! the complete unfused device expression as the fallback; the entry owns only its code.
+//! non-CPU device at [`crate::Runtime::compile`] time and hands the crate an entry that
+//! submits it as a device kernel. The crate owns guard selection, output checkout,
+//! completion publication and the complete unfused device expression as the fallback; the
+//! entry owns only its code.
 use std::fmt;
 use std::sync::Arc;
 
@@ -39,14 +40,16 @@ pub unsafe trait DeviceEntry: fmt::Debug + Send + Sync + 'static {
     /// # Errors
     /// A real execution failure, or a call outside the entry's guards.
     fn run(&self, call: KernelCall<'_>, ordinal: u8) -> Result<KernelOutcome, TensorError>;
-    /// Finite complete schedules of the code, at most [`crate::MAX_CANDIDATES`]; the first is
-    /// the analytical default and the others are the entry's tuning candidates. Every schedule
-    /// must produce the same bits as the default: bounded tuning replays each on private
-    /// outputs with fenced timing and quarantines any that differs. Parameters must differ
-    /// between schedules (a tuning record names a schedule by them, never by position) and
-    /// should be marked replayable, otherwise the variant is not tuned. All schedules must be
-    /// launchable without further loading, so a trial has no first-use failure window. Empty
-    /// means one opaque schedule.
+    /// Finite complete schedules of the code, at most [`crate::MAX_CANDIDATES`]. Empty means
+    /// one opaque schedule.
+    ///
+    /// The first schedule is the analytical default and the others are the entry's tuning
+    /// candidates. Every schedule must produce the same bits as the default: bounded tuning
+    /// replays each on private outputs with fenced timing and quarantines any that differs.
+    /// Parameters must differ between schedules, because a tuning record names a schedule by
+    /// them and never by position, and should be marked replayable, otherwise the variant is
+    /// not tuned. Every schedule must be launchable without further loading, so a trial has
+    /// no first-use failure window.
     fn configurations(&self) -> &[KernelConfiguration];
     /// Whether the schedule at `ordinal` is legal for `elements` output elements. Pure and
     /// deterministic in its arguments: tuning proposes only admitted schedules and runs a
@@ -76,11 +79,14 @@ impl fmt::Debug for DeviceNative {
 }
 
 impl GenerationRequest<'_> {
-    /// Wraps device code as an executable for this request. Core assembles the plan.
+    /// Wraps device code as an executable for this request; the crate assembles the plan.
     ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] when the region has aliased outputs, effects, no
-    /// operation, more than one output, operands and outputs not all on one non-CPU device, or more schedules than candidates.
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the region has outputs that alias
+    /// inputs, effects, no operation, no output or more than one, operands and outputs that are not
+    /// all on one non-CPU device, or the entry enumerates more schedules than
+    /// [`MAX_CANDIDATES`](crate::MAX_CANDIDATES).
     pub fn device_native(&self, entry: impl DeviceEntry) -> Result<Arc<Executable>, TensorError> {
         let region = self.region;
         let outputs: Vec<_> = region

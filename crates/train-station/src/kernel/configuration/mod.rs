@@ -63,7 +63,7 @@ pub struct KernelConfiguration {
     force_only: bool,
 }
 
-/// Stack-resident enumerated configurations. Zero length is the legacy opaque candidate.
+/// Stack-resident enumerated configurations. An empty set means one opaque serial candidate.
 ///
 /// [`Self::omitted`] counts legal schedules the set could not hold: later proposal
 /// pages, or a push that found the set full. A full set never drops one silently.

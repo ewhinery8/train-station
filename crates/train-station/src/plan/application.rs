@@ -1,15 +1,28 @@
 //! Fresh metadata binding and immediate ordered application of explicit definitions.
 use std::sync::Arc;
 
+#[cfg(doc)]
+use crate::ErrorKind;
+
 use crate::plan::definition::{Fusion, InputDeclaration};
 use crate::plan::region::bind_nodes;
 use crate::{
     DeviceIdentity, Dimension, DtypeIdentity, Layout, Runtime, Tensor, TensorError, TensorSpec,
 };
 impl Fusion {
-    /// Binds metadata before effects; pure supported calls may use one registered lowering.
-    /// Tracked calls always record the complete source composition. Every source
-    /// node completes in insertion order; no outputs escape a failed application.
+    /// Applies the definition to `inputs` and returns its outputs in declared order.
+    ///
+    /// Metadata is bound before any effect, and a pure supported call may use one registered
+    /// lowering. Tracked calls always record the complete source composition. Every source
+    /// node completes in insertion order, and no outputs escape a failed application.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if `runtime` is not this definition's runtime, the input count
+    /// differs, or an input's dtype or device differs from its declaration;
+    /// [`ErrorKind::Execution`] if an input belongs to a different runtime;
+    /// [`ErrorKind::Shape`] or [`ErrorKind::Layout`] if an input violates its declared
+    /// dimensions or layout. Failures of the operations themselves are also returned.
     pub fn apply(&self, runtime: &Runtime, inputs: &[&Tensor]) -> Result<Vec<Tensor>, TensorError> {
         self.check_inputs(runtime, inputs)?;
         self.apply_admitted(runtime, inputs)
@@ -101,8 +114,14 @@ impl Fusion {
         })
     }
 
-    /// Complete ordered source fallback, retiring intermediates after their last
-    /// observed consumer. Projected outputs and independently owned saves stay live.
+    /// Applies the definition as its plain source operations, without any replacement.
+    ///
+    /// Intermediates are retired after their last observed consumer; projected outputs and
+    /// independently owned saves stay live.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::apply`].
     pub fn apply_unfused(
         &self,
         runtime: &Runtime,

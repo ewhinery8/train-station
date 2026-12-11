@@ -23,12 +23,12 @@ impl Executable {
         self.plan.compiled().map(|set| &set.report)
     }
 
-    /// Applies the definition to fresh inputs on their owner. A non-compiled artifact
-    /// delegates to [`Self::run`]. Supported F32 Add/Mul/Sum training records a reusable
-    /// compositional derivative schedule; other tracked inputs expand the original
-    /// definition. A guard miss runs the entire
-    /// ordinary definition, and otherwise one variant executes; once it starts, its
-    /// failure propagates and nothing reruns.
+    /// Applies the compiled definition to fresh inputs on their runtime.
+    ///
+    /// A non-compiled artifact delegates to [`Self::run`]. A guard miss runs the entire
+    /// ordinary definition; otherwise one variant executes, and once it starts its failure
+    /// propagates and nothing reruns. Supported F32 `Add`, `Mul` and `Sum` training records
+    /// a reusable derivative schedule; other tracked inputs expand the original definition.
     ///
     /// # Errors
     /// [`ErrorKind::Execution`] for no input or inputs of different owners;
@@ -42,8 +42,8 @@ impl Executable {
     /// Describes what [`Self::apply`] would choose without executing tensor kernels.
     /// A supported tracked call may bind and cache training metadata.
     ///
-    /// This inspection entry point remains supported in 0.4. The detailed fields
-    /// exposed by [`Explanation`] are preview and may change with step-level planning.
+    /// This entry point is supported; the detailed fields of [`Explanation`] are a preview
+    /// and may change in a 0.x release.
     ///
     /// # Errors
     /// The input errors of [`Self::apply`]; [`ErrorKind::Catalog`] for a non-compiled artifact.

@@ -27,9 +27,10 @@ pub(crate) use backward::requested as moment_requested;
 pub(crate) use kernels::cpu::fill_moment;
 pub use kernels::cpu::{VarCpuAvx2Kernel, VarCpuAvx512Kernel, VarCpuScalarKernel, VarCpuSseKernel};
 
-/// Axes, keep-dimension flag, and Bessel correction for variance and standard deviation.
+/// Axes, keep-dimension flag and correction for variance and standard deviation.
 ///
-/// The heap axis list is not `Copy`. Empty `dims` reduces every axis.
+/// Empty `dims` reduces every axis. The divisor is the element count minus `correction`
+/// (1 gives the sample estimate).
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct VarOptions {
     /// Reduction axes; an empty list selects every axis.
@@ -47,7 +48,7 @@ const VAR: OperationIdentity = OperationIdentity {
 
 impl VarOptions {
     #[inline]
-    /// Captures axes, output shape policy and degrees-of-freedom correction.
+    /// Options for the axes `dims` with the given `correction`.
     pub fn new(dims: impl Into<Box<[isize]>>, keepdim: bool, correction: usize) -> Self {
         Self {
             dims: dims.into(),
@@ -57,7 +58,7 @@ impl VarOptions {
     }
 
     #[inline]
-    /// Requested axes before normalization.
+    /// The axes as given, before negative axes are wrapped.
     pub fn dims(&self) -> &[isize] {
         &self.dims
     }
@@ -78,7 +79,8 @@ impl VarOptions {
         ReduceOptions::new(self.dims.clone(), self.keepdim)
     }
 
-    /// Little-endian correction, then [`ReduceOptions`] bytes.
+    /// Serializes the options: the little-endian correction, then the
+    /// [`ReduceOptions::encode`] bytes.
     pub fn encode(&self) -> Vec<u8> {
         let mut bytes = (self.correction as u64).to_le_bytes().to_vec();
         bytes.extend(self.reduce().encode());
@@ -112,7 +114,7 @@ impl VarOptions {
     }
 }
 
-/// Variance along [`VarOptions`].
+/// Variance along the axes in [`VarOptions`] (`torch.var`).
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct Var {
     options: VarOptions,
@@ -120,13 +122,13 @@ pub struct Var {
 
 impl Var {
     #[inline]
-    /// Captures the variance axes, correction and output shape policy.
+    /// Variance with the axes, correction and keep-dimension flag in `options`.
     pub fn new(options: VarOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axes, correction and keep-dimension policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &VarOptions {
         &self.options
     }
@@ -294,36 +296,41 @@ pub(crate) const MOMENT_DTYPES: &[crate::dtype::DtypeIdentity] = &[
 ];
 
 impl Tensor {
-    /// Sample variance of every element (correction 1).
+    /// Sample variance of every element (`torch.var`, correction 1).
     ///
     /// # Errors
-    /// Same errors as [`Self::var_dims`].
+    ///
+    /// As for [`Self::var_dims`].
     pub fn var(&self) -> Result<Self, TensorError> {
         self.var_dims(&VarOptions::new([], false, 1))
     }
 
-    /// Sample variance along one axis (correction 1).
-    /// Use [`Self::var_dims`] for operation-specific options.
+    /// Sample variance along one axis (`torch.var` with `dim`, correction 1).
+    ///
+    /// Use [`Self::var_dims`] to choose the axes and the correction.
     ///
     /// # Errors
-    /// Same errors as [`Self::var_dims`].
+    ///
+    /// As for [`Self::var_dims`].
     pub fn var_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.var_dims(&VarOptions::new([dim], keepdim, 1))
     }
 
-    /// Variance along `options` (`var.correction`, real floating CPU).
+    /// Variance along the axes in `options` (`torch.var`).
     ///
-    /// For F32 the mean is `f32(f64(T) / f64(n))` of the canonical sum; the result is the canonical
-    /// sum of squared deviations over `max(0, n - correction)`. F64 computes in F64; half
-    /// computes in F32 and rounds once to its input dtype. An empty domain is NaN. When
-    /// `n <= correction` the divisor is zero: a positive sum is +Inf and a zero or NaN sum is
-    /// NaN. Only a non-negative integer correction is supported; ATen also accepts negative
-    /// and fractional ones.
+    /// Defined for real floating dtypes. The result is the sum of squared deviations from
+    /// the mean divided by `max(0, n - correction)`, where `n` is the element count per
+    /// reduced lane. Sums use the canonical reduction order of [`Tensor::sum_dims`]. F64
+    /// computes in F64; half computes in F32 and rounds once to its input dtype. An empty
+    /// domain gives NaN. When `n <= correction` the divisor is zero: a positive sum gives
+    /// +Inf and a zero or NaN sum gives NaN. The correction is a non-negative integer;
+    /// PyTorch also accepts negative and fractional ones.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an axis outside the rank, [`ErrorKind::Shape`]
-    /// for a duplicate axis, or [`ErrorKind::Dtype`] / [`ErrorKind::Device`].
+    /// [`ErrorKind::Index`] for an axis outside the rank. [`ErrorKind::Shape`] for a
+    /// duplicate axis. [`ErrorKind::Dtype`] or [`ErrorKind::Device`] for an unsupported
+    /// dtype or device.
     pub fn var_dims(&self, options: &VarOptions) -> Result<Self, TensorError> {
         self.apply(Var::new(options.clone()))
     }

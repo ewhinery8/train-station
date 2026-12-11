@@ -23,9 +23,11 @@ pub(super) use math::{extremum_f64, extremum_slot_f64};
 
 /// Out-of-place broadcast `maximum` (`torch.maximum`).
 ///
-/// Either NaN yields a canonical quiet NaN. An IEEE tie keeps the left operand's
-/// bits, including the sign of zero. Equal inputs split the cotangent; unordered
-/// inputs pass it to both operands. Real, integer and Bool pairs promote normally.
+/// Either NaN yields a canonical quiet NaN. An IEEE tie keeps the left operand's bits, including
+/// the sign of zero. Equal inputs split the gradient; unordered inputs pass it to both operands.
+/// Real, integer and Bool pairs promote normally.
+///
+/// Applied through [`Tensor::maximum`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Maximum;
 
@@ -90,12 +92,17 @@ pub(crate) fn install_maximum(builder: &mut RuntimeBuilder) -> Result<(), Tensor
 }
 
 impl Tensor {
-    /// Elementwise maximum (`torch.maximum`), not the reduction [`Tensor::max`].
+    /// Out-of-place broadcast elementwise maximum (`torch.maximum`); for the reduction see
+    /// [`Tensor::max_dims`].
+    ///
     /// Real, integer and Bool operands are supported; complex operands are refused.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the operands do not broadcast;
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the dtype pair is not supported or cannot
+    /// be promoted; [`ErrorKind::Device`](crate::ErrorKind::Device) if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn maximum(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Maximum, &[other])
     }

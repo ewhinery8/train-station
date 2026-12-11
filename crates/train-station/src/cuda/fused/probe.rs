@@ -1,5 +1,4 @@
-//! What generated fusion built and ran: driver-reported entry resources, the probe counters,
-//! and the test-only fault switches.
+//! Counters of what generated fusion built and ran.
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 
@@ -77,8 +76,10 @@ thread_local! {
     pub(crate) static SOURCE_EXTRA: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// Counts what the generator built and what actually ran. Optional: a provider without a
-/// probe pays no shared-line write per call.
+/// Counters of what the fused provider generated and launched.
+///
+/// Attach one with [`CudaFusedProvider::with_probe`](crate::cuda::CudaFusedProvider::with_probe).
+/// A provider without a probe updates no counters.
 #[derive(Debug, Default)]
 pub struct FusedProbe {
     pub(crate) requests: AtomicUsize,
@@ -124,50 +125,51 @@ pub struct FusedProbe {
 }
 
 impl FusedProbe {
-    /// A probe with every counter at zero, shared by the provider and its observers.
+    /// Creates a probe with every counter at zero, shared by the provider and its observers.
     #[must_use]
     pub fn new() -> Arc<Self> {
         Arc::new(Self::default())
     }
 
-    /// Generator requests seen (compile-time cost, never paid when applying).
+    /// Generator requests received.
     #[inline]
     pub fn requests(&self) -> usize {
         self.requests.load(Ordering::Relaxed)
     }
 
-    /// Requests declined before any effect; the unfused expression serves them.
+    /// Requests the generator declined. The ordinary device kernels serve them.
     #[inline]
     pub fn declined(&self) -> usize {
         self.declined.load(Ordering::Relaxed)
     }
 
-    /// Requests that failed (emission, JIT load or contract); the unfused expression serves.
+    /// Requests that failed, for example at PTX emission or driver module load. The ordinary
+    /// device kernels serve them.
     #[inline]
     pub fn failed(&self) -> usize {
         self.failed.load(Ordering::Relaxed)
     }
 
-    /// Entries handed to core.
+    /// Requests served with a generated kernel.
     #[inline]
     pub fn generated(&self) -> usize {
         self.generated.load(Ordering::Relaxed)
     }
 
-    /// Modules whose PTX the runtime emitter produced (compile time only; applying never
-    /// emits). Zero for a request served by a build-produced artifact.
+    /// Modules whose PTX was emitted when a region was compiled. A request served by an
+    /// artifact adds none.
     #[inline]
     pub fn emitted(&self) -> usize {
         self.emitted.load(Ordering::Relaxed)
     }
 
-    /// Modules handed to the driver from a build-produced artifact.
+    /// Modules loaded from a build-produced artifact.
     #[inline]
     pub fn artifact_modules(&self) -> usize {
         self.artifact_modules.load(Ordering::Relaxed)
     }
 
-    /// Requests an installed artifact did not serve (runtime emission or a decline follows).
+    /// Requests an installed artifact did not serve; runtime emission or a decline follows.
     #[inline]
     pub fn artifact_mismatches(&self) -> usize {
         self.artifact_mismatches.load(Ordering::Relaxed)
@@ -187,7 +189,7 @@ impl FusedProbe {
             .saturating_sub(self.modules_unloaded.load(Ordering::Relaxed))
     }
 
-    /// Kernels enqueued by generated entries, in total.
+    /// Generated kernels launched, in total.
     #[inline]
     pub fn launches(&self) -> usize {
         self.launches.load(Ordering::Relaxed)
@@ -205,7 +207,7 @@ impl FusedProbe {
         self.graph_rebinds.load(Ordering::Relaxed)
     }
 
-    /// Graph instances built (create, add node, instantiate).
+    /// Graph instances built.
     #[inline]
     pub fn graph_builds(&self) -> usize {
         self.graph_builds.load(Ordering::Relaxed)
@@ -268,8 +270,8 @@ impl FusedProbe {
         self.block.load(Ordering::Relaxed)
     }
 
-    /// Launches that ran the schedule at `ordinal` of the entry's configurations (0 is the
-    /// analytical default).
+    /// Launches that ran the schedule at `ordinal` among the entry's schedules (0 is the
+    /// default schedule).
     #[inline]
     pub fn schedule_launches(&self, ordinal: usize) -> usize {
         self.schedule_launches
@@ -284,8 +286,9 @@ impl FusedProbe {
         self.schedules_pruned.load(Ordering::Relaxed)
     }
 
-    /// Launches that asked for CUDA event timing (see
-    /// [`crate::cuda::FusedOptions::with_timing`]); zero when the option is off.
+    /// Launches measured with CUDA events (see
+    /// [`FusedOptions::with_timing`](crate::cuda::FusedOptions::with_timing)); zero when the
+    /// option is off.
     #[inline]
     pub fn timed_flights(&self) -> usize {
         self.timed_flights.load(Ordering::Relaxed)
@@ -303,14 +306,13 @@ impl FusedProbe {
         self.timing_errors.load(Ordering::Relaxed)
     }
 
-    /// Sum of the event-measured device nanoseconds of the timed launches. Evidence only:
-    /// no selection reads it.
+    /// Sum of the event-measured device nanoseconds of the timed launches. Diagnostic only.
     #[inline]
     pub fn gpu_nanos(&self) -> u64 {
         self.gpu_nanos_total.load(Ordering::Relaxed)
     }
 
-    /// Event-measured device nanoseconds of the most recently observed timed launch.
+    /// Event-measured device nanoseconds of the most recent timed launch.
     #[inline]
     pub fn last_gpu_nanos(&self) -> u64 {
         self.gpu_nanos_last.load(Ordering::Relaxed)
@@ -337,7 +339,7 @@ impl FusedProbe {
         self.max_shared_bytes.load(Ordering::Relaxed)
     }
 
-    /// Entries inspected so far, across modules.
+    /// Module entries whose driver-reported resource use was read, across modules.
     #[inline]
     pub fn entries_inspected(&self) -> usize {
         self.inspected.load(Ordering::Relaxed)

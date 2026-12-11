@@ -3,6 +3,7 @@
 use crate::error::TensorError;
 use crate::kernel::{KernelCall, KernelOutcome};
 use crate::ops::shared::canonical::LeafMap;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::Lanes;
 use crate::ops::shared::reduction::Reduction;
 use crate::ops::shared::row_walk::{RowLeaf, RowSource, SyncOut, for_output_rows, read_step};
@@ -138,6 +139,7 @@ impl LeafMap for Square {
         value * value
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, value: L) -> L {
         value.mul(value)

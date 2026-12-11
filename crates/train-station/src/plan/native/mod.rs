@@ -27,7 +27,7 @@
 //!
 //! Target scope. Linux x86-64 LP64 with the default target ABI and the System V calling
 //! convention is the only emitting target. GNU x32 is excluded: the emitted address and
-//! count arithmetic requires 64-bit pointers and `usize`. On other core targets the
+//! count arithmetic requires 64-bit pointers and `usize`. On other targets the
 //! generator declines before mapping or emission, and the complete fallback runs.
 //! Instruction-cache synchronization is not needed on x86: the code is
 //! written before its first execution and the permission change is a serializing system call.
@@ -218,7 +218,8 @@ impl NativeAddMulProvider {
     /// A provider for operands of `rank` axes.
     ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] for rank 0, which has no axis to specialize.
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) for rank 0, which has no axis to
+    /// specialize.
     pub fn try_new(rank: usize) -> Result<Self, TensorError> {
         if rank == 0 || rank > MAX_AXES {
             return Err(TensorError::catalog(

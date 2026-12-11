@@ -49,18 +49,21 @@ fn team_exceeds_granted_workers() -> TensorError {
     TensorError::catalog("bound CPU team exceeds the granted workers")
 }
 
-/// Sendable shared handle owning persistent workers, slots, topology, and budget.
+/// Shared, sendable handle to a pool of persistent CPU worker threads with bounded admission.
 ///
-/// Helpers use an explicit 8 MiB stack. Fork before the first library use.
-/// A child forked after helpers start inherits executor state without the helper
-/// threads; submitting a team can wait forever. Use
-/// [`CpuThreading::CallerOnly`](crate::CpuThreading::CallerOnly) in that child.
+/// The executor owns the workers, client slots, hardware topology and worker budget. Helper
+/// threads use an 8 MiB stack.
+///
+/// `fork(2)` the process before the first use of library helpers. A child forked after
+/// helpers have started inherits the executor state without the helper threads, and
+/// submitting a team can then wait forever; use
+/// [`CpuThreading::CallerOnly`](crate::CpuThreading::CallerOnly) in such a child.
 pub struct CpuExecutor {
     inner: Arc<ExecutorState>,
 }
 
 impl CpuExecutor {
-    /// Shared scheduling domain on the process budget.
+    /// Creates an executor that shares the process-wide worker budget.
     ///
     /// # Errors
     ///
@@ -71,24 +74,25 @@ impl CpuExecutor {
         Self::construct(options, false)
     }
 
-    /// Private scheduling domain. Reserves capacity or errors; never oversubscribes.
-    /// The reservation lasts until this executor is dropped. Other live executors,
-    /// including retained process-default handles, may leave insufficient capacity.
-    /// Dropping the last default runtime and executor handle releases its workers
-    /// and reservation before returning.
+    /// Creates an executor with capacity reserved for it alone; it never oversubscribes.
+    ///
+    /// The reservation lasts until this executor is dropped. Other live executors, including
+    /// retained process-default handles, can leave too little capacity. Dropping the last
+    /// handle releases its workers and reservation before returning.
     ///
     /// # Errors
     ///
-    /// As [`CpuExecutor::try_new`], or when the reservation exceeds free capacity.
+    /// As [`CpuExecutor::try_new`], and [`ErrorKind::Catalog`] if the reservation exceeds the
+    /// free capacity.
     pub fn isolated(options: CpuExecutionOptions) -> Result<Self, TensorError> {
         Self::construct(options, true)
     }
 
-    /// Process-default scheduler shared by all overlapping runtime and executor handles.
+    /// Returns the process-default executor shared by all overlapping runtimes and handles.
     ///
-    /// The process caches a weak handle. Dropping the last owner joins its workers
-    /// and releases their reservation; a later call creates a fresh scheduler.
-    /// Retain the returned handle to reuse workers across sequential runtimes.
+    /// The process holds only a weak reference. Dropping the last owner joins its workers and
+    /// releases their reservation, and a later call creates a fresh executor. Keep the
+    /// returned handle to reuse workers across sequential runtimes.
     ///
     /// # Errors
     ///
@@ -174,7 +178,7 @@ impl CpuExecutor {
         })
     }
 
-    /// True when a production admission is waiting for capacity.
+    /// Whether a production admission is waiting for capacity.
     #[inline]
     pub fn production_waiting(&self) -> bool {
         self.inner.admission.production_waiting()
@@ -186,7 +190,7 @@ impl CpuExecutor {
         self.inner.load_profile()
     }
 
-    /// Options this executor was built with.
+    /// The options this executor was built with.
     #[inline]
     pub fn options(&self) -> &CpuExecutionOptions {
         &self.inner.options
@@ -204,7 +208,7 @@ impl CpuExecutor {
         self.inner.live_count()
     }
 
-    /// Counter stamped on each topology refresh.
+    /// Counter that increases on each topology refresh.
     #[inline]
     pub fn topology_epoch(&self) -> u64 {
         self.inner.epoch.load(Ordering::Acquire)
@@ -234,7 +238,8 @@ impl CpuExecutor {
         ADMISSION_CALLERS.load(Ordering::Acquire)
     }
 
-    /// Address of the worker table, stable while the executor lives.
+    /// Address of the worker table, stable while the executor lives; an identity token, not for
+    /// dereferencing.
     #[inline]
     pub fn task_storage(&self) -> *const () {
         self.inner.workers.as_ptr().cast()
@@ -273,17 +278,26 @@ impl CpuExecutor {
         })
     }
 
-    /// Changes capacity outside an active CPU execution scope.
+    /// Changes the executor's worker capacity, clamped to between one and the executor's
+    /// number of worker slots.
     ///
-    /// Returns a catalog error within a scope or worker to avoid waiting for
-    /// resources held by that same invocation.
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] when called inside an active CPU execution scope or a worker
+    /// thread, where it would wait on resources held by the caller.
     pub fn set_capacity(&self, workers: usize) -> Result<(), TensorError> {
         Self::check_reconfiguration()?;
         self.inner.set_capacity(workers)
     }
 
-    /// Re-detects the process profile and refreshes this executor outside an active scope.
-    /// New executors reuse the refreshed process profile; retained snapshots stay valid.
+    /// Re-detects the process hardware profile and refreshes this executor with it.
+    ///
+    /// New executors reuse the refreshed profile; snapshots already taken stay valid.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] when called inside an active CPU execution scope or a worker
+    /// thread.
     pub fn refresh_topology(&self) -> Result<(), TensorError> {
         Self::check_reconfiguration()?;
         self.inner.refresh_topology()
@@ -299,7 +313,12 @@ impl CpuExecutor {
         Ok(())
     }
 
-    /// Runs `body` with a team of up to `requested` workers (counting the caller) for the home client at production priority.
+    /// Runs `body` with a team of up to `requested` workers (counting the caller), admitted
+    /// for the home client at production priority.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::scoped_with`].
     pub fn scoped<R>(
         &self,
         requested: usize,
@@ -312,6 +331,14 @@ impl CpuExecutor {
     }
 
     /// Runs `body` with a team admitted for `request`; nested calls reuse the enclosing grant.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Catalog`] if the request's client registration is stale or belongs to
+    ///   another executor, or if nested work targets another executor or has a placement that
+    ///   conflicts with the enclosing grant.
+    /// - [`ErrorKind::Execution`] if CPU execution is unavailable because this thread's
+    ///   admission state has already been destroyed (thread teardown).
     pub fn scoped_with<R>(
         &self,
         request: AdmissionRequest,

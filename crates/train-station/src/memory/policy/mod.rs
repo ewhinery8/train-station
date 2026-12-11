@@ -38,8 +38,7 @@ mod shared;
 pub(super) use reservation::ReservationGuard;
 use shared::SharedPolicy;
 
-/// Ready-cache cap. Its 56 MiB mixed working set fit here and was cut
-/// by every smaller cap that stage measured.
+/// Default ready-cache cap in bytes.
 pub(crate) const DEFAULT_CACHE_LIMIT: usize = 64 * 1024 * 1024;
 
 const WASTE_NUMERATOR: u32 = 2;
@@ -71,7 +70,7 @@ impl WasteRatio {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum RetentionMode {
     /// The retained-bytes target follows recent demand and halves when demand
-    /// falls, never exceeding the cache limit. Today's behavior.
+    /// falls, never exceeding the cache limit.
     #[default]
     Adaptive,
     /// The target is always the cache limit: ready blocks are retained until
@@ -131,7 +130,7 @@ impl MemoryPolicy {
         }
     }
 
-    /// The same limits with the given retention mode.
+    /// Returns this policy with the given retention mode.
     #[inline]
     #[must_use]
     pub const fn with_retention(mut self, retention: RetentionMode) -> Self {
@@ -206,7 +205,7 @@ impl MemoryStats {
     }
 
     /// Installed backing charge plus outstanding reservations: the one figure
-    /// `MemoryPolicy::backing_limit` bounds. It already contains cached and packed
+    /// [`MemoryPolicy::backing_limit`] bounds. It already contains cached and packed
     /// storage; do not add them to it.
     #[inline]
     pub const fn backing_charge(&self) -> usize {
@@ -250,15 +249,15 @@ pub struct PoolDiagnostics {
     pub takes: u64,
     /// Client returns successfully retained in the ready cache.
     pub returns: u64,
-    /// Fresh `Box<Block>` headers created on upstream checkout.
+    /// Allocation headers created for newly installed backing.
     pub header_allocs: u64,
-    /// Headers destroyed on retire (not warm return).
+    /// Allocation headers destroyed on retirement rather than returned to the pool.
     pub header_destroys: u64,
-    /// Escaping `Arc<Allocation>` publications.
+    /// Allocations published as escaping tensor storage.
     pub escaping_arcs: u64,
-    /// Offers from the per-shard 256-event gate.
+    /// Ready-cache maintenance passes the pool offered.
     pub maintenance_opportunities: u64,
-    /// Ready slots those offers inspected.
+    /// Ready slots those passes inspected.
     pub slots_inspected: u64,
     /// High-water installed backing charge in bytes.
     pub peak_installed: usize,

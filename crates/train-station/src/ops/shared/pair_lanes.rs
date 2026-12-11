@@ -21,6 +21,7 @@ impl<L: Lanes> PairLanes<L> {
 }
 
 impl<L: Lanes> LaneMask for PairMask<L> {
+    #[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn none() -> Self {
         Self(L::Mask::none(), L::Mask::none())

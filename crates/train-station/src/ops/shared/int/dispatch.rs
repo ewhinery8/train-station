@@ -281,6 +281,11 @@ fn launch_ranks(
 #[derive(Clone, Copy)]
 struct Share {
     lane: IntLane,
+    // Only the x86 AVX2 lane reads it; gating it would ripple through every `run_call` caller.
+    #[cfg_attr(
+        not(any(target_arch = "x86", target_arch = "x86_64")),
+        allow(dead_code)
+    )]
     vector: bool,
     bool_input: bool,
     args: IntArgs,

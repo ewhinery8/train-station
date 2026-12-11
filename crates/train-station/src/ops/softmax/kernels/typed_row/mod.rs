@@ -462,5 +462,5 @@ unsafe fn kept_block<
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, any(target_arch = "x86", target_arch = "x86_64")))]
 mod tests;

@@ -34,49 +34,28 @@ mod quotient;
 #[cfg(test)]
 mod tests;
 
-/// Broadcast `fmod` with truncating-quotient semantics (sign of the dividend).
+/// Out-of-place broadcast `fmod` with truncating-quotient semantics (`torch.fmod`): the result
+/// has the sign of the dividend. It is not `torch.remainder`, whose result has the sign of the
+/// divisor.
 ///
-/// Matches C `fmod` / `torch.fmod` on F32 CPU, **not** `torch.remainder` (floor
-/// quotient; sign of the divisor). Implemented with the native
-/// remainder operation (`%` / `frem`), not `a - b * trunc(a/b)`.
+/// Runs on F32, F64, F16, BF16 and the ten integer dtypes (not Bool). A mixed pair promotes to the
+/// dtype of PyTorch's `result_type`: mixed integer dtypes through the catalog table, and an
+/// integer with a float or F32 with F64 in the float dtype (the integer rounded to it). A half
+/// with a rank-zero operand of any real dtype, or an integer or Bool with a half, stays that half;
+/// at the same rank a half with F32 promotes to F32, a half with F64 to F64, and F16 with BF16 to
+/// F32.
 ///
-/// Runs on `F32`, `F64`, `F16`, `Bf16` and the ten integer dtypes (not Bool). A mixed pair
-/// promotes to the dtype of PyTorch's `result_type` first: mixed integer dtypes through the
-/// catalog table, an integer with a float or `F32` with `F64` in the float dtype (the integer
-/// rounded to it). Two `F16` or two `Bf16` operands (or a half with a rank-zero operand of any
-/// real dtype, which the catalog's rank rule leaves a half result) give that half: both operands
-/// are converted to it first (a rank-zero divisor too, since `fmod` has no single-element path),
-/// widened exactly, combined by the F32 `fmod` and narrowed, which is exact because the result is a
-/// multiple of the smaller operand's ulp and so representable. An integer or Bool with a half
-/// retains that half dtype. At the same rank, a half with `F32` promotes to `F32`, a half with
-/// `F64` promotes to `F64`, and `F16` with `Bf16` promotes to `F32`.
-/// Integer operands give the same truncating fmod exactly: the sign of the dividend, a
-/// zero divisor is [`ErrorKind::Execution`] at its lowest logical position (PyTorch raises
-/// `ZeroDivisionError`), and a signed `MIN % -1` is 0. Integers carry no gradient; the gradient
-/// of a float operand returns in its own dtype.
+/// A float zero divisor (including `-0`) is not an error: `fmod(x, 0)` is NaN, as in PyTorch.
+/// For integers the result is the same truncating `fmod`, a signed `MIN % -1` is 0, and a zero
+/// divisor is [`ErrorKind::Execution`] at its lowest logical position (PyTorch raises
+/// `ZeroDivisionError`); a failed evaluation publishes no output. This is why the operation is
+/// [`FailureBehavior::ContentFallible`].
 ///
-/// A float zero divisor (including `-0`) is no error: `fmod(x, 0)` is NaN, as in PyTorch. No float
-/// kernel checks a divisor; the operation stays [`FailureBehavior::ContentFallible`] because of
-/// the integer dtypes.
+/// Integers carry no gradient. For floats `d/da = 1` and `d/db = -trunc(a/b)`, and each gradient
+/// has its operand's dtype. The derivative is piecewise: at a quotient jump the LibTorch formula
+/// is used.
 ///
-/// In-place [`Tensor::fmod_`] is snapshot rebind, not storage mutation.
-/// Failed evaluation (an integer zero divisor) publishes no output. Empty-axis `0` with `1`
-/// yields `0` without inspecting divisors.
-///
-/// A half divisor cotangent composes the half `div_trunc` of the operands as given, a half product
-/// with the seed and an exact product with `-1`, as ATen composes `-grad * self.div(other,
-/// "trunc")`, so it takes the rounding class of the divisor's own layout. The dividend cotangent is
-/// the seed, reduced over broadcast axes in the half, and each gradient has its operand's dtype.
-/// A dimensioned half over a tracked rank-zero divisor of another real dtype records its derivative
-/// over that divisor as given, so the quotient divides by the divisor's own value (an `F64` `0.7`,
-/// not its half) as ATen does, while the forward value still converts the divisor to the half.
-///
-/// Piecewise differentiable away from integer quotients: `∂r/∂a = 1`,
-/// `∂r/∂b = -trunc(a/b)`. The truncating quotient is `trunc(a/b)`, not
-/// `(a - r) / b`. At a zero divisor the forward value is NaN and the divisor cotangent is
-/// `-g * trunc(a/0)`, infinite or NaN as ATen's `fmod` backward composes it; finite-difference
-/// checks skip quotient jumps. The analytic formula is still the LibTorch `fmod` factor at the
-/// jump itself.
+/// Applied through [`Tensor::fmod`] and [`Tensor::fmod_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Fmod;
 
@@ -333,17 +312,19 @@ pub(crate) fn install_fmod(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Out-of-place broadcast `fmod` (truncating quotient; sign of dividend).
+    /// Out-of-place broadcast `fmod` (`torch.fmod`): truncating quotient, so the result has the
+    /// sign of the dividend.
     ///
-    /// Matches `torch.fmod` / `fmod.Tensor` on F32, F64, F16, Bf16 and integer CPU tensors, not `torch.remainder`.
-    /// A float zero divisor (including `-0`) gives NaN; an integer zero divisor is
-    /// [`ErrorKind::Execution`] at realization.
+    /// A float zero divisor (including `-0`) gives NaN; an integer zero divisor is an error. See
+    /// [`Fmod`](crate::Fmod) for dtype promotion.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], [`ErrorKind::Shape`], or
-    /// [`ErrorKind::Execution`] on an integer zero divisor.
-    /// An invalid broadcast reports the shape before an unsupported dtype.
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support. Shape errors are reported
+    /// before dtype errors. An integer zero divisor is an [`ErrorKind::Execution`] error at
+    /// evaluation.
     pub fn fmod(&self, other: &Tensor) -> Result<Self, TensorError> {
         if original_divisor::applies(self, other) {
             return original_divisor::fmod(self, other);
@@ -353,23 +334,20 @@ impl Tensor {
             .map_err(|error| self.shape_before_dtype("fmod", (other, error)))
     }
 
-    /// Snapshot in-place fmod. `other` may broadcast; this handle never expands.
+    /// In-place [`Tensor::fmod`]: writes the result into `self`.
     ///
-    /// A failed integer `/0` leaves the previous handle unchanged. A real float target follows
-    /// ATen's `canCast`: every real float, integer or Bool source is accepted (a wider float, a
-    /// different half or a dimensioned `f64` included), the remainder is computed in the promoted
-    /// dtype and rounds once into the target. An integer target accepts any integer or Bool source
-    /// whose promoted dtype is an integer (a wider integer included): the remainder is computed
-    /// in the promoted dtype and converted once into the target, which never changes a value
-    /// because a truncated remainder keeps the dividend's sign and magnitude bound. A real or
-    /// complex source, or a pair without an integer promotion, is refused. Bool and complex
-    /// targets have no kernel and are refused after the shape check. The target never expands.
+    /// The remainder is computed in the promoted dtype and converts once into `self`'s dtype. A
+    /// real float `self` accepts any real float, integer or Bool operand; an integer `self` accepts
+    /// an integer or Bool operand whose promoted dtype is an integer (the conversion never changes
+    /// a value, because a truncated remainder is bounded by the dividend). A float or complex
+    /// operand into an integer `self`, and a Bool or complex `self`, are refused.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Shape`] first (invalid broadcast, or an expansion of the target), then
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Execution`] on an integer
-    /// zero divisor (no output is published).
+    /// As [`Tensor::fmod`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on.
+    /// Shape errors are reported before dtype errors. A failed call leaves `self` unchanged.
     pub fn fmod_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         let caps = self.dtype().caps();
 
@@ -416,5 +394,7 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     fmod_scalar_complex_,
     fmod_scalar_complex128,
     fmod_scalar_complex128_,
-    "fmod"
+    "fmod",
+    "",
+    " An integer zero divisor is an [`ErrorKind::Execution`](crate::ErrorKind::Execution) error at evaluation."
 );

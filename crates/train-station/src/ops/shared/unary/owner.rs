@@ -107,7 +107,7 @@ pub(crate) fn install_registered_over<Op: Differentiation>(
 }
 
 /// Registers the one-input, fresh-output, pure CPU operation `Op` over `dtypes` under
-/// `identity`; the failure behaviour is `Op::FAILURE`.
+/// `identity`; the failure behavior is `Op::FAILURE`.
 #[inline]
 pub(crate) fn register_unary_operation<Op: Differentiation>(
     builder: &mut RuntimeBuilder,

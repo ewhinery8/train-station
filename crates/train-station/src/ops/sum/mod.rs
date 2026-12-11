@@ -37,9 +37,11 @@ pub use kernels::f64::{
 };
 pub use kernels::simd::{SumCpuAvx2Kernel, SumCpuAvx512Kernel, SumCpuSseKernel};
 
-/// Reduces every logical element to a scalar. Integers of at most 64 bits, Bool included, widen to I64 as ATen
-/// promotes them to `kLong` (128-bit integers retain their width) and accumulate modulo the result width. Not `nansum`, dim,
-/// keepdim, or in-place.
+/// Sum of every element to a rank-0 tensor (`torch.sum`; not `nansum`).
+///
+/// Integers of at most 64 bits, Bool included, widen to I64 as ATen promotes them to
+/// `kLong` (128-bit integers keep their width) and accumulate modulo the result width.
+/// [`SumDims`] covers the axis forms.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Sum;
 
@@ -213,38 +215,42 @@ pub(crate) fn install_sum(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Full-reduce sum of all elements to a scalar (`torch.sum`).
+    /// Sum of every element, as a rank-0 tensor (`torch.sum`; not `nansum`).
     ///
-    /// Empty input identity is `0.0`. This is [`Self::sum_dims`] with no axes
-    /// and `keepdim` false, so the result is rank 0 rather than a vector of ones.
-    /// Not `nansum`.
+    /// An empty tensor sums to zero. This is [`Self::sum_dims`] with no axes and
+    /// `keepdim` false.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As for [`Self::sum_dims`].
     pub fn sum(&self) -> Result<Self, TensorError> {
         self.sum_dims(&crate::ops::shared::reduction::ReduceOptions::all())
     }
 
-    /// Sum along one axis, preserving reduced axes when `keepdim` is true.
+    /// Sum along one axis (`torch.sum` with `dim`).
+    ///
+    /// `keepdim` keeps the reduced axis as size 1. Use [`Self::sum_dims`] for several
+    /// axes or a dtype.
     ///
     /// # Errors
-    /// Same errors as [`Self::sum_dims`].
+    ///
+    /// As for [`Self::sum_dims`].
     pub fn sum_dim(&self, dim: isize, keepdim: bool) -> Result<Self, TensorError> {
         self.sum_dims(&crate::ReduceOptions::new([dim], keepdim))
     }
 
-    /// Sum along `options` (`sum.dim_IntList`, CPU).
+    /// Sum along the axes in `options` (`torch.sum`).
     ///
-    /// Empty `dims` reduces every axis. An empty reduced domain writes `0`.
-    /// An output with no elements writes nothing. Half inputs accumulate in F32
-    /// on the canonical tree and round once to that half; `dtype=F32` keeps the
-    /// F32 total.
+    /// Empty `dims` reduces every axis. An empty reduced domain gives `0`. Floating
+    /// sums use one fixed canonical reduction order, so results do not depend on
+    /// layout, instruction set or worker count. Half inputs accumulate in F32 and
+    /// round once to that half; `dtype=F32` keeps the F32 total.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] for an axis outside the rank, [`ErrorKind::Shape`]
-    /// for a duplicate axis, or [`ErrorKind::Dtype`] / [`ErrorKind::Device`].
+    /// [`ErrorKind::Index`] for an axis outside the rank. [`ErrorKind::Shape`] for a
+    /// duplicate axis. [`ErrorKind::Dtype`] or [`ErrorKind::Device`] for an unsupported
+    /// dtype or device.
     pub fn sum_dims(
         &self,
         options: &crate::ops::shared::reduction::ReduceOptions,

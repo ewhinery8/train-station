@@ -70,8 +70,8 @@ pub enum Promotion {
     /// operand is never wrapped into another integer dtype first.
     PairwiseQuotient,
     /// As [`Self::Pairwise`], and a Bool operand of a mixed pair is a
-    /// [`crate::ErrorKind::Dtype`] error (ATen's `sub_check`: a difference with any Bool operand
-    /// is not supported; the operation's own inference refuses two Bools).
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) error (ATen's `sub_check`: a difference with
+    /// any Bool operand is not supported; the operation's own inference refuses two Bools).
     PairwiseDifference,
     /// As [`Self::Pairwise`], and a pair that ATen's `promoteTypes` cannot form is an error: the
     /// [`Self::PairwiseShift`] pairs of an unsigned 16-, 32- or 64-bit integer, except beside a

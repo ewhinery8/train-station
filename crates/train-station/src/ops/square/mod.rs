@@ -18,9 +18,10 @@ use crate::ops::shared::predicate::{
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Out-of-place unary square. Matches `torch.square` / `square.native`.
+/// Out-of-place elementwise square (`torch.square`).
 ///
-/// Dedicated op id. Not `mul(self, self)`, in-place `square_`, or `pow(2)`.
+/// A Bool input gives an I64 result, as in PyTorch. Applied through [`Tensor::square`] and
+/// [`Tensor::square_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Square;
 
@@ -171,11 +172,11 @@ pub(crate) fn install_square(builder: &mut RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// Out-of-place unary square (`torch.square` / `square.native`).
+    /// Out-of-place elementwise square (`torch.square`).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`] for an unsupported dtype; [`ErrorKind::Device`] for a non-CPU tensor.
     pub fn square(&self) -> Result<Self, TensorError> {
         if self.dtype().identity() == BOOL_DTYPE.identity() {
             // LibTorch gives a Bool square the `i64` dtype (`pow(x, 2)` promotes a Bool).
@@ -184,13 +185,15 @@ impl Tensor {
         self.apply(Square)
     }
 
-    /// Snapshot in-place `square_`. The target does not expand or change dtype (a Bool target is
-    /// a `Dtype` error, as its square is `i64`). A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::square`]: writes the result into `self`.
+    ///
+    /// A Bool `self` is refused, because its square is I64.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::square`], and [`ErrorKind::Dtype`] or [`ErrorKind::Gradient`] for an update the
-    /// target cannot take.
+    /// As [`Tensor::square`], plus [`ErrorKind::Dtype`] if the result does not have `self`'s dtype
+    /// and [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is
+    /// on. A failed call leaves `self` unchanged.
     pub fn square_(&mut self) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.square()?;

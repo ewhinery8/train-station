@@ -40,9 +40,11 @@ enum Sides {
     Below,
 }
 
-/// Inclusive scalar bounds, each an exact integer or a double as ATen's `Scalar`. Equality
-/// compares the kind, the exact bits and the sides. An open side is reported as the infinity that
-/// never changes a value (`-inf` min, `+inf` max).
+/// Inclusive scalar bounds of a clamp, each an exact integer or a double ([`ClampScalar`]).
+///
+/// One side may be open (`clamp_min`, `clamp_max`); an open side reads as the infinity that never
+/// changes a value (`-inf` minimum, `+inf` maximum). Equality compares the scalar kinds, their
+/// exact bits and which sides are open.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct ClampBounds {
     min: ClampScalar,
@@ -50,7 +52,9 @@ pub struct ClampBounds {
     sides: Sides,
 }
 
-/// Out-of-place clamp to `[min, max]`.
+/// Out-of-place scalar clamp to `[min, max]` (`torch.clamp`).
+///
+/// Applied through [`Tensor::clamp`], [`Tensor::clamp_min`] and [`Tensor::clamp_max`].
 #[derive(Clone, Copy, Debug)]
 pub struct Clamp {
     bounds: ClampBounds,
@@ -108,9 +112,9 @@ impl ClampBounds {
         }
     }
 
-    /// These bounds with every whole-valued double read as an integer Scalar (a fractional,
-    /// infinite or NaN bound is kept): how a consumer that carries bounds only as doubles (the
-    /// validation attribute) asks for the integer path of an integer tensor.
+    /// These bounds with every whole-valued double read as an integer scalar (a fractional,
+    /// infinite or NaN bound is kept), so bounds held as doubles can select the integer path of an
+    /// integer tensor.
     ///
     /// # Errors
     ///
@@ -139,8 +143,7 @@ impl ClampBounds {
     }
 
     /// Clamps `input` with these bounds: [`Tensor::clamp`] for both, [`Tensor::clamp_min`] or
-    /// [`Tensor::clamp_max`] when one side is open. The call an attribute-carrying consumer
-    /// (the validation worker) makes without re-deriving the side.
+    /// [`Tensor::clamp_max`] when one side is open.
     ///
     /// # Errors
     ///
@@ -414,24 +417,27 @@ impl Tensor {
         self.apply(clamp)
     }
 
-    /// Out-of-place scalar clamp, `min(max(x, min), max)` on CPU.
+    /// Out-of-place scalar clamp, `min(max(x, min), max)` (`torch.clamp`).
     ///
-    /// Like ATen, reversed bounds are allowed and give `max` for every ordered input, and a NaN
-    /// bound gives NaN everywhere. NaN input stays NaN. The derivative passes the seed only
-    /// strictly between the bounds: it is exact `+0` at `min` and `max`, outside them, for NaN
-    /// input and for reversed, equal or NaN bounds.
+    /// Supports the real floats, the ten integer dtypes and Bool on CPU. The bounds are
+    /// [`ClampScalar`]s: an integer up to 64 bits is exact and an `f32` widens exactly. F64
+    /// compares the bounds as given; F32 and the halves first convert each bound to the format
+    /// (round to nearest even).
+    ///
+    /// An integer tensor keeps its dtype under integer bounds and Bool gives I64. A floating
+    /// bound, even a whole-valued one such as `3.0`, promotes an integer or Bool input to F32;
+    /// the in-place forms refuse that dtype change.
+    ///
+    /// As in ATen, reversed bounds are allowed and give `max` for every ordered input, a NaN
+    /// bound gives NaN everywhere, and NaN input stays NaN. The derivative passes the gradient
+    /// only strictly between the bounds; it is exactly `+0` at `min` and `max`, outside them, for
+    /// NaN input and for reversed, equal or NaN bounds.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] or [`ErrorKind::Device`] for a non-CPU input or a dtype other than the
-    /// real floats, the ten integers and Bool; [`ErrorKind::Dtype`] for a finite bound
-    /// outside the F32, F16 or BF16 range, or a bound outside an integer dtype's range. An integer
-    /// tensor keeps its dtype under integer Scalar bounds and Bool gives I64; a floating Scalar
-    /// (`f32` or `f64`, even a whole-valued one such as `3.0`) promotes the input to F32, which the
-    /// in-place forms refuse as a dtype change. The bounds are [`ClampScalar`]s, as ATen's Scalars
-    /// (an integer type up to 64 bits is exact, an `f32` widens exactly): F64 compares them as
-    /// given; F32 and the halves convert each to the format first (round to nearest even), and a
-    /// finite bound beyond the format's range is refused.
+    /// [`ErrorKind::Dtype`] for an unsupported dtype, a finite bound outside the F32, F16 or BF16
+    /// range, or a bound outside an integer dtype's range. [`ErrorKind::Device`] for a non-CPU
+    /// input.
     pub fn clamp(
         &self,
         min: impl Into<ClampScalar>,
@@ -440,12 +446,16 @@ impl Tensor {
         self.apply_clamp(Clamp::new(min, max))
     }
 
-    /// Snapshot in-place clamp. The target does not expand. Bounds follow [`Tensor::clamp`].
+    /// In-place [`Tensor::clamp`]: writes the result into `self`.
+    ///
+    /// An integer `self` accepts only integer bounds and a Bool `self` is refused, because the
+    /// result would change dtype.
     ///
     /// # Errors
     ///
-    /// As [`Tensor::clamp`]. A failed call
-    /// leaves the previous handle unchanged.
+    /// As [`Tensor::clamp`], plus [`ErrorKind::Dtype`] if the result does not have `self`'s dtype
+    /// and [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is
+    /// on. A failed call leaves `self` unchanged.
     pub fn clamp_(
         &mut self,
         min: impl Into<ClampScalar>,
@@ -458,11 +468,11 @@ impl Tensor {
 }
 
 impl Tensor {
-    /// Out-of-place lower bound alone, `max(x, min)` (`clamp_min`; F32, F64, F16 and BF16 CPU).
+    /// Out-of-place lower bound alone, `max(x, min)` (`torch.clamp_min`).
     ///
     /// As [`Tensor::clamp`] with the maximum open: NaN input stays NaN and a NaN bound gives NaN
-    /// everywhere. The derivative passes the seed only strictly above the bound (so an infinite
-    /// input above it still passes), exact `+0` at the bound and below it.
+    /// everywhere. The derivative passes the gradient only strictly above the bound (so an
+    /// infinite input above it still passes), and is exactly `+0` at the bound and below it.
     ///
     /// # Errors
     ///
@@ -471,8 +481,8 @@ impl Tensor {
         self.apply_clamp(Clamp::at_least(min))
     }
 
-    /// Out-of-place upper bound alone, `min(x, max)` (`clamp_max`); the mirror of
-    /// [`Tensor::clamp_min`]: the derivative passes the seed only strictly below the bound.
+    /// Out-of-place upper bound alone, `min(x, max)` (`torch.clamp_max`); the mirror of
+    /// [`Tensor::clamp_min`]: the derivative passes the gradient only strictly below the bound.
     ///
     /// # Errors
     ///
@@ -481,7 +491,7 @@ impl Tensor {
         self.apply_clamp(Clamp::at_most(max))
     }
 
-    /// Snapshot in-place [`Tensor::clamp_min`]. A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::clamp_min`]: writes the result into `self`.
     ///
     /// # Errors
     ///
@@ -492,7 +502,7 @@ impl Tensor {
         self.commit_snapshot("clamp_min_", result)
     }
 
-    /// Snapshot in-place [`Tensor::clamp_max`]. A failed call leaves the previous handle unchanged.
+    /// In-place [`Tensor::clamp_max`]: writes the result into `self`.
     ///
     /// # Errors
     ///

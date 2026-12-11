@@ -15,7 +15,8 @@ pub struct LoweringIdentity {
     pub version: &'static str,
 }
 
-/// Higher priority is tried first. Equal priorities are rejected at registration.
+/// Registration metadata of a [`Lowering`]. Higher priority is tried first; equal
+/// priorities are rejected at registration.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct LoweringSpec {
     /// Identity of the registered replacement.
@@ -26,30 +27,36 @@ pub struct LoweringSpec {
     pub priority: i32,
 }
 
-/// Typed metadata-only source replacement. No Tensor contents are available.
+/// Typed metadata-only source replacement for a matched region. No tensor contents are
+/// available.
 ///
-/// See [the public lowering example](../../tests/extension_ladder/public_lowering.rs)
-/// for a guarded replacement and its equivalence controls.
+/// Registrations are visited in descending priority, capped by `Region::limits().candidates`.
+/// A decline consumes one visit; a match or an error stops the search. Ordinary tracked
+/// applications expand the source instead. Compiled training may call this hook with its
+/// explicit pruned save contract before recording a composite node.
 ///
 /// # Stability
-/// Preview in 0.4, including [`LoweringIdentity`] and [`LoweringSpec`]. This
-/// planning extension surface may change as step-level planning evolves.
+///
+/// Preview, including [`LoweringIdentity`] and [`LoweringSpec`]: this planning extension
+/// surface may change in a 0.x release.
 ///
 /// # Safety
+///
 /// A returned plan must implement every source operation with identical numerical,
-/// error-order and observable output semantics, including repeated edges, fanout,
-/// and unreturned fallible operations. Matching includes exact identity/version,
-/// typed canonical attributes, maps and numerical permissions. Unknown semantics
-/// must decline. Shape checks cannot prove this equivalence. Raw numeric code
-/// additionally implements Kernel's initialization, alias and effect contract.
-/// Registrations are visited in descending priority, capped by `Region::limits().candidates`;
-/// a decline consumes one visit, and a match or error stops the search.
-/// Matching must respect Region::limits, remain a bounded metadata pass, and
-/// never execute tensor kernels/effects or recursively apply a definition.
-/// Ordinary tracked applications expand the source. Compiled training may call
-/// this hook with its explicit pruned save contract before recording a composite node.
+/// error-order and observable output semantics, including repeated edges, fanout and
+/// unreturned fallible operations. Matching includes exact identity and version, typed
+/// canonical attributes, maps and numerical permissions; unknown semantics must decline.
+/// Shape checks cannot prove this equivalence. Raw numeric code additionally implements
+/// [`Kernel`](crate::Kernel)'s initialization, alias and effect contract.
+///
+/// Matching must respect `Region::limits`, remain a bounded metadata pass, and never
+/// execute tensor kernels or effects or recursively apply a definition.
 pub unsafe trait Lowering: Send + Sync + 'static {
     /// Lowers a matched region to a plan, or declines with `None`.
+    ///
+    /// # Errors
+    ///
+    /// Any [`TensorError`]; it stops the search for a lowering.
     fn lower(&self, region: Region<'_>, runtime: &Runtime) -> Result<Option<Plan>, TensorError>;
 }
 
@@ -77,7 +84,12 @@ impl std::fmt::Debug for LoweringDescriptor {
 }
 
 impl RuntimeBuilder {
-    /// Registers a lowering, rejecting empty identities, duplicate identities and priority ties.
+    /// Registers a lowering.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if an identity or the provider version is
+    /// empty, or the identity or priority duplicates an earlier registration.
     pub fn register_lowering<L: Lowering>(
         &mut self,
         spec: LoweringSpec,

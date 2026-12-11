@@ -16,11 +16,13 @@ use crate::tensor::Tensor;
 
 use kernels::cpu::LeakyReluGrad;
 
-/// Tensor-scalar leaky ReLU. Accepts F32, F64, F16 and BF16 CPU inputs.
+/// Out-of-place leaky ReLU (`torch.nn.functional.leaky_relu`) on F32, F64, F16 and BF16 CPU
+/// tensors.
 ///
-/// `x > 0` keeps `x`; otherwise the result is `negative_slope * x`. The
-/// derivative at 0 is the slope. F64 keeps its precision; F32 and half kernels
-/// convert it to F32. No tensor gradient exists for the slope.
+/// `x > 0` keeps `x`; otherwise the result is `negative_slope * x`. The derivative at 0 is the
+/// slope. F64 keeps the slope's precision; F32 and half dtypes convert it to F32. The slope is
+/// a scalar and has no gradient. Applied through [`Tensor::leaky_relu`] and
+/// [`Tensor::leaky_relu_`].
 #[derive(Clone, Copy, Debug)]
 pub struct LeakyRelu {
     negative_slope: f64,
@@ -42,7 +44,7 @@ const LEAKY_RELU: OperationIdentity = OperationIdentity {
 
 impl LeakyRelu {
     #[inline]
-    /// Captures the multiplier used on the nonpositive branch.
+    /// Uses `negative_slope` as the multiplier on the nonpositive branch.
     pub fn new(negative_slope: impl Into<f64>) -> Self {
         Self {
             negative_slope: negative_slope.into(),
@@ -181,20 +183,22 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Out-of-place leaky ReLU (`leaky_relu`; F32, F64, F16 and BF16 CPU).
+    /// Out-of-place leaky ReLU (`torch.nn.functional.leaky_relu`); see [`LeakyRelu`].
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`] for an unsupported dtype and [`ErrorKind::Device`] for a non-CPU
+    /// tensor.
     pub fn leaky_relu(&self, negative_slope: impl Into<f64>) -> Result<Self, TensorError> {
         self.apply(LeakyRelu::new(negative_slope))
     }
 
-    /// Snapshot in-place leaky ReLU. The target does not expand.
+    /// In-place [`Tensor::leaky_relu`]: writes the result into `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Tensor::leaky_relu`], plus [`ErrorKind::Gradient`] if `self` is a requires-grad leaf
+    /// while gradient recording is on. A failed call leaves `self` unchanged.
     pub fn leaky_relu_(&mut self, negative_slope: impl Into<f64>) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.leaky_relu(negative_slope)?;

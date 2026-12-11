@@ -1,4 +1,4 @@
-//! Open descriptors for fixed-width encoded numeric dtypes.
+//! Descriptors for fixed-width encoded numeric dtypes.
 
 mod complex;
 mod complex_functions;
@@ -34,10 +34,10 @@ use crate::error::{ErrorKind, TensorError};
 
 static NEXT_CATALOG: AtomicU64 = AtomicU64::new(1);
 
-/// Runtime identity and representation of a fixed-width encoded numeric dtype.
+/// Identity and representation of a fixed-width encoded numeric dtype.
 ///
-/// Public construction validates representation metadata through [`Dtype::try_new`].
-/// Getters on a constructed value are infallible.
+/// Built-in dtypes are the `*_DTYPE` statics; custom dtypes are built with [`Dtype::try_new`],
+/// which validates the representation metadata.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Dtype {
     identity: DtypeIdentity,
@@ -49,7 +49,7 @@ pub struct Dtype {
     zero: &'static [u8],
 }
 
-/// In-process identity: registered name plus semantic version.
+/// Identity of a dtype: its registered name plus the semantic version of its encoding.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct DtypeIdentity {
     /// Registered encoding name.
@@ -73,13 +73,13 @@ pub(crate) fn same_text(left: &str, right: &str) -> bool {
     left.len() == right.len() && (std::ptr::eq(left.as_ptr(), right.as_ptr()) || left == right)
 }
 
-/// Identity of one frozen catalog. Catalog-local indexes are valid only with it.
+/// Identity of one frozen catalog; catalog-local indexes are valid only with it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CatalogToken {
     id: u64,
 }
 
-/// Catalog-local dtype index. Not a closed identity; pair with the issuing catalog.
+/// Catalog-local dtype index, valid only with the catalog that issued it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CatalogDtypeId {
     catalog: CatalogToken,
@@ -189,14 +189,13 @@ pub struct DtypeSpec {
 }
 
 impl Dtype {
-    /// Checked descriptor for a downstream [`Element`] implementation.
+    /// Validates `spec` and builds a descriptor, for a downstream [`Element`] implementation.
     ///
     /// # Errors
     ///
-    /// Returns [`ErrorKind::Dtype`] if the name or version is empty, width is
-    /// zero, alignment is not a power of two, packed stride overflows, element
-    /// stride is not that packed stride, or the zero encoding length differs
-    /// from width.
+    /// [`ErrorKind::Dtype`] if the name or version is empty, the width is zero, the alignment
+    /// is not a power of two, the packed stride overflows, the element stride is not the
+    /// packed stride, or the zero encoding's length differs from the width.
     pub fn try_new(spec: DtypeSpec) -> Result<Self, TensorError> {
         check_spec(spec)?;
         // SAFETY: `check_spec` accepted this spec.
@@ -262,7 +261,7 @@ impl Dtype {
         self.identity
     }
 
-    /// Typed numeric zero encoding (`width` bytes). Not necessarily all-zero bits.
+    /// Encoding of the typed numeric zero (`width` bytes), which need not be all-zero bits.
     #[inline]
     pub const fn zero_encoding(&self) -> &'static [u8] {
         self.zero

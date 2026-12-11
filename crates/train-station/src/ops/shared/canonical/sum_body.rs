@@ -11,6 +11,7 @@ use crate::ops::shared::lanes::Lanes;
 pub(crate) trait SumMapBody: Copy + Sync {
     fn scalar(self, seed: f32, coords: &[usize], rank: usize) -> f32;
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     fn pack<L: Lanes>(self, seed: L, index: usize) -> L;
 
     fn row<L: Lanes>(self, seed: L, step: usize, dest: usize) -> L;
@@ -48,6 +49,7 @@ impl SumMapBody for IdentityBody {
         seed
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, _: usize) -> L {
         seed
@@ -89,6 +91,7 @@ impl SumMapBody for NegateBody {
         seed
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, _: usize) -> L {
         seed
@@ -173,6 +176,7 @@ impl<const OP: u8, const G: u8> SumMapBody for FactorBody<OP, G> {
         seed
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, index: usize) -> L {
         // SAFETY: the address is an aligned, initialized f32 in this reduction.
@@ -265,6 +269,7 @@ impl<const MODE: u8, const LEFT: u8, const RIGHT: u8> SumMapBody
         -seed
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, index: usize) -> L {
         // SAFETY: the address is an aligned, initialized f32 in this reduction.
@@ -354,6 +359,7 @@ impl<const OP: u8> SumMapBody for LayoutOp<'_, OP> {
         }
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, _: usize) -> L {
         seed
@@ -437,6 +443,7 @@ impl SumMapBody for LayoutRight<'_> {
         negated_product_f32(seed, (left / right) / right)
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, seed: L, _: usize) -> L {
         seed
@@ -493,9 +500,9 @@ fn prefetch_at(ptr: *const f32, index: usize) {
     }
 }
 
-use crate::ops::shared::canonical::sum_geom::{
-    focus_ptr, pack_load, pack_load_f32, row_load, row_load_f32,
-};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::canonical::sum_geom::pack_load;
+use crate::ops::shared::canonical::sum_geom::{focus_ptr, pack_load_f32, row_load, row_load_f32};
 
 pub(crate) use crate::ops::shared::canonical::sum_geom::{
     FactorPlace, PlaceGeom, factor_f32, factor_place,

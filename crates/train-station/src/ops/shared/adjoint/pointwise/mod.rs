@@ -24,6 +24,7 @@ use crate::ops::shared::bodies::BinaryBody;
 use crate::ops::shared::cpu::{Offsets, StridedAxes, advance_offsets, fill_input_strides};
 use crate::ops::shared::drivers::live::{LiveJob, drive_binary};
 use crate::ops::shared::drivers::packed_binary_tile;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::drivers::run::mask_tail;
 use crate::ops::shared::lane_ops::{LaneElement, LaneOps};
 use crate::ops::shared::simd::Isa;
@@ -61,7 +62,7 @@ pub(crate) fn binary_vjp_dtyped<B: BinaryBody>(
 ///
 /// # Errors
 ///
-/// [`crate::ErrorKind::Dtype`] unless `left` is `E`.
+/// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) unless `left` is `E`.
 pub(crate) fn binary_vjp_of<B: BinaryBody, E: LaneElement>(
     body: B,
     left: &Tensor,
@@ -223,7 +224,13 @@ fn run_pointwise<B: BinaryBody, E: LaneElement>(
         SpanClass::PackedContiguous => run_packed::<B, E>(grant, configuration, work),
         SpanClass::GeneralStrided => run_strided::<B, E>(grant, work),
         SpanClass::ScalarSplat | SpanClass::RowBroadcast | SpanClass::ContiguousInner => {
-            run_live::<B, E>(grant, configuration, work, class)
+            run_live::<B, E>(
+                grant,
+                configuration,
+                work,
+                #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+                class,
+            )
         }
     }
 }
@@ -232,7 +239,7 @@ fn run_live<B: BinaryBody, E: LaneElement>(
     grant: &TeamGrant<'_>,
     configuration: KernelConfiguration,
     work: &BinaryWork<'_, B>,
-    class: SpanClass,
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))] class: SpanClass,
 ) -> Result<(), TensorError> {
     let plan = binary_plan(work.left_layout, work.right_layout, work.destination_layout);
     let workers = configuration.workers().max(1) as usize;
@@ -278,6 +285,7 @@ fn run_packed<B: BinaryBody, E: LaneElement>(
 ) -> Result<(), TensorError> {
     let workers = configuration.workers().max(1) as usize;
     let numel = work.destination_layout.numel();
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let mask_tail = mask_tail(work.isa, configuration.tail());
 
     grant.run(move |rank| {

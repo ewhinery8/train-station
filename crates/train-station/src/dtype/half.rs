@@ -89,38 +89,43 @@ fn decode(bits: u16, fraction: u32, bias: i32) -> f32 {
 }
 
 macro_rules! dtype_half {
-    ($type:ident, $descriptor:ident, $name:literal, $fraction:literal, $bias:literal) => {
-        /// Two-byte floating storage encoding. Equality and hashing compare storage bits.
+    ($type:ident, $descriptor:ident, $name:literal, $fraction:literal, $bias:literal, $doc:literal) => {
+        #[doc = $doc]
+        ///
+        /// Equality and hashing compare storage bits, so `NaN == NaN` when the bits match and
+        /// `+0 != -0`. Arithmetic widens to F32.
         #[repr(transparent)]
         #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
         pub struct $type(pub u16);
         impl $type {
-            /// Round to nearest even, preserving signed zero; overflow becomes infinity.
+            /// Converts from binary32, rounding to nearest even.
+            ///
+            /// Signed zero is preserved and overflow becomes infinity.
             #[inline]
             pub fn from_f32(value: f32) -> Self {
                 Self::from_f64(f64::from(value))
             }
 
-            /// Direct binary64 conversion with one rounding to this storage format.
+            /// Converts from binary64 with a single rounding to this format.
             #[inline]
             pub fn from_f64(value: f64) -> Self {
                 Self(encode(value, $fraction, $bias))
             }
 
-            /// Decode exactly into binary32, retaining NaN sign and payload bits.
+            /// Converts exactly to binary32, retaining NaN sign and payload bits.
             #[inline]
             pub fn to_f32(self) -> f32 {
                 decode(self.0, $fraction, $bias)
             }
 
             #[inline]
-            /// Raw 16-bit storage encoding, without conversion.
+            /// Returns the raw 16-bit storage encoding, without conversion.
             pub const fn to_bits(self) -> u16 {
                 self.0
             }
 
             #[inline]
-            /// Wraps a raw encoding, preserving every bit including NaN payloads.
+            /// Wraps a raw 16-bit encoding, preserving every bit including NaN payloads.
             pub const fn from_bits(bits: u16) -> Self {
                 Self(bits)
             }
@@ -154,7 +159,7 @@ macro_rules! dtype_half {
             }
         }
 
-        /// Built-in software two-byte floating dtype, native to its storage wrapper.
+        #[doc = concat!("Built-in two-byte floating dtype. Native host element is [`", stringify!($type), "`].")]
         pub static $descriptor: Dtype = {
             // SAFETY: the name literal is nonempty and the zero encoding is the two bytes of the
             // transparent u16 wrapper, every bit pattern of which is valid.
@@ -169,8 +174,22 @@ macro_rules! dtype_half {
         }
     };
 }
-dtype_half!(F16, F16_DTYPE, "f16", 10, 15);
-dtype_half!(Bf16, BF16_DTYPE, "bf16", 7, 127);
+dtype_half!(
+    F16,
+    F16_DTYPE,
+    "f16",
+    10,
+    15,
+    "IEEE 754 binary16 storage (1 sign, 5 exponent and 10 fraction bits)."
+);
+dtype_half!(
+    Bf16,
+    BF16_DTYPE,
+    "bf16",
+    7,
+    127,
+    "bfloat16 storage (1 sign, 8 exponent and 7 fraction bits)."
+);
 
 /// Internal storage conversion shared by lane loads, casts, and contractions.
 pub(crate) trait Half: Element {

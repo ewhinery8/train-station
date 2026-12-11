@@ -48,7 +48,8 @@ impl Catalog {
     }
 }
 
-/// Built-in CPU device: `"cpu"` / `"1.0.0"` / context `"host"` / host memory.
+/// Identity of the built-in CPU device: name `"cpu"`, version `"1.0.0"`, context `"host"`,
+/// in host memory.
 pub const CPU_DEVICE: DeviceIdentity = DeviceIdentity {
     name: "cpu",
     version: "1.0.0",
@@ -69,8 +70,10 @@ pub enum MemoryDomain {
     Managed,
 }
 
-/// Backend name, version, static context family, memory domain and context instance.
-/// Runtime-owned context labels can live on the provider while this identity stays `Copy`.
+/// Identity of a device: backend name, version, context family, memory domain and context
+/// instance.
+///
+/// The name, version and context are static strings so the identity stays `Copy`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct DeviceIdentity {
     pub(crate) name: &'static str,
@@ -81,7 +84,10 @@ pub struct DeviceIdentity {
 }
 
 impl DeviceIdentity {
-    /// Names a static device context; runtime-owned contexts add an instance token.
+    /// Creates a host-memory identity from a backend name, version and context family.
+    ///
+    /// Add [`with_context_instance`](Self::with_context_instance) for contexts owned at
+    /// runtime and [`with_memory_domain`](Self::with_memory_domain) for non-host memory.
     #[inline]
     pub const fn new(name: &'static str, version: &'static str, context: &'static str) -> Self {
         Self {
@@ -139,20 +145,21 @@ impl DeviceIdentity {
     }
 
     #[inline]
-    /// Selects the allocation memory space represented by this identity.
+    /// Replaces the memory space of allocations issued by this device.
     pub const fn with_memory_domain(mut self, memory_domain: MemoryDomain) -> Self {
         self.memory_domain = memory_domain;
         self
     }
 
     #[inline]
-    /// Process-local discriminator for independently owned contexts.
+    /// Process-local discriminator for independently owned contexts of one family.
     pub const fn context_instance(self) -> u64 {
         self.context_instance
     }
 
-    /// Distinguishes separately owned contexts with the same static context family.
-    /// Zero is the default for a context identified entirely by its static names.
+    /// Sets the discriminator that separates independently owned contexts of one family.
+    ///
+    /// Zero (the default) is for a context identified entirely by its static names.
     #[inline]
     pub const fn with_context_instance(mut self, context_instance: u64) -> Self {
         self.context_instance = context_instance;
@@ -170,14 +177,15 @@ impl DeviceIdentity {
     }
 }
 
-/// Catalog-local device index. Not a closed identity; pair with the issuing catalog.
+/// Index of a device within one catalog; it is only meaningful together with the issuing
+/// catalog.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CatalogDeviceId {
     catalog: CatalogToken,
     index: u32,
 }
 
-/// Registered device: stable identity plus this catalog's local index.
+/// A device registered in a catalog: its [`DeviceIdentity`] plus the catalog-local index.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct DeviceInstance {
     identity: DeviceIdentity,
@@ -219,7 +227,7 @@ impl DeviceInstance {
         }
     }
 
-    /// Name, version, context and memory domain of the device.
+    /// Identity of the device: name, version, context, memory domain and context instance.
     #[inline]
     pub const fn identity(self) -> DeviceIdentity {
         self.identity
@@ -255,7 +263,7 @@ impl DeviceInstance {
         self.identity.version
     }
 
-    /// Execution context the device belongs to.
+    /// Context family the device belongs to.
     #[inline]
     pub const fn context(self) -> &'static str {
         self.identity.context

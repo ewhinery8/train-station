@@ -13,7 +13,7 @@ mod tests;
 pub use kernels::cpu::ConvCpuKernel;
 use shape::{Geometry, INVALID_GEOMETRY};
 
-/// Zero padding of a convolution's spatial axes.
+/// Padding of a convolution's spatial axes: explicit zero padding, `same` or `valid`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum ConvPadding<const D: usize> {
     /// Symmetric zero padding on each spatial axis.
@@ -105,14 +105,12 @@ impl<const D: usize> Default for ConvOptions<D> {
     }
 }
 
-/// Shape-bound convolution attributes. Ascending `(ci,kh,kw)` FMA chain
-/// from +0, then bias addition. Padding is literal +0; no padded K arithmetic.
-/// Input gradients contract `(co,kh,kw)`, weight gradients `(batch,ho,wo)`;
-/// absent input-adjoint edges omit nonfinite weight products.
-/// F64 computes in F64; half computes in F32 and narrows once after bias.
-/// Complex contractions use three ascending-K real FMA chains and native Gauss
-/// reconstruction. Adjoints differentiate that composite, including nonfinite terms.
-/// Bias gradients use the canonical sum tree. Only first derivatives are registered.
+/// Cross-correlation bound to fixed input and weight shapes
+/// (`torch.nn.functional.conv1d` and `conv2d`).
+///
+/// Padding is literal zero. F64 computes in F64; half dtypes compute in F32 and round once after
+/// the bias is added. Results do not depend on layout, tiling or worker count. Only first
+/// derivatives are supported. Applied through [`Tensor::conv1d`] and [`Tensor::conv2d`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Conv<const D: usize> {
     geometry: Geometry,
@@ -120,11 +118,12 @@ pub struct Conv<const D: usize> {
 }
 
 impl<const D: usize> Conv<D> {
-    /// Bind checked logical input and weight extents to convolution options.
+    /// Binds the logical input and weight shapes of `input` and `weight` to `options`.
     ///
     /// # Errors
     ///
-    /// Invalid ranks, channels, spatial parameters or overflowing extents.
+    /// [`ErrorKind::Shape`] for an invalid rank, channel or group count, spatial parameter, or
+    /// extent that overflows.
     pub fn new(
         input: &Layout,
         weight: &Layout,
@@ -136,7 +135,7 @@ impl<const D: usize> Conv<D> {
         })
     }
 
-    /// Include a vector bias operand when applying this operation.
+    /// Sets whether application takes a third, vector bias operand.
     #[inline]
     pub const fn with_bias(mut self, bias: bool) -> Self {
         self.bias = bias;
@@ -261,13 +260,16 @@ fn check_operands(inputs: &[TensorSpec<&Layout>]) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Floating-point cross-correlation of `[N,C,L]` (or `[C,L]`) with `[O,C/groups,K]`.
+    /// 1-D cross-correlation of `[N,C,L]` (or `[C,L]`) with weight `[O,C/groups,K]`
+    /// and an optional bias of length `O` (`torch.nn.functional.conv1d`).
     ///
-    /// Accepts arbitrary live strides. Returns fresh contiguous NCW storage.
+    /// Accepts arbitrary strides and returns a fresh contiguous result.
     ///
     /// # Errors
     ///
-    /// Shape, dtype, device or runtime incompatibility.
+    /// [`ErrorKind::Shape`] if the operand shapes or `options` are inconsistent.
+    /// [`ErrorKind::Dtype`] if the operands do not share one supported dtype.
+    /// [`ErrorKind::Device`] for a non-CPU operand.
     #[allow(clippy::too_many_arguments)] // Input, weight, optional bias and spatial options form the operation.
     pub fn conv1d(
         &self,
@@ -278,14 +280,14 @@ impl Tensor {
         self.convolution(weight, bias, options)
     }
 
-    /// Floating-point cross-correlation of `[N,C,H,W]` (or `[C,H,W]`) with `[O,C/groups,Kh,Kw]`.
+    /// 2-D cross-correlation of `[N,C,H,W]` (or `[C,H,W]`) with weight
+    /// `[O,C/groups,Kh,Kw]` and an optional bias of length `O` (`torch.nn.functional.conv2d`).
     ///
-    /// Channels-last input storage keeps logical NCHW axes; output is contiguous NCHW. Contractions and all seeded
-    /// adjoints preserve bits across layouts, tiles and worker counts.
+    /// Channels-last input storage keeps logical NCHW axes; the result is contiguous NCHW.
     ///
     /// # Errors
     ///
-    /// Shape, dtype, device or runtime incompatibility.
+    /// As [`Tensor::conv1d`].
     #[allow(clippy::too_many_arguments)] // Input, weight, optional bias and spatial options form the operation.
     pub fn conv2d(
         &self,

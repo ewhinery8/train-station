@@ -177,10 +177,14 @@ impl GemmElement for f32 {
 /// Microkernel selected once per call from the schedule and effective runtime features.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum MicroPath {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx2Tile6x16,
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx512Tile14x32,
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx512Tile6x64,
     /// Ascending-K chain compiled with `fma` so LLVM emits `vfmadd*ss`, not `fmaf`.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     ScalarFma,
     Scalar,
 }
@@ -251,8 +255,6 @@ impl MicroPath {
                 Self::Scalar => direct_scalar_soft(left, right, panel),
                 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
                 Self::ScalarFma => direct_scalar_fma(left, right, panel),
-                #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-                _ => direct_scalar_soft(left, right, panel),
             }
         }
     }

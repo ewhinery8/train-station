@@ -11,7 +11,10 @@ use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
 detached_operation!(
-    /// Elementwise infinity test. Bool and integer values (every width) are not infinite.
+    /// Elementwise infinity test (`torch.isinf`) with a Bool result.
+    ///
+    /// Bool and integer values (every width) are not infinite. Nondifferentiable. Applied through
+    /// [`Tensor::isinf`].
     struct IsInf,
     identity: ISINF,
     name: "isinf",
@@ -50,7 +53,8 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype and
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     pub fn isinf(&self) -> Result<Self, TensorError> {
         self.apply(IsInf)
     }

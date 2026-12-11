@@ -16,11 +16,11 @@ pub enum VariantKind {
 /// What produced a variant.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Producer {
-    /// The default generator: interpreted tiles over the existing tile bodies.
+    /// The built-in interpreter over fixed-size tiles.
     InterpretedTiles,
     /// A registered fusion lowering (exact variants only).
     Lowering,
-    /// The private physical-layout schedule (exact variants only).
+    /// The built-in physical-layout schedule (exact variants only).
     PhysicalLayout,
     /// Strict producer reduction or matmul epilogue.
     Structured,
@@ -217,8 +217,8 @@ pub enum Choice {
     Fallback,
     /// Tracked inputs: the original recording rules, never detached.
     TrackedExpansion,
-    /// A demand-bound compositional derivative schedule. Forward configuration
-    /// fields describe its private artifact; there is no index into this root's report.
+    /// A derivative schedule built on demand for gradient recording. The configuration
+    /// fields describe that separate artifact; there is no index into this report.
     Training,
 }
 
@@ -243,9 +243,9 @@ pub enum Operands {
 /// Inspection of one invocation, without executing it.
 ///
 /// # Stability
-/// The inspection fields exposed by this type's accessors are preview in 0.4
-/// and may change as step-level planning evolves. [`crate::Executable::explain`]
-/// remains supported as the entry point for inspecting a compiled invocation.
+/// Preview: the accessors of this type may change in a 0.x release.
+/// [`crate::Executable::explain`] remains supported as the entry point for inspecting a
+/// compiled invocation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Explanation {
     pub(crate) choice: Choice,
@@ -306,7 +306,7 @@ impl Explanation {
         self.work.logical
     }
 
-    /// Source logical traffic when core owns the operation model. Unknown source
+    /// Source logical traffic when the crate models the operation. Unknown source
     /// semantics retain only the storage-stream proxy in [`Self::logical_bytes`].
     #[inline]
     pub const fn logical_bytes_estimate(&self) -> Option<u64> {
@@ -330,7 +330,7 @@ impl Explanation {
     }
 
     /// Source scalar arithmetic (a multiply and add count as two), summed over every
-    /// node. `None` when a source operation has no core-owned arithmetic model.
+    /// node. `None` when a source operation has no built-in arithmetic model.
     #[inline]
     pub const fn operations(&self) -> Option<u64> {
         self.work.operations
@@ -392,7 +392,7 @@ impl Explanation {
         self.work.resident_preparation
     }
 
-    /// Core-scheduled transfer bytes; `None` for opaque generated entries.
+    /// Transfer bytes scheduled by the crate; `None` for opaque generated entries.
     #[inline]
     pub const fn transfer_bytes(&self) -> Option<u64> {
         self.work.transfers

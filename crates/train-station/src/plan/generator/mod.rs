@@ -27,7 +27,8 @@ pub struct GeneratorIdentity {
     pub version: &'static str,
 }
 
-/// Higher priority is tried first. Equal priorities are rejected at registration.
+/// Registration metadata of a [`Generator`]. Higher priority is tried first; equal
+/// priorities are rejected at registration.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct GeneratorSpec {
     /// Generator identity within the provider.
@@ -59,7 +60,7 @@ pub enum Generation {
     Built(Arc<Executable>),
 }
 
-/// Typed metadata-only variant provider. No Tensor contents are available.
+/// Typed metadata-only variant provider. No tensor contents are available.
 ///
 /// `generate` may consult only the request (a bound region of the definition) and may
 /// not execute tensor kernels or external effects. A built executable must implement
@@ -70,10 +71,13 @@ pub enum Generation {
 /// contract field from the request; any executable is re-validated against the request.
 ///
 /// # Stability
-/// Preview in 0.4, including its registration and generation request/result types.
-/// This planning extension surface may change as step-level planning evolves.
+/// Preview, including its registration and generation request and result types: this
+/// planning extension surface may change in a 0.x release.
 pub trait Generator: Send + Sync + 'static {
+    /// Builds a variant for `request`, or declines with [`Generation::Declined`].
+    ///
     /// # Errors
+    ///
     /// Any [`TensorError`]; compilation records it and continues with the next candidate.
     fn generate(&self, request: &GenerationRequest<'_>) -> Result<Generation, TensorError>;
 }
@@ -93,7 +97,10 @@ pub trait Generator: Send + Sync + 'static {
 /// the last executable referencing it and every in-flight invocation are gone.
 /// [`Self::code_bytes`] reports the retained code and constants truthfully.
 pub unsafe trait NativeEntry: fmt::Debug + Send + Sync + 'static {
+    /// Computes the outputs from the inputs for one admitted invocation.
+    ///
     /// # Errors
+    ///
     /// A real execution failure. The invocation fails; nothing reruns and no fallback runs.
     fn run(
         &self,
@@ -173,9 +180,11 @@ impl<'a> GenerationRequest<'a> {
         self.runtime.catalog().cpu_features()
     }
 
-    /// The default generator: interpreted tiles from the existing tile bodies.
+    /// Builds the built-in interpreted-tile variant, or declines when no tile schedule beats
+    /// the source operations.
     ///
     /// # Errors
+    ///
     /// Planning failures from kernel selection.
     pub fn interpreted_tiles(&self) -> Result<Generation, TensorError> {
         let target = TileTarget {
@@ -196,11 +205,13 @@ impl<'a> GenerationRequest<'a> {
         }
     }
 
-    /// Wraps native code as an executable for this request. Core assembles the plan.
+    /// Wraps native code as an executable for this request; the crate assembles the plan.
     ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] when the region has aliased or non-CPU outputs, effects,
-    /// or no operation.
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) unless the region is pure, has no outputs
+    /// aliasing inputs, keeps every operand and output on the CPU, and has at least one operation
+    /// and output (exactly one for a [`GenerationKind::Shape`] request).
     pub fn native(
         &self,
         entry: impl NativeEntry,
@@ -291,11 +302,12 @@ impl fmt::Debug for GeneratorDescriptor {
 }
 
 impl RuntimeBuilder {
-    /// Registers a variant generator in the frozen catalog.
+    /// Registers a variant generator.
     ///
     /// # Errors
-    /// [`crate::ErrorKind::Catalog`] for an empty identity, a duplicate within one provider,
-    /// or a priority tie.
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) for an empty identity, a duplicate within
+    /// one provider, or a priority tie.
     pub fn register_generator<G: Generator>(
         &mut self,
         spec: GeneratorSpec,

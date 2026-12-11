@@ -1,4 +1,4 @@
-//! Generated artifacts, loaded code and invocation-owned CUDA graph replay.
+//! Generated-kernel fusion: the provider, PTX emission, build-time artifacts and probe counters.
 
 pub mod artifact;
 #[cfg(not(all(

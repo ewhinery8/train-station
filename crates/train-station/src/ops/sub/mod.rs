@@ -20,15 +20,16 @@ use crate::tensor::Tensor;
 
 pub(crate) use kernels::cpu::SubBody;
 
-/// Out-of-place broadcast sub. Matches `torch.sub` / `sub.Tensor` with alpha 1.
+/// Out-of-place broadcast sub (`torch.sub`, alpha 1).
 ///
 /// Integer operands wrap modulo 2^bits of their dtype, identically in debug and release, and
 /// never pass through a float; integer results carry no gradient edge. Two Bool operands are
-/// a [`crate::ErrorKind::Dtype`] error, as in PyTorch (`bitwise_xor` is the Bool difference).
+/// a [`ErrorKind::Dtype`] error, as in PyTorch (`bitwise_xor` is the Bool difference).
 ///
-/// In-place [`Tensor::sub_`] is snapshot rebind, not storage mutation. Not
-/// `sub.Scalar`. Complex inputs evaluate `self + (-1 + 0i) * other`, including
-/// alpha's zero terms. The right VJP sign-negates each seed component.
+/// Complex inputs evaluate `self + (-1 + 0i) * other`, including alpha's zero terms. The
+/// gradient to `other` is the negated incoming gradient.
+///
+/// Applied through [`Tensor::sub`] and [`Tensor::sub_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Sub;
 
@@ -167,24 +168,30 @@ pub(crate) fn install_sub(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Out-of-place broadcast sub (`torch.sub` / `sub.Tensor`, alpha 1).
+    /// Out-of-place broadcast sub (`torch.sub`, alpha 1).
+    ///
+    /// Two Bool operands are refused, as in PyTorch.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn sub(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Sub, &[other])
     }
 
-    /// Snapshot in-place sub. `other` may broadcast; this handle never expands. The result keeps
-    /// this handle's dtype: a wider real float computes wide and rounds once into it, as ATen's
-    /// `canCast` allows, a wider integer wraps into an integer target, and a complex source is
-    /// refused.
+    /// In-place [`Tensor::sub`]: writes the result into `self`.
+    ///
+    /// A wider real float result rounds once into `self`'s dtype, a wider integer result wraps into
+    /// an integer `self`, and a complex result is refused for a real `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`]. A
-    /// failed op leaves the previous handle unchanged.
+    /// As [`Tensor::sub`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on. A
+    /// failed call leaves `self` unchanged.
     pub fn sub_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.check_inplace_cast_dtype("sub_", other)?;
         crate::gradtrack::pilot(self)?;
@@ -205,7 +212,9 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     sub_scalar_complex_,
     sub_scalar_complex128,
     sub_scalar_complex128_,
-    "sub"
+    "sub",
+    "",
+    ""
 );
 
 mod kernels;

@@ -19,7 +19,9 @@ pub use kernels::cpu::{
     CumProdF64CpuSseKernel,
 };
 
-/// Cumulative product along one axis.
+/// Cumulative product along one axis (`torch.cumprod`).
+///
+/// Applied through [`Tensor::cumprod`] and [`Tensor::cumprod_with`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CumProd {
     dim: i64,
@@ -32,13 +34,13 @@ const CUMPROD: OperationIdentity = OperationIdentity {
 
 impl CumProd {
     #[inline]
-    /// Selects the axis for cumulative product; negative dimensions wrap at application.
+    /// Scans along axis `dim`; a negative `dim` counts from the last axis.
     pub const fn new(dim: isize) -> Self {
         Self { dim: dim as i64 }
     }
 
     #[inline]
-    /// Requested axis, before negative-dimension normalization.
+    /// The requested axis, as given (a negative value is not yet resolved).
     pub const fn dim(self) -> isize {
         self.dim as isize
     }
@@ -158,15 +160,15 @@ fn install_kernels(builder: &mut RuntimeBuilder) -> Result<(), TensorError> {
 }
 
 impl Tensor {
-    /// Cumulative product along an axis, with an optional computation and result dtype.
+    /// Cumulative product along an axis, with an optional computation and result dtype
+    /// (`torch.cumprod` with `dtype=`).
     ///
-    /// An absent dtype keeps today's scan. A requested dtype converts each loaded
-    /// element, accumulates in that dtype's carry, and publishes that dtype.
+    /// Without a dtype in `options` this is [`Self::cumprod`]. A requested dtype converts each
+    /// loaded element, accumulates in that dtype and returns it.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Index`] when the axis is out of range, or [`ErrorKind::Dtype`],
-    /// [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// As [`Self::cumprod`].
     pub fn cumprod_with(&self, options: &crate::tensor::AxisOptions) -> Result<Self, TensorError> {
         if let Some(dtype) = options.dtype() {
             let axes = crate::ReduceOptions::new([options.dim()], false);
@@ -178,12 +180,12 @@ impl Tensor {
         self.cumprod(options.dim())
     }
 
-    /// Cumulative product along `dim` on CPU tensors.
+    /// Cumulative product along `dim` (`torch.cumprod`).
     ///
-    /// Real carries use F64 for F32/F64 and F32 for F16/BF16. Complex carries use
-    /// `complex128` and round once on store. Bool and integers through 64 bits promote
-    /// to I64 and wrap; 128-bit integers keep their width and wrap. An empty axis
-    /// writes nothing.
+    /// Real inputs accumulate in F64 for F32 and F64 and in F32 for F16 and BF16; complex inputs
+    /// accumulate in `complex128`; each result is rounded once on store. Bool and integers up to
+    /// 64 bits promote to I64 and wrap on overflow; 128-bit integers keep their width and wrap.
+    /// An empty axis gives an empty result.
     ///
     /// # Errors
     ///

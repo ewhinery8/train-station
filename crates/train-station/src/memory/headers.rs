@@ -82,21 +82,19 @@ impl Retirement {
     }
 }
 
-/// Persistent owned header: original allocation, capacity, alignment, domain, and return destination.
+/// Owned allocation header: the original allocation, its capacity, alignment, device and
+/// the pool it returns to.
 ///
-/// One `Box<Block>` moves through unique checkout, ready-cache publication, and escaping
-/// `Arc` payload without reallocating the header on warm return.
-///
-/// Host origin is fixed at acquisition: absent `mapping` and `foreign` means the
-/// global pointer and exact padded `alloc_layout`; `mapping` owns the original
-/// OS base/extent independently of the aligned payload pointer. `charge` and
-/// `Drop` consume those same facts. Neither origin depends on a live pool.
-/// Scoped checkout borrows its issuing pool; promotion attaches that pool's
-/// weak handle before escape. The final `Allocation`/`StorageLease` drop, on any
-/// thread, returns this header to the live pool or destroys it directly after
-/// the pool expires. Recorded last access is waited before physical release.
-/// The first additional host origin must couple its plan, charge and destructor
-/// as described in `memory::vm`, rather than adding an independent optional field.
+/// The same header moves through checkout, pool reuse and escaping tensor storage without
+/// being reallocated. It is released to its pool when the last storage handle drops, or
+/// freed directly if the pool has expired; outstanding device work is waited before
+/// physical release.
+// Host origin is fixed at acquisition: absent `mapping` and `foreign` means the global
+// pointer and exact padded `alloc_layout`; `mapping` owns the original OS base and extent
+// independently of the aligned payload pointer. `charge` and `Drop` consume those same
+// facts, and neither origin depends on a live pool. A new host origin must couple its plan,
+// charge and destructor as described in `memory::vm`, rather than adding an independent
+// optional field.
 pub struct Block {
     ptr: NonNull<u8>,
     alloc_layout: AllocLayout,
@@ -225,7 +223,7 @@ impl Block {
         }))
     }
 
-    /// Allocation provenance survives every ready-cache return. A first-write
+    /// NUMA placement of this allocation. It survives reuse from the pool, and a first-write
     /// preference does not establish observed page residency.
     #[inline]
     pub const fn placement(&self) -> AllocationPlacement {

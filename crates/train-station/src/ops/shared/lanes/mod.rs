@@ -4,6 +4,7 @@
 /// Per-width comparison and active-lane mask.
 pub(crate) trait LaneMask: Copy {
     /// Empty mask (no lanes set).
+    #[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
     fn none() -> Self;
     /// First `count` lanes set; `count` in `0..=WIDTH`.
     fn first_n(count: usize) -> Self;
@@ -171,6 +172,7 @@ pub(crate) struct F32x1(f32);
 #[repr(transparent)]
 pub(crate) struct F32x1Mask(bool);
 impl LaneMask for F32x1Mask {
+    #[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn none() -> Self {
         Self(false)

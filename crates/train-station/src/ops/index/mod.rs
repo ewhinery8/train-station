@@ -25,7 +25,8 @@ pub(crate) fn install_index(builder: &mut RuntimeBuilder) -> Result<(), TensorEr
 }
 
 impl Tensor {
-    /// Basic index: integer, slice, ellipsis, and new axis.
+    /// Views the elements selected by basic indexing: integers, slices, an ellipsis and new axes
+    /// (`torch.Tensor.__getitem__`).
     ///
     /// The result aliases this allocation. An integer drops its axis. A slice
     /// may have a negative step. One ellipsis fills the axes the other specs
@@ -34,9 +35,9 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Index`] for two ellipsis specs, a zero step, an
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for two ellipsis specs, a zero step, an
     /// out-of-range integer, too many indices, or overflowing index arithmetic.
-    /// [`crate::ErrorKind::Layout`] when a byte offset or stride overflows.
+    /// [`ErrorKind::Layout`](crate::ErrorKind::Layout) when a byte offset or stride overflows.
     pub fn index(&self, specs: &[IndexSpec]) -> Result<Self, TensorError> {
         let plan::Resolved { axes, layout } = plan::resolve(self.layout(), specs)?;
         self.alias_view(layout, || ViewSave {
@@ -47,23 +48,21 @@ impl Tensor {
         .finish_immediate()
     }
 
-    /// Replace the indexed region, then rebind this handle.
+    /// Writes `value` into the region of `self` selected by `specs` (`torch.Tensor.__setitem__`).
     ///
-    /// `value` may broadcast onto the region, including a leading size-1 axis.
-    /// This handle's shape does not change. The write lands in a new logical
-    /// buffer, so other views of the previous allocation stay unchanged. A
-    /// negative step does not by itself visit an element twice; if a selection
-    /// did, the later logical position would win. A failed check returns before
-    /// that rebind.
-    ///
-    /// `value` must have this tensor's dtype. PyTorch casts a differing dtype
-    /// on assignment; this returns [`crate::ErrorKind::Dtype`].
+    /// `value` may broadcast onto the region, including a leading size-1 axis; `self`'s shape does
+    /// not change. A negative step does not by itself visit an element twice; if a selection did,
+    /// the later logical position would win. Unlike PyTorch, which casts on assignment, `value`
+    /// must have `self`'s dtype.
     ///
     /// # Errors
     ///
-    /// The [`Self::index`] index errors, plus shape, dtype, device, and runtime
-    /// mismatches. [`crate::ErrorKind::Gradient`] when this is a requires-grad
-    /// leaf while recording is on.
+    /// The [`Tensor::index`] errors. [`ErrorKind::Shape`](crate::ErrorKind::Shape) if `value` does
+    /// not broadcast onto the region. [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) if the dtypes
+    /// differ. [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) if the tensors belong to different
+    /// runtimes. [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if `self` is a requires-grad
+    /// leaf while gradient recording is on. A failed call leaves `self` unchanged.
     pub fn set_index_(&mut self, specs: &[IndexSpec], value: &Tensor) -> Result<(), TensorError> {
         assign::set_index(self, specs, value)
     }

@@ -35,26 +35,21 @@ pub struct KernelOutput<'a> {
 
 /// Validated input and output borrows for [`Kernel::run`].
 ///
-/// # Address bindings and future native objects
+/// # Address bindings
 ///
-/// In v0.4 each operand binds an allocation base address and capacity; its layout
-/// supplies the tensor byte offset and strides. CPU kernels use host pointers;
-/// CUDA kernels form device addresses from these bindings. Neither operand
-/// carries a provider-native resource object. See [`crate::runtime::DeviceMemory`]
-/// for the trigger and acceptance requirements for an object-only backend.
+/// Each operand binds an allocation base address and capacity; its layout supplies the
+/// tensor byte offset and strides. CPU kernels use host pointers; device kernels form
+/// device addresses from these bindings. Operands carry no provider-native resource
+/// object; see [`crate::runtime::DeviceMemory`] for backends that need one.
 ///
-/// That extension must borrow the native object from its original owner for this
-/// invocation, validate the exact context owner before submission or access, and
-/// compose the suballocation offset with the layout offset exactly once. Every
-/// accessed byte must fit the available span and satisfy the consumer's alignment.
-/// Inputs and declared output aliases remain read-only; only fresh outputs grant
-/// write access. A binding or mapping cannot upgrade an alias to mutable access.
+/// Every accessed byte must fit the available span and satisfy the consumer's alignment.
+/// Inputs and declared output aliases are read-only; only fresh outputs grant write access.
 ///
-/// Synchronous work must join all readers and writers before the borrow ends.
-/// Work outliving the call must retain the original storage lease, issuing
-/// context, native resource, code, scratch and dependencies through last access,
-/// including failure. Output readiness or cancellation alone does not retire a
-/// remaining reader. The borrowed invocation must never be stored in an executable.
+/// Synchronous work must join all readers and writers before the borrow ends. Work that
+/// outlives the call must retain the original storage lease, issuing context, native
+/// resource, code, scratch and dependencies through last access, including on failure.
+/// Output readiness or cancellation alone does not retire a remaining reader. Never
+/// store the borrowed call in an executable.
 pub struct KernelCall<'a> {
     inputs: &'a [KernelInput<'a>],
     outputs: &'a mut [KernelOutput<'a>],
@@ -344,11 +339,15 @@ impl<'a> KernelCall<'a> {
         self
     }
 
-    /// Run `body` on exactly `requested` workers of the bound grant.
+    /// Runs `body` on exactly `requested` workers of the bound grant.
     ///
-    /// A live grant that is larger than `requested` publishes that subset.
-    /// A request that exceeds the grant, the client limit, or placement fails
-    /// before any rank runs. Worker reentry admits a one-worker team with rank zero.
+    /// A live grant larger than `requested` publishes that subset. Calling from a CPU
+    /// worker admits only a one-worker team, which runs rank zero inline.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if `requested` is zero or exceeds the
+    /// grant, the client limit or placement; no rank runs in that case.
     pub fn run_ranked<F: Fn(usize) + Sync>(
         &self,
         requested: usize,

@@ -3,11 +3,14 @@
 //! Packed rows are a contiguous suffix, so the logical index is `row * extent + step`.
 //! The multiply stays a separate rounding from the exponential.
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lane_ops::{LaneElement, LaneOps};
 use crate::ops::shared::row_walk::logical_index;
 use crate::ops::shared::simd::Isa;
 
-use crate::ops::logsumexp::kernels::typed::{Exp, Output, Source, Storage, exponential};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::logsumexp::kernels::typed::Exp;
+use crate::ops::logsumexp::kernels::typed::{Output, Source, Storage, exponential};
 
 pub(in crate::ops::logsumexp) struct Row<'a, S: Storage> {
     pub(in crate::ops::logsumexp) source: &'a Source<'a, S>,

@@ -1,12 +1,14 @@
 //! Per-owner forward admission counters.
 
-/// Cumulative forward admissions for one runtime owner; forks have separate counters.
+/// Cumulative forward-admission counters of one runtime; forks keep separate counters.
 ///
-/// High waters describe pending history left after admission, excluding roots
-/// realized at that admission. Shared edges can conservatively overcount until
-/// a bound triggers an exact recount. Bytes include potential outputs and retained
-/// input backing, not all live tensors, backward saves, metadata, pool charge or RSS.
-/// Counters saturate and include failed automatic realizations. Backward is excluded.
+/// High-water marks describe the pending history left after an admission, excluding roots
+/// realized at that admission. Shared edges can overcount until a policy bound triggers an
+/// exact recount. Bytes cover potential outputs and retained input backing, not all live
+/// tensors, backward saves, metadata, pool charge or RSS. Counters saturate and include
+/// automatic realizations that failed. Backward passes are not counted.
+///
+/// Read them with [`Runtime::deferral_diagnostics`](crate::Runtime::deferral_diagnostics).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct DeferralDiagnostics {
     pub(in crate::runtime) forced_realizations: usize,

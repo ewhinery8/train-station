@@ -20,7 +20,7 @@ use crate::tensor::Tensor;
 
 pub(crate) use kernels::cpu::MulBody;
 
-/// Out-of-place broadcast mul. Matches `torch.mul` / `mul.Tensor`.
+/// Out-of-place broadcast mul (`torch.mul`).
 ///
 /// Integer operands wrap modulo 2^bits of their dtype, identically in debug and release, and
 /// never pass through a float; integer results carry no gradient edge. Two Bool operands give
@@ -31,15 +31,14 @@ pub(crate) use kernels::cpu::MulBody;
 /// rounding to the half, and rounds the product once, as ATen's half kernel does.
 ///
 /// The forward value of a single-element non-half **first** operand times a half keeps the
-/// converted first operand, but the half operand's gradient multiplies the seed by that first
-/// operand's original value (ATen's `grad * self`).
-///
-/// In-place [`Tensor::mul_`] is snapshot rebind, not storage mutation. Not
-/// `mul.Scalar` or `multiply` as a separate op.
+/// converted first operand, but the half operand's gradient multiplies the incoming gradient by
+/// that first operand's original value (ATen's `grad * self`).
 ///
 /// NaNs propagate from the first NaN input in logical left/right order, preserving
 /// sign/payload and setting the quiet bit. Zero times infinity yields `0xffc00000` (F64
 /// `0xfff8000000000000`). The bits do not depend on ISA, layout, tiling or worker count.
+///
+/// Applied through [`Tensor::mul`] and [`Tensor::mul_`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Mul;
 
@@ -214,11 +213,13 @@ pub(crate) fn install_mul(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Out-of-place broadcast mul (`torch.mul` / `mul.Tensor`).
+    /// Out-of-place broadcast mul (`torch.mul`).
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast; [`ErrorKind::Dtype`] if the dtype
+    /// pair is not supported or cannot be promoted; [`ErrorKind::Device`] if the operands are on
+    /// different devices or on a device the operation does not support.
     pub fn mul(&self, other: &Tensor) -> Result<Self, TensorError> {
         if original_scalar::applies(self, other)
             && let Some(product) = original_scalar::evaluate::<Mul>(self, other, Tensor::mul)?
@@ -238,15 +239,17 @@ impl Tensor {
         self.apply_inputs(Mul, &[other])
     }
 
-    /// Snapshot in-place mul. `other` may broadcast; this handle never expands. The result keeps
-    /// this handle's dtype: a wider real float computes wide and rounds once into it, as ATen's
-    /// `canCast` allows, a wider integer wraps into an integer target, and a complex source is
-    /// refused.
+    /// In-place [`Tensor::mul`]: writes the result into `self`.
+    ///
+    /// A wider real float result rounds once into `self`'s dtype, a wider integer result wraps into
+    /// an integer `self`, and a complex result is refused for a real `self`.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`]. A
-    /// failed op leaves the previous handle unchanged.
+    /// As [`Tensor::mul`], plus [`ErrorKind::Shape`] if the result would expand `self`,
+    /// [`ErrorKind::Dtype`] if the result cannot be cast to `self`'s dtype, and
+    /// [`ErrorKind::Gradient`] if `self` is a requires-grad leaf while gradient recording is on. A
+    /// failed call leaves `self` unchanged.
     pub fn mul_(&mut self, other: &Tensor) -> Result<(), TensorError> {
         self.check_inplace_cast_dtype("mul_", other)?;
         crate::gradtrack::pilot(self)?;
@@ -267,7 +270,9 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     mul_scalar_complex_,
     mul_scalar_complex128,
     mul_scalar_complex128_,
-    "mul"
+    "mul",
+    "",
+    ""
 );
 
 mod kernels;

@@ -19,25 +19,32 @@ use crate::runtime::executor::{ExecutionGrant, GrantRun, slot_placement, subset_
 #[cfg(feature = "parallel")]
 use crate::runtime::hardware::AffinityPolicy;
 
-/// Audited numeric work transferred to a joined worker.
+/// Audited numeric work that runs on a joined worker; see [`TeamGrant::place_numeric`].
+///
+/// Prefer this over capturing raw pointers in a [`TeamGrant::place_serial`] closure.
 ///
 /// # Safety
 ///
-/// Implementors promise every captured pointer or borrow remains valid until the
-/// owner observes completion, outputs are exclusively owned for the job, and no
-/// owner-local `Cell`, `Rc`, `Runtime`, or `Tensor` handle is moved. Prefer this
-/// over capturing raw pointers in a [`TeamGrant::place_serial`] closure.
+/// Implementors promise that every captured pointer or borrow stays valid until the owner
+/// observes completion, that the job exclusively owns its outputs, and that no owner-local
+/// `Cell`, `Rc`, [`Runtime`](crate::Runtime) or [`Tensor`](crate::Tensor) handle is moved
+/// into it.
 pub unsafe trait ScopedNumeric: Send {
-    /// Sendable result transferred back after the joined numeric work completes.
+    /// Result sent back to the owner when the job completes.
     type Output: Send;
-    /// Executes the audited job, returning its result or execution failure.
+    /// Executes the job.
+    ///
+    /// # Errors
+    ///
+    /// The job's execution failure.
     fn run(self) -> Result<Self::Output, TensorError>;
 }
 
-/// Borrowed subset of a live [`ExecutionGrant`]. Cannot outlive the parent reservation.
+/// Borrowed team of workers within a live [`ExecutionGrant`]; it cannot outlive the parent
+/// reservation.
 ///
-/// Publication exclusion is the parent's `busy` cell. Drop releases an optional
-/// nested client lease and never unoccupies parent workers.
+/// Dropping a team releases its nested client lease, if any, and leaves the parent's workers
+/// reserved.
 ///
 /// ```compile_fail
 /// use train_station::{CpuExecutionOptions, CpuExecutor};
@@ -172,7 +179,12 @@ impl<'a> TeamGrant<'a> {
         self.client
     }
 
-    /// Exact subset of this team. Borrows the same parent reservation and busy cell.
+    /// Borrows a team of exactly `requested` workers for `client` from this team.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if `client` is stale, `requested` is zero or exceeds this team
+    /// or the client's worker limit, or the team does not fit the required placement.
     #[inline]
     pub fn exact_team(
         &self,
@@ -258,17 +270,22 @@ impl<'a> TeamGrant<'a> {
         Ok(Some(subset))
     }
 
-    /// True when serial numeric work must run on this team's occupied worker.
+    /// Whether serial numeric work must run on this team's occupied worker.
     #[inline]
     pub fn places_on_worker(&self) -> bool {
         self.publishes && self.team == 1 && self.workers.count() == 1
     }
 
-    /// Run `body` on the occupied worker, or inline when this team has none.
+    /// Runs `body` on the occupied worker, or inline when this team has none.
     ///
-    /// Moved closures and results must be [`Send`]. The owner waits for join;
-    /// waiting does not make thread-affine values transferable. Worker reentry
-    /// runs inline without republishing into the occupied slot.
+    /// The closure and its result must be [`Send`]; the owner waits for the join, which
+    /// does not make thread-affine values transferable. Called from the worker itself,
+    /// `body` runs inline.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if this build omits library helpers (the `parallel` feature),
+    /// or an error from dispatching to the worker.
     pub fn place_serial<R: Send>(&self, body: impl FnOnce() -> R + Send) -> Result<R, TensorError> {
         if !self.places_on_worker() {
             return Ok(body());
@@ -298,7 +315,13 @@ impl<'a> TeamGrant<'a> {
         }
     }
 
-    /// Run an audited [`ScopedNumeric`] job on the occupied worker.
+    /// Runs an audited [`ScopedNumeric`] job on the occupied worker, or inline when this team
+    /// has none.
+    ///
+    /// # Errors
+    ///
+    /// The job's own failure, or [`ErrorKind::Catalog`] if this build omits library helpers
+    /// (the `parallel` feature).
     pub fn place_numeric<J: ScopedNumeric>(&self, job: J) -> Result<J::Output, TensorError> {
         if !self.places_on_worker() {
             return job.run();
@@ -318,7 +341,7 @@ impl<'a> TeamGrant<'a> {
         }
     }
 
-    /// Record the bound schedule's resource facts. Does not allocate scratch.
+    /// Records the resource requirements of the schedule bound to this team; allocates nothing.
     pub fn bind(&self, requirements: ResourceRequirements) {
         self.bound_workers.set(requirements.workers());
         self.bound_scratch.set(requirements.scratch_bytes());
@@ -343,15 +366,17 @@ impl<'a> TeamGrant<'a> {
         self.bound_barrier.get()
     }
 
-    /// Publish `body` across this team's workers. Shares the parent's busy cell.
+    /// Runs `body(rank)` once for every worker rank in this team and waits for all of them.
     ///
-    /// One-worker teams skip RankJob publication when the caller can run rank
-    /// zero: non-occupying teams and the occupied worker itself run inline (no
-    /// self-wait). An owner placing onto an occupied one-worker team still uses
-    /// publication because the ranked body is `Sync` and not moved. Multi-worker
-    /// teams still publish. Worker reentry admits only a one-worker team at local
-    /// rank zero, matching [`crate::kernel::KernelCall::run_ranked`]. A larger
-    /// nested team errors before any callback runs.
+    /// A one-worker team runs `body(0)` inline when the caller can act as rank zero. Nested
+    /// inside a running team, only a one-worker team is admitted, at rank zero, as with
+    /// [`crate::kernel::KernelCall::run_ranked`].
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if called while a larger team of the same grant is already
+    /// running (no callback runs) or this build omits library helpers (the `parallel`
+    /// feature) for a multi-worker team, or an error from worker dispatch.
     pub fn run<F: Fn(usize) + Sync>(&self, body: F) -> Result<(), TensorError> {
         if !self.publishes || self.team <= 1 && self.workers.count() == 0 {
             body(0);

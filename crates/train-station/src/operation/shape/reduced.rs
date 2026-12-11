@@ -4,8 +4,7 @@ use crate::ops::sum::ReduceOptions;
 
 /// Normalized reduction axes, output shape and cached domain sizes.
 ///
-/// Uses the builtin reduction planner, including its scalar and empty-domain
-/// rules. The private execution plan stays encapsulated behind shape metadata.
+/// Follows the builtin reduction rules, including those for scalars and empty domains.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReducedShape {
     plan: Reduction,
@@ -17,7 +16,8 @@ impl ReducedShape {
     /// a scalar remains rank zero.
     ///
     /// # Errors
-    /// `Index` for an out-of-range dimension; `Shape` for duplicates or overflow.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an out-of-range dimension;
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for duplicates or overflow.
     pub fn prepare(shape: &[usize], options: &ReduceOptions) -> Result<Self, TensorError> {
         Ok(Self {
             plan: Reduction::prepare(shape, options)?,

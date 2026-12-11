@@ -5,7 +5,9 @@
 //! are only compares, absolute value, division, and multiplication, in the same
 //! order as `fill_loaded`.
 
-use crate::ops::norm::element::{NormFloat, NormStorage};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::norm::element::NormFloat;
+use crate::ops::norm::element::NormStorage;
 use crate::ops::norm::row::{NormOutput, NormRow};
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::canonical::CanonicalFloat;
@@ -17,6 +19,11 @@ use crate::ops::shared::lanes::LaneMask;
 use crate::ops::shared::row_walk::logical_index;
 use crate::ops::shared::simd::Isa;
 
+// The fields feed only the x86 vector fills; gating them would split every construction site.
+#[cfg_attr(
+    not(any(target_arch = "x86", target_arch = "x86_64")),
+    allow(dead_code)
+)]
 pub(in crate::ops::norm) struct Algebraic<F> {
     pub order: f32,
     pub norm: F,
@@ -56,6 +63,7 @@ pub(in crate::ops::norm) fn try_fill<S: NormStorage>(
     false
 }
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn scale_order(order: f32) -> bool {
     order == 0.0 || order == 1.0 || order == 2.0 || order.is_infinite()
 }

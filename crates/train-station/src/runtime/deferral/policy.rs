@@ -2,12 +2,14 @@
 
 use crate::runtime::Runtime;
 
-/// Bounds one result's pending forward history. Never changes numerical values.
+/// Bounds the pending forward history behind one result; it never changes numerical values.
 ///
-/// Backward retains its internal cut of 64 invocations and 16 MiB, regardless of
-/// this policy. Bytes include retained input backing and potential output bytes;
-/// this is not a pool, gradient-save, metadata, or process-memory budget.
-/// Fields are private; use the constructors and read-only accessors.
+/// When pending history exceeds either bound, it is realized automatically. Backward passes
+/// use their own fixed bound of 64 invocations and 16 MiB regardless of this policy. Bytes
+/// count retained input backing and potential output bytes, not pool, gradient-save,
+/// metadata or process memory.
+///
+/// Fields are private; use the constructors and accessors.
 ///
 /// ```compile_fail
 /// use train_station::DeferralPolicy;
@@ -20,24 +22,27 @@ pub struct DeferralPolicy {
 }
 
 impl DeferralPolicy {
-    /// Realizes each pure call before returning, including content errors.
+    /// Realizes each pure call before it returns, so content errors surface at the call.
+    ///
     /// Gives up deferred fusion capture and chain planning, without changing values.
     #[inline]
     pub const fn immediate() -> Self {
         Self::bounded(0, 0)
     }
 
-    /// Allows history and retained memory to grow until observation, without
-    /// changing values. Observation can stall on the whole chain. Automatic
-    /// fusion still plans at most 64 nodes; no speed benefit is promised.
+    /// Lets pending history and retained memory grow until a value is observed.
+    ///
+    /// Observation can then stall on the whole chain. Automatic fusion still plans at most
+    /// 64 nodes, and no speed benefit is promised.
     #[inline]
     pub const fn unbounded() -> Self {
         Self::bounded(usize::MAX, usize::MAX)
     }
 
-    /// Realizes history exceeding either bound, without changing values.
-    /// Either zero prevents pending invocations (even empty outputs count as one).
-    /// Smaller bounds trade deferred planning opportunities for earlier realization.
+    /// Realizes pending history that exceeds either bound.
+    ///
+    /// A zero in either bound prevents any pending invocation (an empty output counts as
+    /// one). Smaller bounds trade deferred planning opportunities for earlier realization.
     #[inline]
     pub const fn bounded(max_invocations: usize, max_bytes: usize) -> Self {
         Self {
@@ -74,8 +79,7 @@ impl DeferralPolicy {
 }
 
 impl Default for DeferralPolicy {
-    /// Allows 64 invocations and 16 MiB of pending history. Preserves values,
-    /// while trading bounded retention for occasional automatic realization.
+    /// Allows 64 pending invocations and 16 MiB of pending history.
     #[inline]
     fn default() -> Self {
         Self::bounded(64, 16 * 1024 * 1024)

@@ -1,4 +1,35 @@
-#![doc = include_str!("README.md")]
+//! CUDA device and fusion providers (`cuda` feature).
+//!
+//! [`CudaProvider`] runs F32 equal-shape contiguous Add and Mul, rank-2 Matmul, their gradients
+//! and F32 fills on one CUDA device. Anything else returns [`ErrorKind::Device`] and never falls
+//! back to the CPU. [`CudaFusedProvider`] fuses short Add/Mul chains into generated kernels,
+//! and [`Artifact`] carries the generated PTX from a build script. Building needs no CUDA
+//! toolkit: the driver (`libcuda.so.1`) and NVRTC (`libnvrtc.so.13`) load when the first
+//! provider is constructed. Native execution is x86-64 Linux GNU only; on other targets
+//! construction returns [`ErrorKind::Device`].
+//!
+//! Install the CPU provider first for the shared dtypes and operation definitions:
+//!
+//! ```no_run
+//! use train_station::cuda::CudaProvider;
+//! use train_station::{BuiltinCpuProvider, Runtime, Tensor};
+//!
+//! let mut builder = Runtime::builder().install(BuiltinCpuProvider)?;
+//! let provider = CudaProvider::try_new(0, "training")?;
+//! let device = provider.install_device(&mut builder)?;
+//! let runtime = builder.default_device(device).build()?;
+//! runtime.enter(|| -> Result<(), train_station::TensorError> {
+//!     let output = Tensor::ones(&[32, 64])?.matmul(&Tensor::full(&[64, 32], 0.25)?)?;
+//!     let host = output.to_device(runtime.cpu_device().unwrap())?;
+//!     assert_eq!(host.to_vec::<f32>()?[0], 16.0);
+//!     Ok(())
+//! })?;
+//! # Ok::<(), train_station::TensorError>(())
+//! ```
+//!
+//! Requirements, library search (`CUDA_DRIVER_LIB_DIR`, `CUDA_NVRTC_LIB_DIR`), the supported
+//! domain and resource limits are in the
+//! [CUDA guide](https://github.com/ewhinery8/train-station/blob/master/docs/cuda.md).
 
 #[cfg(all(
     target_arch = "x86_64",
@@ -57,11 +88,12 @@ pub use fused_artifact::{Artifact, ArtifactModule, Mismatch};
 pub use probe::CudaProbe;
 pub use release::ReleaseFailure;
 
-/// CUDA provider with an explicitly named, independently owned driver context.
+/// Device provider that owns one CUDA driver context on one GPU.
 ///
-/// The owned label describes the context; an opaque instance identifies its kernels
-/// and device within a catalog. Original-backend provenance governs allocation and transfer.
-/// No context-name strings are leaked or interned.
+/// Each constructed provider creates its own context; clones share it. The label given at
+/// construction is diagnostic only: equal labels never make two contexts the same device.
+/// Install the CPU provider first, then [`CudaProvider::install_device`] (see the module
+/// documentation).
 #[derive(Clone, Debug)]
 pub struct CudaProvider {
     #[cfg(all(
@@ -81,13 +113,20 @@ pub struct CudaProvider {
 }
 
 impl CudaProvider {
-    /// Creates the device context and compiles its finite kernel module with NVRTC.
+    /// Creates a context on GPU `ordinal`, labeled `context`, and compiles the built-in kernels
+    /// with NVRTC.
     ///
-    /// Context restoration failure aborts the process rather than unwinding.
+    /// A failure to restore the previous driver context aborts the process rather than
+    /// unwinding.
     ///
     /// # Errors
-    /// Unsupported target, invalid ordinal/name, driver, compiler or device failure.
-    /// Missing runtime libraries or symbols return a `Device` error naming what to install.
+    /// [`ErrorKind::Device`] for every failure:
+    /// - the target is not x86-64 Linux GNU;
+    /// - `ordinal` is negative or the label is empty;
+    /// - the driver or NVRTC library, or a required symbol, is missing (the message names what
+    ///   to install), or the driver is older than 13 or NVRTC is not 13.x;
+    /// - the driver, NVRTC or the device reports a failure.
+    ///
     /// The first library load result is cached for the process lifetime.
     pub fn try_new(ordinal: i32, context: impl Into<String>) -> Result<Self, TensorError> {
         #[cfg(all(
@@ -114,12 +153,12 @@ impl CudaProvider {
         }
     }
 
-    /// Creates a context whose native launches and completion waits update `probe`.
-    /// Clones and generated modules share the same observation. Unobserved contexts
-    /// perform no counter updates.
+    /// As [`Self::try_new`], with a context whose kernel launches and host waits are counted in
+    /// `probe`. Clones and generated modules share the counters; a context without a probe
+    /// updates none.
     ///
     /// # Errors
-    /// The same construction failures as [`Self::try_new`].
+    /// The errors of [`Self::try_new`].
     pub fn try_new_with_probe(
         ordinal: i32,
         context: impl Into<String>,
@@ -149,7 +188,7 @@ impl CudaProvider {
         }
     }
 
-    /// The owned diagnostic label; it does not determine context ownership.
+    /// The label given at construction. It does not determine context ownership.
     #[inline]
     pub fn label(&self) -> &str {
         #[cfg(all(
@@ -200,9 +239,10 @@ impl CudaProvider {
         match self.unavailable {}
     }
 
-    /// First eight unconfirmed physical releases in this issuing context.
-    /// Records retain native status, address, extent and kind; excess failures
-    /// still retain the context and remain included in the aggregate counters.
+    /// The first eight device-memory releases the driver did not confirm, in order. Each record
+    /// holds the driver status, address, size and memory kind. Later failures are counted by
+    /// [`Self::unconfirmed_release_count`] and [`Self::unconfirmed_release_bytes`] but not
+    /// recorded.
     pub fn release_failures(&self) -> Vec<ReleaseFailure> {
         #[cfg(all(
             target_arch = "x86_64",
@@ -223,7 +263,7 @@ impl CudaProvider {
     }
 
     #[inline]
-    /// Number of unconfirmed physical releases recorded by this context.
+    /// Number of releases the driver did not confirm, including those past the eight recorded.
     pub fn unconfirmed_release_count(&self) -> usize {
         #[cfg(all(
             target_arch = "x86_64",
@@ -243,9 +283,9 @@ impl CudaProvider {
         match self.unavailable {}
     }
 
-    /// Sum of extents whose release was unconfirmed, saturating on overflow.
-    /// This is not a measurement of live device bytes: a failed free may have
-    /// completed. The issuing context stays quarantined until process exit.
+    /// Total size in bytes of the allocations whose release was not confirmed, saturating on
+    /// overflow. This is not a measurement of live device memory: a failed free may have
+    /// completed. After such a failure the context stays alive until the process exits.
     #[inline]
     pub fn unconfirmed_release_bytes(&self) -> usize {
         #[cfg(all(
@@ -266,12 +306,18 @@ impl CudaProvider {
         match self.unavailable {}
     }
 
-    /// Installs this provider and returns its device for default placement.
-    /// Registration errors leave the builder unchanged. Missing canonical operations
-    /// can be installed before retrying on the same builder.
+    /// Registers this context's device and kernels with `builder` and returns the device, which
+    /// can be passed to the builder's `default_device`.
+    ///
+    /// A failed registration leaves the builder unchanged, so after installing a missing
+    /// operation you can retry on the same builder.
     ///
     /// # Errors
-    /// Missing core operations, duplicate context/kernel, or unsupported target.
+    /// - [`ErrorKind::Device`] if the canonical Add, Mul and Matmul operations are not installed
+    ///   (install the CPU provider first), the target is unsupported, or the builder already
+    ///   holds too many CUDA contexts.
+    /// - [`ErrorKind::Catalog`] if this context or its kernels are already installed, or a
+    ///   catalog is full.
     pub fn install_device(
         &self,
         builder: &mut RuntimeBuilder,

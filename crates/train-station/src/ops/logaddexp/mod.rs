@@ -17,10 +17,10 @@ mod kernels;
 #[cfg(test)]
 mod tests;
 
-/// Out-of-place broadcast `logaddexp`.
+/// Out-of-place broadcast `log(exp(a) + exp(b))` (`torch.logaddexp`).
 ///
-/// Equal infinities return that infinity. Either NaN yields a canonical quiet NaN.
-/// At equal finite inputs each derivative receives half the seed.
+/// Equal infinities return that infinity and either NaN yields a quiet NaN. At equal finite
+/// inputs each derivative receives half the gradient. Applied through [`Tensor::logaddexp`].
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub struct LogAddExp;
 
@@ -104,15 +104,15 @@ pub(crate) fn install_logaddexp(builder: &mut RuntimeBuilder) -> Result<(), Tens
 }
 
 impl Tensor {
-    /// Stable `log(exp(self) + exp(other))` (`torch.logaddexp`), within 1 ULP of the exact value
-    /// for every finite F32 pair, including the cancelling pairs near zero.
+    /// Numerically stable `log(exp(self) + exp(other))` (`torch.logaddexp`), within 1 ULP of the
+    /// exact value for every finite F32 pair, including cancelling pairs near zero.
     ///
-    /// Integer and Bool pairs convert to F32 in the load. This is a superset of LibTorch,
-    /// whose CPU `logaddexp` kernel refuses integral pairs.
+    /// Integer and Bool pairs convert to F32, which LibTorch's CPU kernel refuses.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`], [`crate::ErrorKind::Device`], or [`crate::ErrorKind::Shape`].
+    /// [`ErrorKind::Shape`] if the operands do not broadcast, [`ErrorKind::Dtype`] if the dtype
+    /// pair is unsupported, and [`ErrorKind::Device`] for a device mismatch.
     pub fn logaddexp(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(LogAddExp, &[other])
     }

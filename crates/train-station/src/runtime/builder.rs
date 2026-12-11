@@ -31,7 +31,24 @@ use crate::runtime::{
     TuningState,
 };
 
-/// Installs dtype, device, operation and kernel descriptors; [`build`](Self::build) freezes them.
+/// Collects dtype, device, operation and kernel descriptors and policies for a [`Runtime`].
+///
+/// Create one with [`Runtime::builder`], install providers and set policies, then call
+/// [`build`](Self::build) to freeze the catalog and create the runtime.
+///
+/// # Examples
+///
+/// ```
+/// use train_station::{BuiltinCpuProvider, CpuExecutionOptions, CpuThreading, Runtime, Tensor};
+///
+/// let runtime = Runtime::builder()
+///     .cpu_execution(CpuExecutionOptions::new().with_threading(CpuThreading::CallerOnly))
+///     .install(BuiltinCpuProvider)?
+///     .build()?;
+/// let tensor = runtime.enter(|| Tensor::from_slice(&[1.0_f32, 2.0]))?;
+/// assert_eq!(tensor.to_vec::<f32>()?, [1.0, 2.0]);
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 #[derive(Debug)]
 pub struct RuntimeBuilder {
     pub(crate) token: CatalogToken,
@@ -70,26 +87,32 @@ pub struct RuntimeBuilder {
     pub(super) tuning_clock: Option<Clock>,
 }
 
-/// Installs descriptors into a [`RuntimeBuilder`].
+/// A source of descriptors that [`RuntimeBuilder::install`] adds to the catalog.
 pub trait Provider {
-    /// Registers this provider's descriptors, propagating installation failures.
+    /// Registers this provider's descriptors with `builder`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the installation failure, typically [`ErrorKind::Catalog`].
     fn install(&self, builder: &mut RuntimeBuilder) -> Result<(), TensorError>;
 
-    /// True when installation requires library helper threads.
+    /// Whether this provider needs library helper threads.
     ///
-    /// The default is false. A provider that returns true is rejected when the
-    /// client is caller-only or this build omits `parallel`.
+    /// Defaults to `false`. [`RuntimeBuilder::install`] rejects a provider that returns `true`
+    /// when the CPU client is caller-only or the build omits the `parallel` feature.
     fn requires_library_helpers(&self) -> bool {
         false
     }
 }
 
-/// Built-in CPU dtypes, operations, and kernels.
+/// Provider of the built-in CPU dtypes, operations and kernels.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct BuiltinCpuProvider;
 
 impl Runtime {
-    /// Starts an empty catalog with default execution, memory and numerical policies.
+    /// Starts a builder with an empty catalog and default execution, memory and numerical
+    /// policies. Install at least [`BuiltinCpuProvider`] before [`RuntimeBuilder::build`] to
+    /// get the standard CPU operations.
     pub fn builder() -> RuntimeBuilder {
         RuntimeBuilder {
             token: CatalogToken::next(),
@@ -131,7 +154,7 @@ impl Runtime {
 }
 
 impl RuntimeBuilder {
-    /// Default placement for constructors; ordinary runtimes use CPU.
+    /// Sets the device that tensor constructors place data on (the CPU when unset).
     #[inline]
     #[must_use]
     pub fn default_device(mut self, device: DeviceInstance) -> Self {
@@ -139,8 +162,10 @@ impl RuntimeBuilder {
         self
     }
 
-    /// The instance already registered for `identity`, so a provider installed after a device
-    /// provider (a generator for that device) can name it without owning the registration.
+    /// The device instance already registered for `identity`, or `None`.
+    ///
+    /// Lets a provider installed after a device provider (for example a generator for that
+    /// device) refer to the device without owning its registration.
     #[inline]
     pub fn registered_device(&self, identity: DeviceIdentity) -> Option<DeviceInstance> {
         self.devices
@@ -149,7 +174,8 @@ impl RuntimeBuilder {
             .copied()
     }
 
-    /// Backend for this exact registered context; metadata-only entries have none.
+    /// Backend registered for exactly this device instance, or `None` for a stale instance or a
+    /// metadata-only device.
     #[inline]
     pub fn device_backend(&self, device: DeviceInstance) -> Option<&Arc<dyn Device>> {
         let index = device.index() as usize;
@@ -157,7 +183,7 @@ impl RuntimeBuilder {
         self.device_backends[index].as_ref()
     }
 
-    /// Enables automatic interpreted elementwise fusion (default: enabled).
+    /// Enables or disables automatic fusion of elementwise operations (enabled by default).
     #[inline]
     #[must_use]
     pub fn fusion(mut self, enabled: bool) -> Self {
@@ -165,7 +191,8 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Enables bounded dispatch tracing. Zero (the default) disables recording.
+    /// Sets the maximum number of dispatch trace entries recorded; zero (the default) disables
+    /// tracing.
     #[inline]
     #[must_use]
     pub fn dispatch_trace_limit(mut self, entries: usize) -> Self {
@@ -173,11 +200,10 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Restrict detected x86 features. Never enables instructions the host lacks.
+    /// Restricts the CPU SIMD features used for kernel selection.
     ///
-    /// AVX-512 is opt-in for 0.4. Include `avx512f` here on a supporting host.
-    /// Default promotion requires its deferred suite to execute on AVX-512 hardware
-    /// or under an external instruction emulator (correctness only, never timing).
+    /// Never enables instructions the host lacks. AVX-512 is off by default; include `avx512f`
+    /// in `features` to use it on a supporting host.
     #[inline]
     #[must_use]
     pub fn cpu_features(mut self, features: CpuFeatures) -> Self {
@@ -185,7 +211,7 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Checked worker limits, affinity, and optional CPU subset.
+    /// Sets the CPU client's worker limits, affinity and optional CPU subset.
     #[inline]
     #[must_use]
     pub fn cpu_execution(mut self, options: CpuExecutionOptions) -> Self {
@@ -193,7 +219,7 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Attach a sendable executor so a new owner can share persistent workers.
+    /// Registers the runtime's CPU client on `executor`, sharing its persistent workers.
     #[inline]
     #[must_use]
     pub fn cpu_executor(mut self, executor: Arc<CpuExecutor>) -> Self {
@@ -201,7 +227,8 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Replaces the default unbounded backing and 64 MiB ready-cache budget.
+    /// Sets the pool's memory policy, replacing the default of unbounded backing and a 64 MiB ready
+    /// cache.
     #[inline]
     #[must_use]
     pub fn memory_policy(mut self, policy: MemoryPolicy) -> Self {
@@ -209,8 +236,10 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Selects host backing; ordinary Rust allocation remains the default.
-    /// Unsupported VM targets fail at `build`; acquisition failures do not fall back.
+    /// Selects how host memory is obtained; the global Rust allocator is the default.
+    ///
+    /// An unsupported virtual-memory target fails at `build`, and a failed acquisition does
+    /// not fall back to the global allocator.
     #[inline]
     #[must_use]
     pub fn host_allocator(mut self, kind: HostAllocatorKind) -> Self {
@@ -218,7 +247,7 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Replaces the default [`TuningPolicy`]. `build` rejects an inconsistent policy.
+    /// Replaces the default [`TuningPolicy`]; `build` rejects an inconsistent policy.
     #[inline]
     #[must_use]
     pub fn tuning(mut self, policy: TuningPolicy) -> Self {
@@ -233,7 +262,13 @@ impl RuntimeBuilder {
         self
     }
 
-    /// Installs a provider, rejecting helper requirements forbidden by this client or build.
+    /// Installs a provider's descriptors into the catalog.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Catalog`] if the provider requires library helpers that the CPU client
+    ///   or this build forbids.
+    /// - Any error returned by [`Provider::install`].
     pub fn install(mut self, provider: impl Provider) -> Result<Self, TensorError> {
         let requires_helpers = provider.requires_library_helpers();
         if requires_helpers && !self.cpu_execution.threading().permits_library_helpers() {
@@ -248,7 +283,11 @@ impl RuntimeBuilder {
         Ok(self)
     }
 
-    /// Registers an independently owned backend for a distinct device context.
+    /// Registers a device together with an independently owned backend.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::validate_device_registration`].
     pub fn register_device_backend(
         &mut self,
         identity: DeviceIdentity,
@@ -266,7 +305,11 @@ impl RuntimeBuilder {
         TuningState::new(self.tuning)
     }
 
-    /// Registers an existing backend owner, also usable by its kernel installers.
+    /// Registers a device with a shared backend that kernel installers can also hold.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::validate_device_registration`].
     pub fn register_shared_device_backend(
         &mut self,
         identity: DeviceIdentity,
@@ -277,7 +320,12 @@ impl RuntimeBuilder {
         Ok(instance)
     }
 
-    /// Registers a dtype, rejecting duplicate identities or exhausted catalog indices.
+    /// Registers a dtype and returns its catalog id.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if the dtype identity is already registered or the dtype
+    /// catalog is full.
     pub fn register_dtype(&mut self, dtype: Dtype) -> Result<CatalogDtypeId, TensorError> {
         if self
             .dtypes
@@ -297,11 +345,14 @@ impl RuntimeBuilder {
 
     /// Checks a device registration without changing the builder.
     ///
-    /// Returns the prospective instance, valid for registration while the device
-    /// list is unchanged. It is not an installed device until registration succeeds.
+    /// Returns the prospective instance, which is valid only while the device list is
+    /// unchanged and is not installed until registration succeeds.
     ///
     /// # Errors
-    /// Invalid or duplicate identity, or exhausted device indices.
+    ///
+    /// - [`ErrorKind::Device`] if the identity's name, version or context is empty.
+    /// - [`ErrorKind::Catalog`] if the identity is already registered or the device catalog
+    ///   is full.
     pub fn validate_device_registration(
         &self,
         identity: DeviceIdentity,
@@ -342,7 +393,11 @@ impl RuntimeBuilder {
         Ok(DeviceInstance::new(identity, self.token, index))
     }
 
-    /// Registers a checked device identity, supplying host backing for host memory domains.
+    /// Registers a device identity; host-memory devices get the built-in host backend.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::validate_device_registration`].
     pub fn register_device(
         &mut self,
         identity: DeviceIdentity,
@@ -359,7 +414,15 @@ impl RuntimeBuilder {
         Ok(instance)
     }
 
-    /// Validates and freezes the catalog, registers its CPU client and creates a runtime owner.
+    /// Validates and freezes the catalog, registers the CPU client and creates the runtime.
+    ///
+    /// # Errors
+    ///
+    /// - [`ErrorKind::Catalog`] if an installed provider needs library helpers that the CPU
+    ///   client forbids, the tuning policy is inconsistent, the dependency, promotion, cast or
+    ///   kernel tables are invalid, or the CPU client cannot be registered.
+    /// - [`ErrorKind::Device`] if the default device is not an installed backend.
+    /// - [`ErrorKind::Allocation`] if the requested host allocator is unsupported on this target.
     pub fn build(mut self) -> Result<Runtime, TensorError> {
         let host_allocator = self.validate()?;
         let tuning = self.tuning_state();

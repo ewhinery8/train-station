@@ -7,11 +7,14 @@
 //! one instruction stream advances.
 
 use crate::kernel::IsaLane;
+#[cfg(target_arch = "x86_64")]
 use crate::ops::shared::random::{GeneratorState, mix};
 
 /// Weight of the sample coordinate in a word's pre-mix argument.
+#[cfg(target_arch = "x86_64")]
 pub(crate) const GOLDEN: u64 = 0x9e37_79b9_7f4a_7c15;
 /// Weight of the retry or word number in a word's pre-mix argument.
+#[cfg(target_arch = "x86_64")]
 pub(crate) const SUBSTREAM: u64 = 0xd134_2543_de82_ef95;
 
 /// Implementation that fills one partition. Selection never changes the stream.
@@ -39,23 +42,24 @@ impl Lane {
     /// Every lane body this host runs, scalar first.
     #[cfg(test)]
     pub(crate) fn supported() -> Vec<Self> {
-        let mut lanes = vec![Self::Scalar];
         #[cfg(target_arch = "x86_64")]
         if std::is_x86_feature_detected!("avx2") {
-            lanes.push(Self::Avx2);
+            return vec![Self::Scalar, Self::Avx2];
         }
 
-        lanes
+        vec![Self::Scalar]
     }
 }
 
 /// The stream key with its seed already mixed, for block-wise word generation.
+#[cfg(target_arch = "x86_64")]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Stream {
     mixed_seed: u64,
     counter: u64,
 }
 
+#[cfg(target_arch = "x86_64")]
 impl Stream {
     #[inline]
     pub(crate) fn new(generator: GeneratorState) -> Self {
@@ -111,6 +115,7 @@ impl<T> Partition<T> {
     }
 
     /// The same partition from `start`, after a lane body wrote the leading elements.
+    #[cfg(target_arch = "x86_64")]
     #[inline]
     pub(crate) fn resume(self, start: usize) -> Self {
         Self { start, ..self }

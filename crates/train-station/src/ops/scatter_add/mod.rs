@@ -159,8 +159,8 @@ pub(crate) fn install_scatter_add(builder: &mut RuntimeBuilder) -> Result<(), Te
 }
 
 impl Tensor {
-    /// Add `args.source` into a copy of this tensor at the positions `args.index`
-    /// names along `args.dim` (`torch.scatter_add`, `Tensor.scatter_add`).
+    /// Adds `args.source` into a copy of this tensor at the positions `args.index`
+    /// names along `args.dim` (`torch.scatter_add`).
     ///
     /// `out[index[i][j][k]][j][k] += source[i][j][k]` for `dim = 0`, and so on. Every
     /// source element contributes; a slot that several index positions name
@@ -170,9 +170,8 @@ impl Tensor {
     /// worker count and a lone `-0` added to `-0` stays `-0`. The shape, index
     /// and error rules are those of [`Tensor::scatter`].
     ///
-    /// The backward pass gives this tensor the cotangent unchanged and gives
-    /// `source` the cotangent of every occurrence's destination (`+0` where the index
-    /// does not reach).
+    /// The backward pass gives this tensor the incoming gradient unchanged and gives `source` the
+    /// gradient of every occurrence's destination (`+0` where the index does not reach).
     ///
     /// Half additions accumulate in F32 and round once on output. Integers wrap
     /// on overflow, and Bool addition is logical OR (the pinned ATen result). The index must be
@@ -180,20 +179,22 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// As [`Tensor::scatter`]; [`crate::ErrorKind::Dtype`] when `self` and `source` differ in dtype.
+    /// As [`Tensor::scatter`];
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) when `self` and `source` differ in dtype.
     pub fn scatter_add(&self, args: Scatter<'_>) -> Result<Self, TensorError> {
         let dim = wrap_dim(args.dim, self.rank())?;
         self.apply_inputs(ScatterAdd { dim }, &[args.index, args.source])
     }
 
-    /// In-place [`Self::scatter_add`] (`Tensor.scatter_add_`): rebinds this handle to the result.
+    /// In-place [`Tensor::scatter_add`]: writes the result into `self`.
     ///
-    /// Snapshot semantics and failure atomicity are those of [`Tensor::scatter_`].
+    /// Overlapping operands are allowed, as for [`Tensor::scatter_`].
     ///
     /// # Errors
     ///
-    /// Those of [`Self::scatter_add`], and [`crate::ErrorKind::Gradient`] for a
-    /// requires-grad leaf while recording is on.
+    /// As [`Tensor::scatter_add`], plus [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if
+    /// `self` is a requires-grad leaf while gradient recording is on. A failed call leaves `self`
+    /// unchanged.
     pub fn scatter_add_(&mut self, args: Scatter<'_>) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.scatter_add(args)?;

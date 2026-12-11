@@ -50,8 +50,8 @@ impl CatalogOpId {
 type InferFn = fn(&dyn Any, &[TensorSpec<&Layout>]) -> Result<InferredOutputs, TensorError>;
 type KeyFn = fn(&dyn Any) -> Result<Option<OperationKey>, TensorError>;
 
-/// Frozen inference, identity, failure and derivative contract.
-/// Cache-line alignment keeps placement from adding lines to descriptor reads.
+/// Frozen inference, identity, failure and derivative contract of a registered operation.
+// Cache-line alignment keeps placement from adding lines to descriptor reads.
 #[repr(align(64))]
 pub struct OperationDescriptor {
     identity: OperationIdentity,
@@ -155,8 +155,9 @@ impl OperationDescriptor {
         self.differentiation.is_some()
     }
 
-    /// Whether the registered first-order rule can record an edge to any input. A rule with no
-    /// edges (comparisons, classifications, `all`, `any`, `argmin`, `argmax`) only declares the
+    /// Whether the registered first-order rule can record an edge to any input.
+    ///
+    /// A rule with no edges (comparisons, `all`, `any`, `argmin`, `argmax`) only declares the
     /// operation detached: its result never carries a gradient to an input.
     #[inline]
     pub const fn has_derivative_edges(&self) -> bool {
@@ -189,7 +190,13 @@ impl OperationDescriptor {
         self.differentiation
     }
 
-    /// Calls the registered inference adapter after checking the attribute type.
+    /// Infers output metadata through the registered operation after checking the attribute
+    /// type.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if `attributes` is not this operation's
+    /// attribute type; otherwise any error from [`Operation::infer`].
     pub fn infer(
         &self,
         attributes: &dyn Any,
@@ -198,7 +205,13 @@ impl OperationDescriptor {
         (self.infer)(attributes, inputs)
     }
 
-    /// Distinguishes mismatched attributes from a valid uncacheable operation.
+    /// Returns the operation's canonical cache key for `attributes`, or `Ok(None)` for a valid
+    /// uncacheable operation.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if `attributes` is not this operation's
+    /// attribute type.
     pub fn key(&self, attributes: &dyn Any) -> Result<Option<OperationKey>, TensorError> {
         (self.key)(attributes)
     }
@@ -246,7 +259,14 @@ impl Debug for OperationDescriptor {
 }
 
 impl RuntimeBuilder {
-    /// Registers a typed operation. Duplicate identities or Rust operation types fail.
+    /// Registers a typed operation and returns its catalog index.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if the identity name or version is empty,
+    /// a rank constraint has `min > max`, an output alias names an input outside the declared
+    /// arity, `spec.failure` differs from [`Operation::FAILURE`], or the identity or Rust operation
+    /// type is already registered.
     pub fn register_operation<O: Operation>(
         &mut self,
         spec: OperationSpec,

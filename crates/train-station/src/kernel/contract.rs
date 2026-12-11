@@ -10,12 +10,11 @@ use crate::runtime::TeamGrant;
 /// Ordinary fallback priority. Higher values win at lookup.
 pub const DEFAULT_KERNEL_PRIORITY: i32 = 0;
 
-/// Input domain a kernel serves; the catalog uses it to keep calls on real floating inputs from
-/// walking kernels that can never admit them.
+/// Input domain a kernel serves, used to keep calls on real floating inputs from walking
+/// kernels that can never admit them.
 ///
 /// The domain is a candidate-list hint, not an eligibility rule: [`Kernel::supports`] still
-/// decides every call, and a kernel's domain never widens what it supports. Kernels written
-/// before the domain existed keep [`KernelDomain::Any`].
+/// decides every call, and a kernel's domain never widens what it supports.
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd, Hash)]
 pub enum KernelDomain {
     /// Offered to every call (default).
@@ -40,6 +39,10 @@ pub enum KernelOutcome {
 
 impl KernelOutcome {
     /// Completes every outstanding access before the caller publishes outputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure of the submitted work, if any. [`Self::Ready`] never fails.
     pub fn wait(self) -> Result<(), TensorError> {
         match self {
             Self::Ready => Ok(()),
@@ -79,10 +82,6 @@ pub struct KernelSignature<'a> {
 /// - **One-worker unrestricted:** [`Self::run`] stays on the owner with a
 ///   serial grant attached. Inline numeric loops are correct.
 ///
-/// Private VJP helpers (`sum_to`, `scatter_slice`) bind a team schedule and
-/// run it with [`crate::runtime::TeamGrant::run`]. One worker remains the
-/// serial fallback. They do not capture owner handles into the rank body.
-///
 /// # Safety
 ///
 /// Implementors promise:
@@ -102,10 +101,11 @@ pub struct KernelSignature<'a> {
 ///   implicitly initialized by allocation capacity or layout bounds.
 /// - Bounds, alias, effect, and content-failure promises declared on the
 ///   operation and honored by this implementation hold for the call. A content
-///   failure writes only unpublished output and returns [`crate::ErrorKind::Execution`],
-///   or [`crate::ErrorKind::Index`] when a tensor-valued index is out of range.
+///   failure writes only unpublished output and returns
+///   [`ErrorKind::Execution`](crate::ErrorKind::Execution), or
+///   [`ErrorKind::Index`](crate::ErrorKind::Index) when a tensor-valued index is out of range.
 /// - Addresses are opaque on foreign devices; host loads require host memory.
-///   A Submitted outcome transfers last-access retirement to core, which attaches
+///   A Submitted outcome transfers last-access retirement to the crate, which attaches
 ///   the low-level input/output owners before observing completion. Provider
 ///   scratch, code outside the catalog, and context owners belong in its resources.
 /// - Input/output bindings are scoped borrows, including private frame regions.
@@ -169,6 +169,12 @@ pub unsafe trait Kernel: Send + Sync + 'static {
     }
 
     /// Executes the call and reports how it completed.
+    ///
+    /// # Errors
+    ///
+    /// Any [`TensorError`]. A content failure uses
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution), or
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an out-of-range tensor-valued index.
     fn run(
         &self,
         attributes: &Self::Attributes,

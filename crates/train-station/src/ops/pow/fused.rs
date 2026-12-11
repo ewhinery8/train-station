@@ -1,6 +1,6 @@
 //! One pass for the requested `pow` partials.
 //!
-//! F32 both-slot stays on the certified tangent kernel. This module is the F64,
+//! F32 both-slot stays on the dedicated tangent kernel. This module is the F64,
 //! half, and complex both-slot body. A false demand flag does not evaluate that partial.
 
 #![allow(clippy::too_many_arguments)]

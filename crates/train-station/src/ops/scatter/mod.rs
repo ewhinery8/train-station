@@ -189,8 +189,8 @@ pub(crate) fn install_scatter(builder: &mut RuntimeBuilder) -> Result<(), Tensor
 }
 
 impl Tensor {
-    /// Write `args.source` into a copy of this tensor at the positions `args.index`
-    /// names along `args.dim` (`torch.scatter`, `Tensor.scatter`).
+    /// Writes `args.source` into a copy of this tensor at the positions `args.index`
+    /// names along `args.dim` (`torch.scatter`).
     ///
     /// `out[index[i][j][k]][j][k] = source[i][j][k]` for `dim = 0`, and so on; every
     /// other slot keeps its value, including `-0`, NaN and infinities. The result
@@ -203,11 +203,10 @@ impl Tensor {
     /// axis; each index must lie in `0..self.size(dim)`, and a negative index is
     /// an error, not a wrap. An index without elements writes nothing.
     ///
-    /// The backward pass gives this tensor the cotangent with every written slot
-    /// zeroed and gives `source` the cotangent of its destination **only if it is
-    /// the last writer** of that slot; an overwritten write and any `source`
-    /// element outside the index's extent get `+0`. (PyTorch gathers the
-    /// cotangent to every duplicate.)
+    /// The backward pass gives this tensor the incoming gradient with every written slot zeroed and
+    /// gives `source` the gradient of its destination **only if it is the last writer** of that
+    /// slot; an overwritten write and any `source` element outside the index's extent get `+0`.
+    /// (PyTorch gathers the gradient to every duplicate.)
     ///
     /// The index dtype is checked even for empty indices. `self` and `source`
     /// may be any matching built-in dtype. A bad index is reported **at
@@ -215,29 +214,26 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::error::ErrorKind::Index`] for an out-of-range `dim` or, at
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an out-of-range `dim` or, at
     /// realization, an index outside `0..self.size(dim)`.
-    /// [`crate::error::ErrorKind::Dtype`] for an index outside I32/I64 or a `source` of
-    /// another dtype. [`crate::error::ErrorKind::Shape`] when the index does not
-    /// fit.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an index that is not I32 or I64, or a
+    /// `source` of another dtype.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) when the index does not fit.
     pub fn scatter(&self, args: Scatter<'_>) -> Result<Self, TensorError> {
         let dim = wrap_dim(args.dim, self.rank())?;
         self.apply_inputs(ScatterAssign { dim }, &[args.index, args.source])
     }
 
-    /// In-place [`Self::scatter`] (`Tensor.scatter_`): rebinds this handle to the result.
+    /// In-place [`Tensor::scatter`]: writes the result into `self`.
     ///
-    /// The write lands in a new packed buffer, so other views of the previous
-    /// allocation (including a view that `args.source` reads) keep their bytes;
-    /// PyTorch writes through to the shared storage and rejects overlapping
-    /// operands. A failed call (a bad index, a shape or dtype error, an
-    /// allocation or launch failure) leaves this handle, its aliases and its
-    /// generation unchanged.
+    /// Views of the previous value, including one that `args.source` reads, keep their old values,
+    /// so overlapping operands are allowed (PyTorch rejects them).
     ///
     /// # Errors
     ///
-    /// Those of [`Self::scatter`], and [`crate::error::ErrorKind::Gradient`] for
-    /// a requires-grad leaf while recording is on.
+    /// As [`Tensor::scatter`], plus [`ErrorKind::Gradient`](crate::ErrorKind::Gradient) if `self`
+    /// is a requires-grad leaf while gradient recording is on. A failed call leaves `self`
+    /// unchanged.
     pub fn scatter_(&mut self, args: Scatter<'_>) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.scatter(args)?;

@@ -37,10 +37,9 @@ use crate::ops::shared::scatter::adjoint::index_save;
 use crate::runtime::{CPU_DEVICE, RuntimeBuilder};
 use crate::tensor::Tensor;
 
-/// Functional `masked_scatter_`: a packed copy of the target whose true-mask
-/// positions, in row-major order, take consecutive elements of the source in
-/// its logical row-major order. [`Tensor::masked_scatter_`] rebinds the handle
-/// to it. The attributes carry the discovery result.
+/// Out-of-place masked scatter (`torch.masked_scatter`): a packed copy of the target whose
+/// true-mask positions, in row-major order, take consecutive elements of the source in its
+/// logical row-major order. [`Tensor::masked_scatter_`] rebinds its handle to the result.
 ///
 /// Inputs are the target, the Bool mask and the source. The mask broadcasts
 /// onto the target and the target never expands.
@@ -50,7 +49,7 @@ pub struct MaskedScatter {
 }
 
 impl MaskedScatter {
-    /// The operation before discovery; [`Operation::discover`] resolves it at the call.
+    /// The operation before discovery; [`Operation::discover`] resolves the mask at the call.
     #[inline]
     pub const fn new() -> Self {
         Self {
@@ -226,37 +225,28 @@ pub(crate) fn install_masked_scatter(builder: &mut RuntimeBuilder) -> Result<(),
 }
 
 impl Tensor {
-    /// Copy consecutive elements of `source` to the positions where `mask` is
-    /// true (`Tensor.masked_scatter_`).
+    /// Copies consecutive elements of `source` into the positions of `self` where `mask` is true
+    /// (`torch.Tensor.masked_scatter_`).
     ///
-    /// The true positions of `mask`, taken in this tensor's row-major order,
-    /// receive the elements of `source` in its logical row-major order, starting
-    /// with its first. `mask` must be Bool and broadcast to this tensor's shape
-    /// (a nonzero byte counts as true); this tensor never expands, so a larger
-    /// mask is a shape error. `source` must have the same built-in dtype
-    /// and at least as many elements as the mask has true positions
-    /// (counting a broadcast mask's repeats); it may have any shape and layout.
-    /// An unselected NaN, infinity or `-0` is copied unchanged.
+    /// The true positions of `mask`, in `self`'s row-major order, receive the elements of `source`
+    /// in its logical row-major order. `mask` must be Bool (a nonzero byte counts as true) and
+    /// broadcast to `self`'s shape. `source` must have `self`'s dtype and at least as many elements
+    /// as the mask selects, counting a broadcast mask's repeats; its shape and layout are free. An
+    /// unselected NaN, infinity or `-0` is copied unchanged.
     ///
-    /// The mask is evaluated here, in one counting pass, which also decides
-    /// whether `source` is long enough; the mask producer is a fusion barrier
-    /// and the only input evaluated at the call. The write lands in a new packed
-    /// buffer and this handle is rebound, so other views of the previous
-    /// allocation keep their bytes (PyTorch writes through to the shared
-    /// storage). A failed call leaves this handle, its aliases and its
-    /// generation unchanged.
+    /// The mask is evaluated at the call, so its producer is not fused with later work.
     ///
-    /// The backward pass gives this tensor the cotangent with the true positions
-    /// zeroed and gives `source` the cotangent of the true positions in order
-    /// (`+0` for the source elements the mask did not consume).
+    /// The gradient to `self` is the incoming gradient with the true positions zeroed; `source`
+    /// receives the incoming gradient at the true positions in order (`+0` for elements the mask
+    /// did not consume).
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Dtype`] for a non-Bool mask or a `source` of another dtype.
-    /// [`ErrorKind::Shape`] when the mask does not broadcast to this tensor or
-    /// `source` has fewer elements than the mask selects.
-    /// [`ErrorKind::Gradient`] for a requires-grad leaf while recording is on.
-    /// A failure producing the mask propagates.
+    /// [`ErrorKind::Shape`] if the mask does not broadcast to `self`'s shape or `source` has fewer
+    /// elements than the mask selects. [`ErrorKind::Gradient`] if `self` is a requires-grad leaf
+    /// while gradient recording is on. A failure producing the mask propagates. A failed call
+    /// leaves `self` unchanged.
     pub fn masked_scatter_(&mut self, mask: &Tensor, source: &Tensor) -> Result<(), TensorError> {
         crate::gradtrack::pilot(self)?;
         let result = self.apply_inputs(MaskedScatter::new(), &[mask, source])?;

@@ -1,4 +1,4 @@
-//! Interchange packet for another owner; `Transfer` is the sendable payload.
+//! The sendable [`Transfer`] payload.
 
 use std::fmt;
 
@@ -11,10 +11,27 @@ use crate::runtime::DeviceInstance;
 use crate::runtime::default_runtime;
 use crate::tensor::Tensor;
 
-/// Immutable, completed value that can be shared across owner threads.
+/// Immutable, completed tensor value that can move between threads.
 ///
-/// [`Self::receive`] imports into the current owner, sharing compatible host
-/// storage. No gradient history or owner-local graph is retained.
+/// [`Tensor`] is `!Send`; capture a snapshot with [`Tensor::transfer`], send it, and call
+/// [`Self::receive`] on the receiving thread. The snapshot is `Send + Sync` and keeps no
+/// gradient history.
+///
+/// # Examples
+///
+/// ```
+/// use train_station::Tensor;
+///
+/// let tensor = Tensor::from_slice(&[1.0_f32, 2.0])?;
+/// let transfer = tensor.transfer()?;
+/// let values = std::thread::spawn(move || -> Result<Vec<f32>, train_station::TensorError> {
+///     transfer.receive()?.to_vec::<f32>()
+/// })
+/// .join()
+/// .expect("receiver thread panicked")?;
+/// assert_eq!(values, vec![1.0, 2.0]);
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 #[derive(Clone)]
 pub struct Transfer {
     dtype: Dtype,
@@ -47,12 +64,15 @@ impl Transfer {
         })
     }
 
-    /// Reconstructs an untracked Tensor in the current constructor owner.
+    /// Imports the value as an untracked tensor in the current thread's default runtime.
+    ///
+    /// Compatible host storage is shared rather than copied.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Transfer`] if the full dtype representation or concrete
-    /// device identity/version is absent. Owner initialization can also fail.
+    /// [`ErrorKind::Transfer`] if the default runtime lacks the dtype representation or the
+    /// device, or a non-CPU device's original backend context. Creating the default runtime
+    /// can also fail.
     pub fn receive(&self) -> Result<Tensor, TensorError> {
         let runtime = default_runtime()?;
 
@@ -93,14 +113,14 @@ impl Transfer {
         &self.dtype
     }
 
-    /// Original storage device, including its source catalog-qualified identity.
+    /// Device that holds the captured storage.
     #[inline]
     pub const fn device(&self) -> &DeviceInstance {
         &self.device
     }
 
     #[inline]
-    /// Logical-to-storage mapping retained by the snapshot.
+    /// Layout of the captured value.
     pub const fn layout(&self) -> &Layout {
         &self.layout
     }

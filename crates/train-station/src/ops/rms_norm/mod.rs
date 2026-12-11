@@ -29,12 +29,17 @@ pub(crate) fn install(builder: &mut crate::RuntimeBuilder) -> Result<(), TensorE
 }
 
 impl Tensor {
-    /// RMS normalization with optional elementwise weights and arithmetic-type epsilon.
-    /// F64/C128 use `f64::EPSILON`; F32/C64 and half use `f32::EPSILON`.
-    /// Complex normalization uses `mean(x²)`, preserving phase in its inverse root.
+    /// RMS normalization over the trailing `normalized_shape` dimensions, with an optional
+    /// elementwise `weight` (`torch.nn.functional.rms_norm`).
+    ///
+    /// The epsilon is the machine epsilon of the arithmetic type: `f64::EPSILON` for F64 and
+    /// C128, `f32::EPSILON` for F32, C64 and half; see [`Self::rms_norm_eps`] to choose it.
+    /// Complex input is normalized by `mean(x²)`, which preserves its phase. The weight is an
+    /// ordinary tensor and receives its own gradient.
     ///
     /// # Errors
-    /// Invalid trailing/weight shapes, unsupported dtype/device, or execution failure.
+    ///
+    /// As [`Self::rms_norm_eps`].
     pub fn rms_norm(
         &self,
         normalized_shape: &[usize],
@@ -50,14 +55,18 @@ impl Tensor {
         self.rms_norm_eps(normalized_shape, weight, epsilon)
     }
 
-    /// RMS normalization with an explicit epsilon.
-    /// CPU F16 and BF16 input can use F32 weights. The output and input gradient
-    /// retain the input dtype, and the weight gradient uses F32.
-    /// Half input VJPs evaluate the F32 reverse chain of square, mean and inverse root,
-    /// combining its two input contributions before the final half store.
+    /// RMS normalization with an explicit `epsilon` (`torch.nn.functional.rms_norm`).
+    ///
+    /// F16 and BF16 input can use an F32 weight. The output and input gradient keep the input
+    /// dtype, and the weight gradient uses F32. Half input gradients are computed in F32 and
+    /// rounded once.
     ///
     /// # Errors
-    /// Invalid trailing/weight shapes, unsupported dtype/device, or execution failure.
+    ///
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if `normalized_shape` is empty, is not a
+    /// trailing shape of the input, or a weight does not match it.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype.
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU tensor.
     // Keep the named PyTorch-class tensor operands explicit in the public API.
     #[allow(clippy::too_many_arguments)]
     pub fn rms_norm_eps(

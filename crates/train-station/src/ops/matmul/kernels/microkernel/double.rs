@@ -15,9 +15,12 @@ pub(in crate::ops::matmul) type MicroF64 = MicroPanel<f64>;
 /// The F64 microkernel selected once per call from the schedule and effective runtime features.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub(crate) enum MicroPathF64 {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx2Tile6x8,
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     Avx512Tile14x16,
     /// Ascending-K chain compiled with `fma` so LLVM emits `vfmadd*sd`, not `fma`.
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     ScalarFma,
     Scalar,
 }

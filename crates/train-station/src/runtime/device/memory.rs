@@ -28,7 +28,7 @@ pub enum MemoryKind {
 
 impl MemoryKind {
     #[inline]
-    /// Default allocation kind corresponding to the device's declared memory domain.
+    /// The default allocation kind for the device's memory domain.
     pub const fn for_device(device: DeviceInstance) -> Self {
         match device.memory_domain() {
             MemoryDomain::Host => Self::Host,
@@ -38,37 +38,25 @@ impl MemoryKind {
     }
 }
 
-/// Original backing ownership, independent of the registering runtime.
+/// Owner of the backing memory behind an [`AllocationHandle`], independent of the runtime
+/// that registered it.
 ///
-/// The last owner's destructor alone physically releases through its issuing context and original
-/// metadata, possibly after runtime destruction or on another thread. Core drops handles directly
-/// on validation failure and pool eviction without [`Device::deallocate`]. Clones postpone destruction
-/// until every owner ends; asynchronous work retains ownership through last access.
+/// The last owner's destructor alone physically releases the backing through its issuing
+/// context, possibly after the runtime is gone or on another thread. Clones of a handle
+/// postpone destruction until every owner ends, and asynchronous work keeps ownership
+/// through its last access. The core may drop handles directly, on validation failure or
+/// pool eviction, without calling [`Device::deallocate`].
 ///
-/// # Native-object backends
+/// Backing is address-based. [`AllocationHandle::address`] exposes only an address, and
+/// [`crate::kernel::KernelCall`] carries addresses, layouts and capacities; native buffer
+/// objects, suballocation offsets and address-free buffers are not supported. Device
+/// addresses are opaque and are never dereferenced on the host. See
+/// [`crate::kernel::KernelCall`] for invocation and alias requirements.
 ///
-/// In v0.4, CPU and CUDA backing is address-based; opaque device addresses prohibit host
-/// dereferences and supply no native buffer-object binding. [`AllocationHandle::address`] exposes
-/// only an address. [`crate::kernel::KernelCall`] carries addresses, layouts and capacities;
-/// pooled storage cannot recover native resource objects. This ABI excludes address-free buffers.
+/// # Examples
 ///
-/// The first backend needing native objects and suballocation offsets triggers a coordinated
-/// provider/storage/kernel extension. The provider must carry a borrowed binding from original
-/// backing through pooled storage into each invocation, identifying the issuing context owner,
-/// resource, suballocation offset, available span and permitted access. Equal public context labels
-/// do not prove owner identity. Host access, device addresses and map/unmap remain separate
-/// capabilities; fabricated pointers cannot substitute for unavailable capabilities.
-/// See [`crate::kernel::KernelCall`] for invocation and alias requirements.
-///
-/// Before enabling it, prove an address-free mock with a nonzero suballocation offset, delayed last
-/// reader, wrong-context rejection and a read-only alias, alongside a direct-address control. Count
-/// owning wrapper allocations for copy/scratch and measure tiny CPU dispatch before proposing a
-/// public trait change.
-///
-/// # Address-based ownership example
-///
-/// This host-backed device owner retains its issuing context. A native `release` would enter
-/// that context and free its original native allocation instead of dropping a box.
+/// A host-backed owner that retains its issuing context. A native `release` would enter that
+/// context and free its original allocation instead of dropping a box.
 ///
 /// ```
 /// use std::cell::UnsafeCell;
@@ -123,27 +111,27 @@ impl MemoryKind {
 /// ```
 ///
 /// # Safety
-/// The address is stable and covers the request's full capacity/alignment until this owner is
-/// destroyed on any thread. Host/pinned/managed kinds are host accessible.
-/// Drop releases through the original provider/context. For independently allocated
-/// backing returned by [`Device::allocate`], `release_confirmation` returns `None`
-/// only when physical release is infallible. A fallible owner returns one stable
-/// confirmation and confirms it only after successful physical release in its
-/// destructor. Unknown releases retain their original context without retry.
-/// Lease adapters retain an already charged owner instead of acquiring another
-/// charge; their destruction releases that ownership and can return `None`.
-/// Device addresses are opaque and never host-dereferenced.
+///
+/// - The address is stable and covers the request's full capacity and alignment until this
+///   owner is destroyed, on any thread. Host, pinned and managed kinds are host accessible.
+/// - Dropping the owner releases the backing through its original provider and context.
+/// - For backing returned by [`Device::allocate`], `release_confirmation` returns `None`
+///   only when physical release is infallible. A fallible owner returns one stable
+///   confirmation and confirms it only after its destructor has freed the backing. A
+///   release of unknown outcome keeps its original context and is never retried.
+/// - Adapters over an already charged owner may return `None`; they do not acquire another
+///   charge.
 pub unsafe trait DeviceMemory: Any + Send + Sync {
     /// Stable base address of the original backing; device addresses remain host-opaque.
     fn address(&self) -> *mut u8;
 
-    /// Shared confirmation, initially unconfirmed, set only after this owner's
-    /// destructor successfully frees its physical backing. Return the same
-    /// confirmation on every call. For backing returned by [`Device::allocate`],
-    /// `None` promises infallible physical release. Uncharged lease adapters may
-    /// return `None`; their destruction releases ownership of the existing backing.
-    /// Fallible providers must retain uncertain backing and its issuing context,
-    /// publish a bounded diagnostic, and never retry an ambiguous free.
+    /// Confirmation that this owner's destructor freed its physical backing, or `None`.
+    ///
+    /// Return the same confirmation on every call. It starts unconfirmed and is set only
+    /// after the destructor frees the backing successfully. `None` promises that physical
+    /// release is infallible. A fallible provider must retain backing whose release is
+    /// uncertain together with its issuing context, publish a bounded diagnostic, and never
+    /// retry an ambiguous free.
     #[inline]
     fn release_confirmation(&self) -> Option<ReleaseConfirmation> {
         None
@@ -161,7 +149,8 @@ impl ReleaseConfirmation {
         Self::default()
     }
 
-    /// The issuing backing destructor calls this only after confirmed release.
+    /// Marks the release as complete; call it from the backing destructor only after the free
+    /// succeeded.
     #[inline]
     pub fn confirm(&self) {
         self.0.store(true, Ordering::Release);
@@ -243,11 +232,13 @@ impl DeviceReleaseObservation {
     }
 }
 
-/// Shared backing with no Tensor, execution or completion backlink. Dropping a handle releases one
-/// reference; only the last owner destroys [`DeviceMemory`]. Consuming a handle does not prove last
-/// access: submitted work retains ownership through every access. Core charges the independently
-/// allocated handle returned by [`Device::allocate`]; derived lease bindings retain that charge.
-/// Dropping a lease may return storage to the ready cache instead of physically releasing it.
+/// Shared, reference-counted backing memory with no link to a tensor, execution or completion.
+///
+/// Dropping a handle releases one reference; only the last owner destroys the
+/// [`DeviceMemory`]. Consuming a handle does not prove the last access: submitted work keeps
+/// ownership through every access. The core charges the independently allocated handle
+/// returned by [`Device::allocate`]; handles derived from it share that charge, and dropping
+/// one may return storage to the ready cache instead of freeing it.
 #[derive(Clone)]
 pub struct AllocationHandle {
     memory: Arc<dyn AllocationOwner>,
@@ -255,12 +246,13 @@ pub struct AllocationHandle {
 }
 
 impl AllocationHandle {
-    /// Records independently owned backing and its exact allocation contract.
+    /// Wraps independently owned backing together with the request it satisfies.
     ///
     /// # Safety
-    /// `memory` satisfies `request` in full, including kind, context, extent,
-    /// alignment and independent deallocation. Logical initialization is tracked
-    /// by the caller; sharing this handle never grants concurrent mutation.
+    ///
+    /// `memory` must satisfy `request` in full: kind, context, extent, alignment and
+    /// independent deallocation. The caller tracks logical initialization, and sharing the
+    /// handle never grants concurrent mutation.
     pub unsafe fn new(request: AllocationRequest, memory: impl DeviceMemory) -> Self {
         Self {
             memory: Arc::new(OwnedMemory {
@@ -290,13 +282,15 @@ impl AllocationHandle {
     }
 
     #[inline]
-    /// Original complete request satisfied by this backing.
+    /// The complete allocation request this backing satisfies.
     pub const fn request(&self) -> AllocationRequest {
         self.request
     }
 
-    /// Allocation base address, without a provider-native resource object.
-    /// Only host-accessible kinds admit host loads; tensor offsets live in layouts.
+    /// Base address of the allocation.
+    ///
+    /// Only host-accessible kinds may be read on the host. Tensor offsets live in layouts,
+    /// not in this address.
     #[inline]
     pub fn address(&self) -> *mut u8 {
         self.memory.address()
@@ -309,13 +303,13 @@ impl AllocationHandle {
     }
 
     #[inline]
-    /// Issuing device context retained by the allocation contract.
+    /// The device that issued this backing.
     pub const fn device(&self) -> DeviceInstance {
         self.request.device
     }
 
     #[inline]
-    /// Host, pinned, device or managed memory kind of the original backing.
+    /// Memory kind of the backing: host, pinned host, device or managed.
     pub const fn kind(&self) -> MemoryKind {
         self.request.kind
     }
@@ -330,77 +324,81 @@ impl fmt::Debug for AllocationHandle {
     }
 }
 
-/// Open allocation/copy/completion backend. CPU operations remain synchronous.
+/// Backend that allocates, copies and synchronizes memory for one device context.
 ///
-/// # v0.4 allocation and charge contract
+/// CPU operations are synchronous.
 ///
-/// On a foreign-pool miss, core may round logical demand to a cache class, then
-/// reserves that backing request's bytes before calling [`Device::allocate`].
-/// The returned [`AllocationHandle::request`] must equal that complete request:
-/// capacity and independently acquired backing charge both equal its byte count.
-/// Alignment, device/context and [`MemoryKind`] cannot be renegotiated after
-/// allocation. Unsupported requests must be refused without retaining new backing.
-/// Empty pool checkouts and compatible ready hits do not call the allocator.
-/// Direct calls to this trait do not themselves reserve a pool budget.
+/// # Allocation and charge contract
 ///
-/// The shipping CUDA backend passes the byte count to its device, pinned-host or
-/// managed allocation call and returns the same request. Ordinary CPU pool backing
-/// uses the host allocator's separately computed layout/VM extent. Neither route
-/// negotiates provider requirements. Driver/allocator-private overhead and physical
-/// residency are outside this buffer charge; provider-acquired padding or a private
-/// free cache must not be hidden there. Clones and submission leases retain the
-/// original charge; they do not acquire another one. Confirmed physical release
-/// retires it through the issuing owner, as described by [`DeviceMemory`].
+/// On a miss in a pool that does not own the device, the core may round the logical demand
+/// up to a cache class and reserves that many bytes before calling [`Device::allocate`].
+/// The returned [`AllocationHandle::request`] must equal that complete request: its capacity
+/// and its independently acquired backing charge both equal the requested byte count.
+/// Alignment, device context and [`MemoryKind`] cannot be renegotiated after allocation, and
+/// an unsupported request must be refused without retaining new backing. Empty pool
+/// checkouts and compatible ready hits do not call the allocator, and calling this trait
+/// directly does not reserve pool budget.
 ///
-/// A backend requiring explicit larger backing, memory-type selection or shared
-/// slabs is outside this foreign-pool contract. Its first concrete consumer must
-/// extend miss-path planning before registration: distinguish logical bytes,
-/// usable capacity, charge, binding alignment, context and memory type, retaining
-/// an exact-request default for existing providers. Reserve before allocation,
-/// charge shared backing once through its last suballocation and pending reader,
-/// and roll back failed acquisitions without releasing another live owner's
-/// charge. Keep ready hits free of requirements queries. The 72-byte/4-KiB trace
-/// and acceptance criteria are recorded at `memory/pool/device_pool.rs`, alongside
-/// the existing allocator design's backing-budget contract (§7).
+/// Driver or allocator-private overhead and physical residency are outside the buffer
+/// charge; padding acquired by the provider or a private free cache must not be hidden
+/// there. Clones and submission leases keep the original charge rather than acquiring
+/// another, and a confirmed physical release retires it as described on [`DeviceMemory`].
 ///
 /// # Safety
-/// Allocations honor their complete request, are disjoint from other live
-/// allocations, and own original deallocation. Private retention must not escape
-/// the pool backing charge; independent users retain core-provided leases.
-/// Copies preserve initialized logical encodings and never access host-pageable
-/// bytes asynchronously. Ready means complete; Submitted owns last-access
-/// retirement, including partial failures. Returning Err or unwinding requires
-/// all started accesses to have drained. Retained handles must not be mutated
-/// through shared aliases. No implicit fallback to another device is permitted.
-/// A backend that allocates pinned host staging must accept copies between its
-/// own pinned and device allocations. Reject unsupported pinned requests in
-/// `allocate`, before any copy can be submitted.
+///
+/// - Allocations honor their complete request, are disjoint from other live allocations and
+///   own their deallocation. Private retention must not escape the pool backing charge.
+/// - Copies preserve initialized logical encodings and never access host-pageable bytes
+///   asynchronously.
+/// - A [`KernelOutcome::Ready`] result means the work is complete; a submitted result owns
+///   retirement after the last access, including after partial failure. Returning an error
+///   or unwinding requires every started access to have drained.
+/// - Retained handles must not be mutated through shared aliases, and there is no implicit
+///   fallback to another device.
+/// - A backend that allocates pinned host staging must accept copies between its own pinned
+///   and device allocations, and must reject unsupported pinned requests in `allocate`,
+///   before any copy can be submitted.
 pub unsafe trait Device: Any + fmt::Debug + Send + Sync {
-    /// Returns independent backing for exactly `request`, or refuses it without
-    /// retaining new backing. Clean up partial acquisition before returning an
-    /// error; a larger returned request cannot increase the prior reservation.
+    /// Returns independent backing for exactly `request`, or refuses it without retaining
+    /// new backing.
+    ///
+    /// Clean up any partial acquisition before returning an error. A larger returned request
+    /// does not increase the reservation already made.
+    ///
+    /// # Errors
+    ///
+    /// An error, typically [`ErrorKind::Device`](crate::ErrorKind::Device) or
+    /// [`ErrorKind::Allocation`](crate::ErrorKind::Allocation), when the request is
+    /// unsupported or the backing cannot be acquired.
     fn allocate(&self, request: &AllocationRequest) -> Result<AllocationHandle, TensorError>;
 
-    /// Consumes one handle, equivalent to dropping it by default.
+    /// Consumes one handle; by default this is the same as dropping it.
     ///
-    /// This convenience method is not a physical release callback. Clones,
-    /// submissions or cached blocks can still own the backing, and core may
-    /// drop those handles without invoking this method. Existing overrides
-    /// remain callable; they must consume the handle without freeing its live
-    /// address or assuming that the receiver issued it. Put required cleanup
-    /// in the issuing [`DeviceMemory`] owner's destructor, which releases once
-    /// after the final handle, independently of this receiver's lifetime.
+    /// This is not a physical release callback. Clones, submissions or cached blocks can still
+    /// own the backing, and the core may drop handles without calling this method. An override
+    /// must consume the handle without freeing its live address and without assuming that this
+    /// receiver issued it. Put required cleanup in the issuing [`DeviceMemory`] owner's
+    /// destructor, which runs once after the final handle regardless of this receiver's
+    /// lifetime.
     fn deallocate(&self, handle: AllocationHandle) {
         drop(handle);
     }
 
-    /// Copies the prefix of two compatible allocations; four FFI-shaped arguments.
+    /// Copies the first `bytes` bytes of `source` into `destination`.
+    ///
+    /// The backend checks bounds and context. This is a low-level extension primitive, not
+    /// the tensor copy operation.
+    ///
+    /// # Errors
+    ///
+    /// An error, typically [`ErrorKind::Device`](crate::ErrorKind::Device), when the
+    /// allocations are incompatible or `bytes` exceeds either capacity.
     ///
     /// # Safety
-    /// Caller has exclusive destination access, initialized source bytes (or
-    /// opaque padding never observed as values), and retains both until the
-    /// returned completion establishes last access. Bounds/context are checked
-    /// by the backend. This is an unsafe extension primitive, not Tensor copy.
+    ///
+    /// The caller has exclusive access to `destination`, `source` holds initialized bytes (or
+    /// opaque padding never observed as values), and the caller keeps both allocations alive
+    /// until the returned outcome establishes the last access.
     #[allow(clippy::too_many_arguments)] // Required receiver/destination/source/extent FFI boundary.
     unsafe fn copy(
         &self,
@@ -408,52 +406,61 @@ pub unsafe trait Device: Any + fmt::Debug + Send + Sync {
         source: &AllocationHandle,
         bytes: usize,
     ) -> Result<KernelOutcome, TensorError>;
-    /// Whether `copy` can read this exact peer allocation directly. This query
-    /// inspects eligibility without reading contents or enqueuing work. False
-    /// selects pool-accounted pinned staging; errors refuse the route before
-    /// any copy. Direct access requires opt-in.
+    /// Whether `copy` can read this peer allocation directly.
+    ///
+    /// The query inspects eligibility without reading contents or enqueuing work. `false`
+    /// (the default) selects pool-accounted pinned staging; an error refuses the route before
+    /// any copy. Direct access requires opting in by returning `true`.
     fn supports_peer_copy(&self, _source: &AllocationHandle) -> Result<bool, TensorError> {
         Ok(false)
     }
 
-    /// Whether an upload can read this exact foreign pinned allocation.
-    /// This query inspects eligibility without reading contents or enqueuing work.
-    /// Host accessibility alone does not establish DMA compatibility; only
-    /// return true when `copy` accepts it.
+    /// Whether an upload can read this pinned allocation owned by another registration.
     ///
-    /// In v0.4 a declined direct peer route uses one source-owned pinned buffer
-    /// when this returns true. Otherwise core reserves a second, destination-owned
-    /// pinned buffer before downloading, waits for the download, and copies the
-    /// bytes on the CPU. Source staging retires after that CPU read; destination
-    /// staging survives the upload's last access. Both allocations share the pool
-    /// budget. A staging allocation refusal or query error precedes download,
-    /// and an error after submission never causes a route retry.
+    /// The query inspects eligibility without reading contents or enqueuing work. Host
+    /// accessibility alone does not establish DMA compatibility; return `true` only when
+    /// `copy` accepts the allocation.
     ///
-    /// Backends sharing this same registered owner already accept their own
-    /// staging. Foreign registrations/handles require this explicit opt-in.
+    /// When a direct peer route is declined, `true` lets the transfer stage through one
+    /// source-owned pinned buffer. Otherwise the core reserves a second, destination-owned
+    /// pinned buffer, waits for the download and copies the bytes on the CPU. Both buffers
+    /// share the pool budget. A staging refusal or a query error happens before the download,
+    /// and an error after submission never retries another route.
+    ///
+    /// Allocations from this same registered backend are always accepted; allocations from
+    /// other registrations require this opt-in.
     fn supports_staging_copy(&self, _source: &AllocationHandle) -> Result<bool, TensorError> {
         Ok(false)
     }
 
-    /// Whether this backend can fill dense elements of this exact dtype.
-    /// Value and empty constructors on non-CPU devices return `ErrorKind::Device`
-    /// when this capability is absent. Data-carrying constructors upload supplied values.
+    /// Whether this backend can fill dense elements of `dtype`.
+    ///
+    /// Without this capability, value and empty constructors on a non-CPU device fail with
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device); constructors that carry data upload
+    /// their values instead.
     fn supports_fill(&self, _dtype: &Dtype) -> bool {
         false
     }
 
-    /// Repeats an element encoding over exactly `bytes` of the destination prefix.
-    /// Spare capacity after that logical extent is untouched, even when it is
-    /// not divisible by the encoding width. Zero bytes is a no-op.
+    /// Repeats `encoding` over exactly the first `bytes` bytes of `destination`.
+    ///
+    /// Spare capacity after that extent is untouched, and zero bytes is a no-op. The backend
+    /// checks the context, that `encoding` is nonempty, that `bytes <= destination.capacity()`
+    /// and that `bytes` is a multiple of the encoding width, all before any access. Submitted
+    /// work owns its encoding; no borrowed encoding escapes.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Device`](crate::ErrorKind::Device) by default, because the default
+    /// implementation does not support native fill; overrides report failed checks or
+    /// submissions.
     ///
     /// # Safety
-    /// The caller has exclusive destination access and retains it through last
-    /// access. The encoding has the width and representation of a dense dtype
-    /// accepted by `supports_fill`. The backend checks context, nonempty encoding,
-    /// `bytes <= destination.capacity()` and divisibility of `bytes` by the
-    /// encoding width before any access. Submitted work owns its encoding, code
-    /// and context; no borrowed encoding escapes.
-    /// Returning Err or unwinding drains every started access, as with `copy`.
+    ///
+    /// The caller has exclusive access to `destination` and keeps it alive through the last
+    /// access. `encoding` has the width and representation of a dense dtype accepted by
+    /// [`supports_fill`](Self::supports_fill). Returning an error or unwinding drains every
+    /// started access, as with `copy`.
     #[allow(clippy::too_many_arguments)] // Receiver/destination/encoding/extent FFI boundary.
     unsafe fn fill(
         &self,
@@ -466,20 +473,30 @@ pub unsafe trait Device: Any + fmt::Debug + Send + Sync {
         ))
     }
 
-    /// Opts into predecessor-aware copy submission in this context.
-    /// Catalog construction freezes this declaration. Kernels opt in separately
-    /// through `Kernel::ACCEPTS_DEPENDENCIES`.
+    /// Whether this backend accepts predecessor dependencies on copy submission.
+    ///
+    /// Catalog construction freezes this declaration. Kernels opt in separately through
+    /// `Kernel::ACCEPTS_DEPENDENCIES`.
     fn supports_dependencies(&self) -> bool {
         false
     }
 
-    /// Copies after every predecessor succeeds; absence uses the synchronous path.
+    /// Copies after every predecessor in `dependencies` succeeds.
+    ///
+    /// The default implementation waits for each dependency and then calls
+    /// [`copy`](Self::copy).
+    ///
+    /// # Errors
+    ///
+    /// The failure of any dependency, or any error `copy` can return.
     ///
     /// # Safety
-    /// The `copy` contract applies, except source initialization follows the
-    /// dependencies. An override accepts all dependencies before any access,
-    /// propagates predecessor failure without reading invalid data, and retains
-    /// dependencies through last access. Different streams are never implicitly ordered.
+    ///
+    /// The contract of [`copy`](Self::copy) applies, except that the source is initialized
+    /// once the dependencies complete. An override accepts all dependencies before any access,
+    /// propagates a predecessor's failure without reading invalid data, and keeps the
+    /// dependencies alive through the last access. Different streams are never implicitly
+    /// ordered.
     unsafe fn copy_after(
         &self,
         (destination, source): (&mut AllocationHandle, &AllocationHandle),
@@ -493,7 +510,11 @@ pub unsafe trait Device: Any + fmt::Debug + Send + Sync {
         unsafe { self.copy(destination, source, bytes) }
     }
 
-    /// Waits for this backend's submitted work, reporting any completion failure.
+    /// Waits for this backend's submitted work to finish.
+    ///
+    /// # Errors
+    ///
+    /// The failure of any submitted work.
     fn synchronize(&self) -> Result<(), TensorError>;
 }
 

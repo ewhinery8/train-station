@@ -1,6 +1,8 @@
 //! Half-open range along one axis.
 
-/// Half-open `[start, end)` along one axis. Step is +1.
+/// Half-open range `[start, end)` along one axis, with step 1.
+///
+/// Pass it to [`Tensor::slice`](crate::Tensor::slice).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct SliceRange {
     pub(crate) start: usize,

@@ -37,16 +37,19 @@ impl<'a, S: NormStorage> NormRow<'a, S> {
         self.source.plan.reduced_extent()
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(super) const fn row(&self) -> usize {
         self.row
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(super) const fn is_packed(&self) -> bool {
         self.packed.is_some()
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(super) const fn source(&self) -> RowSource<'a> {
         self.source
@@ -261,6 +264,7 @@ impl NormOutput {
         Self(pointer)
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline]
     pub(super) const fn pointer(self) -> *mut u8 {
         self.0

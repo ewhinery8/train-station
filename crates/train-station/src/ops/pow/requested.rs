@@ -1,4 +1,4 @@
-//! Requested input gradients. F32 with both slots keeps the certified tangent kernel.
+//! Requested input gradients. F32 with both slots keeps the dedicated tangent kernel.
 //! F64, half, and both complex slots share one operand pass. One requested slot skips the
 //! other partial; F32 and complex single slots keep their existing kernels.
 

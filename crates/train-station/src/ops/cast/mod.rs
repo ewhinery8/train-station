@@ -177,8 +177,8 @@ pub(crate) fn install_cast(builder: &mut RuntimeBuilder) -> Result<(), TensorErr
 }
 
 impl Tensor {
-    /// Converts every element to `dtype`; [`CastMode::Exact`], so a value the target cannot
-    /// hold is an error. See [`Self::cast_with`].
+    /// Converts every element to `dtype` with [`CastMode::Exact`], so a value
+    /// the target cannot hold is an error. See [`Self::cast_with`].
     ///
     /// # Errors
     ///
@@ -190,28 +190,27 @@ impl Tensor {
     /// Converts every element to `dtype` under `options.mode`.
     ///
     /// F32 to F64 is exact; F64 to F32 rounds to nearest even, overflows to infinity and keeps
-    /// the sign and top payload bits of a NaN. Every other pair among the seventeen built-in
-    /// dtypes follows [`CastMode`]. Complex components round independently; real to complex
-    /// supplies imaginary `+0`. An explicit complex to real/integer cast discards the imaginary
+    /// the sign and top payload bits of a NaN. Every other pair among the built-in dtypes
+    /// follows [`CastMode`]. Complex components round independently; real to complex supplies
+    /// an imaginary part of `+0`. A complex to real or integer cast discards the imaginary
     /// component, and a cast to Bool tests both components for zero. An integer converts to a
-    /// float to nearest even (only `u128` can overflow, to infinity) and Bool reads as 0 or 1. A
-    /// float is checked against the integer's range as exact powers of two, never against
-    /// `MAX as float`, so `2147483648.0` is out of range for I32 in every mode but
-    /// [`CastMode::Saturate`].
+    /// float to nearest even (only `u128` can overflow, to infinity) and Bool reads as 0 or 1.
+    /// A float is checked against the integer's range exactly, so `2147483648.0` is out of range
+    /// for I32 in every mode but [`CastMode::Saturate`].
     ///
-    /// The result is a fresh contiguous tensor. A float result carries the gradient edge of an
-    /// real/complex conversion (the cotangent casts back, projecting onto the real component
-    /// for a real source); an integer or Bool result is not
-    /// differentiable and records no edge. The same dtype returns this handle, tracking and
-    /// storage unchanged; a descriptor that reuses the tensor's identity with another
-    /// representation is a dtype error. A failing [`CastMode::Exact`] or [`CastMode::Truncate`] conversion is
-    /// reported when the result is evaluated, naming the lowest logical index it rejects for
-    /// every worker count, and publishes nothing.
+    /// The result is a fresh contiguous tensor, except that casting to the tensor's own dtype
+    /// returns this handle unchanged. A floating result carries the gradient edge of a real or
+    /// complex conversion (the gradient casts back, projecting onto the real component for a real
+    /// source); an integer or Bool result is not differentiable and records no edge.
+    ///
+    /// The conversion is lazy: a failing [`CastMode::Exact`] or [`CastMode::Truncate`] conversion
+    /// is reported when the result is evaluated, naming the lowest logical index it rejects, and
+    /// publishes nothing.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] if `dtype` is not installed in this tensor's runtime (or conflicts
-    /// with this tensor's own identity) or no cast is installed between the two dtypes (a downstream dtype needs its own registered cast).
+    /// [`ErrorKind::Dtype`] if `dtype` is not installed in this tensor's runtime, conflicts with
+    /// this tensor's own dtype identity, or has no cast installed from this tensor's dtype.
     /// [`ErrorKind::Execution`], when the result is evaluated, for a value the mode rejects.
     pub fn cast_with(&self, dtype: &Dtype, options: CastOptions) -> Result<Self, TensorError> {
         if dtype.identity() == self.dtype().identity() {

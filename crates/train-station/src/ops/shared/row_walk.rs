@@ -8,9 +8,8 @@ use crate::layout::Layout;
 #[cfg(test)]
 use crate::ops::shared::canonical::strided_block;
 use crate::ops::shared::canonical::{BLOCK, LANES, LeafMap, fold_lanes, reduce_blocks};
-use crate::ops::shared::lanes::Lanes;
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-use crate::ops::shared::lanes::{F32x4, F32x8, F32x16};
+use crate::ops::shared::lanes::{F32x4, F32x8, F32x16, Lanes};
 use crate::ops::shared::reduction::Reduction;
 use crate::ops::shared::simd::Isa;
 

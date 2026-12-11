@@ -1,4 +1,4 @@
-//! Explicit differentiation boundaries between independent owner threads.
+//! Differentiation across threads: capture inputs, run on a worker, merge cotangents.
 
 #[cfg(test)]
 mod tests;
@@ -10,24 +10,29 @@ use crate::runtime::Runtime;
 use crate::tensor::Tensor;
 use crate::transfer::Transfer;
 
-/// Immutable boundary snapshots for differentiation on an application owner thread.
+/// Immutable snapshots of tensors for computing gradients on another thread.
 ///
-/// Numeric kernels use that owner's existing CPU admission domain. This value
-/// never schedules an arbitrary graph closure on a library numeric worker.
+/// Created by [`Tensor::gradient_work`], which also returns the [`GradientMerge`] receipt that
+/// stays on the owning thread. Send the work to a thread you own, call [`Self::run`] there, and
+/// send the resulting [`GradientBatch`] back to [`GradientMerge::backward`]. The library never
+/// schedules your closure on its own numeric workers.
 pub struct GradientWork {
     task: Arc<()>,
     inputs: Vec<Transfer>,
 }
 
-/// Returned boundary cotangents, identified by their task and capture position.
+/// Cotangents computed by [`GradientWork::run`], one per captured tensor, matched to their
+/// [`GradientMerge`] by task and capture position.
 pub struct GradientBatch {
     task: Arc<()>,
     cotangents: Vec<Option<Transfer>>,
 }
 
-/// Single-use owner receipt retaining the original source graph and generations.
+/// Single-use receipt on the owning thread that merges a worker's [`GradientBatch`] into the
+/// original graph.
 ///
-/// Dropping a receipt cancels the merge without waiting for a worker.
+/// It retains the source tensors' graph and leaf generations. Dropping it cancels the merge
+/// without waiting for a worker. It is `!Send + !Sync`.
 ///
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
@@ -60,16 +65,19 @@ struct Helper {
 }
 
 impl Tensor {
-    /// Captures immutable values and a single-use receipt for their original graph.
+    /// Captures immutable snapshots of `tensors` for another thread, with a single-use
+    /// receipt for their original graph.
     ///
-    /// Repeated positions create independent worker leaves. Merge sums their
-    /// cotangents in capture order before traversing shared owner history once.
-    /// Untracked floating inputs are permitted and have no owner gradient slot.
+    /// Repeating a tensor creates independent worker leaves; the merge sums their cotangents
+    /// in capture order before traversing the shared history once. Untracked floating inputs
+    /// are permitted and have no gradient slot on the owner.
     ///
     /// # Errors
     ///
-    /// Empty input, mixed owners, nondifferentiable dtypes, active backward, or
-    /// failure to realize an input. Stale history is checked at merge time.
+    /// [`ErrorKind::Gradient`] if `tensors` is empty, the tensors belong to different
+    /// runtimes, or a backward pass is running. [`ErrorKind::Dtype`] if a dtype is not
+    /// differentiable. Realization failures of an input. Stale history is checked at merge
+    /// time.
     pub fn gradient_work(
         tensors: &[&Tensor],
     ) -> Result<(GradientWork, GradientMerge), TensorError> {
@@ -115,16 +123,21 @@ impl Tensor {
 }
 
 impl GradientWork {
-    /// Runs an independent local graph, returning completed boundary cotangents.
+    /// Runs `body` on this thread and returns the cotangents of its output with respect to the
+    /// captured tensors.
+    ///
+    /// `body` receives one fresh leaf per captured tensor and returns a real rank-0 output,
+    /// which is differentiated on a fresh local runtime. That runtime shares the current
+    /// thread's catalog, pool and CPU client policy; graph, plan, tuning and packed caches do
+    /// not persist across runs. Side effects performed by `body` remain the caller's
+    /// responsibility. A panic in `body` unwinds without updating the receipt.
     ///
     /// # Errors
     ///
-    /// Incompatible destination catalog, closure/backward/export failure, or an
-    /// output from another owner. A panic unwinds without updating the receipt.
-    /// The fresh local owner shares the current owner's catalog, pool and CPU
-    /// client policy; graph, plan, tuning and packed caches do not persist across
-    /// runs. Explicit side effects performed by the closure remain its caller's
-    /// responsibility.
+    /// [`ErrorKind::Transfer`] if this thread's default runtime cannot receive a captured
+    /// tensor (for example a missing dtype or device), [`ErrorKind::Gradient`] if the output
+    /// belongs to another runtime or is not differentiable from a rank-0 output, and any error
+    /// returned by `body` or by realization.
     pub fn run<F>(self, body: F) -> Result<GradientBatch, TensorError>
     where
         F: FnOnce(&[Tensor]) -> Result<Tensor, TensorError>,
@@ -191,25 +204,31 @@ impl Helper {
 }
 
 impl GradientMerge {
-    /// Consumes one task's batch and performs one transactional owner pass.
+    /// Merges one worker's batch into the original graph with one backward pass.
+    ///
+    /// The pass is transactional: on failure no leaf or retained gradient is published.
     ///
     /// # Errors
     ///
-    /// Wrong task, stale graph/generation, cotangent mismatch, or VJP failure.
+    /// [`ErrorKind::Gradient`] if the batch belongs to another task, the graph or a leaf
+    /// generation is stale, or a VJP fails; [`ErrorKind::Shape`], [`ErrorKind::Dtype`] or
+    /// [`ErrorKind::Device`] if a cotangent does not match its source.
     pub fn backward(self, batch: GradientBatch) -> Result<(), TensorError> {
         Self::backward_all(vec![(self, batch)])
     }
 
-    /// Combines batches in caller order through one shared owner graph traversal.
+    /// Merges several batches, in the order given, with one shared traversal of the owner's
+    /// graph.
     ///
-    /// All task, owner and cotangent metadata is checked before starting backward.
-    /// Unused tracked captures receive typed zero seeds and participate in ordinary
-    /// backward, including graph consumption and nonfinite VJP arithmetic.
-    /// A failed pass publishes no leaf or retained gradients. Empty pairs do nothing.
+    /// All task, runtime and cotangent metadata is checked before backward starts. Tracked
+    /// captures a worker did not use receive typed zero seeds and take part in the ordinary
+    /// backward pass, including graph consumption and nonfinite VJP arithmetic. A failed pass
+    /// publishes no leaf or retained gradients. An empty `pairs` does nothing.
     ///
     /// # Errors
     ///
-    /// Mixed owners, wrong task, invalid cotangents, stale graph, or VJP failure.
+    /// As [`Self::backward`], and [`ErrorKind::Gradient`] if the receipts belong to different
+    /// runtimes.
     pub fn backward_all(pairs: Vec<(GradientMerge, GradientBatch)>) -> Result<(), TensorError> {
         let Some((first, _)) = pairs.first() else {
             return Ok(());

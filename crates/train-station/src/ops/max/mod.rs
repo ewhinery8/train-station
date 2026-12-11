@@ -23,7 +23,7 @@ use crate::ops::shared::simd::Isa;
 use crate::runtime::RuntimeBuilder;
 use crate::tensor::Tensor;
 
-/// Maximum along the axes in [`ReduceOptions`].
+/// Maximum along the axes in [`ReduceOptions`] (`torch.amax`).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Max {
     options: ReduceOptions,
@@ -52,13 +52,13 @@ const MAX: OperationIdentity = OperationIdentity {
 
 impl Max {
     #[inline]
-    /// Builds the maximum reduction with the supplied axes and output policy.
+    /// The maximum reduction with the axes, keep-dimension flag and dtype in `options`.
     pub fn new(options: ReduceOptions) -> Self {
         Self { options }
     }
 
     #[inline]
-    /// Axis, keep-dimension and output dtype policy captured by this operation.
+    /// The options this operation was built with.
     pub const fn options(&self) -> &ReduceOptions {
         &self.options
     }
@@ -144,18 +144,21 @@ pub(crate) fn install_max(builder: &mut RuntimeBuilder) -> Result<(), TensorErro
 }
 
 impl Tensor {
-    /// Maximum along `options` (`amax`, ordered CPU input).
+    /// Maximum along the axes in `options` (`torch.amax`).
     ///
-    /// Empty `dims` reduces every axis. An empty reduced domain is
-    /// [`crate::ErrorKind::Execution`] because max has no identity. A zero-element
-    /// output over a non-empty reduced extent succeeds. Ties, including signed zero, keep the first value in
-    /// row-major order of the reduced axes. The first NaN's bits are the result.
+    /// Empty `dims` reduces every axis. An empty reduced domain is an error because the maximum has
+    /// no identity; a zero-element output over a non-empty reduced extent succeeds. Ties, including
+    /// signed zero, keep the first value in row-major order of the reduced axes, and the first
+    /// NaN's bits are the result. The gradient splits the incoming gradient across ties. A dtype in
+    /// `options` is rejected.
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Execution`] for an empty reduced domain, [`crate::ErrorKind::Index`]
-    /// for an axis outside the rank, [`crate::ErrorKind::Shape`] for a duplicate axis,
-    /// or [`crate::ErrorKind::Dtype`] / [`crate::ErrorKind::Device`].
+    /// [`ErrorKind::Execution`](crate::ErrorKind::Execution) for an empty reduced domain.
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) for an axis outside the rank.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) for a duplicate axis.
+    /// [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unsupported dtype or a dtype in
+    /// `options`, [`ErrorKind::Device`](crate::ErrorKind::Device) for a non-CPU device.
     pub fn max_dims(&self, options: &ReduceOptions) -> Result<Self, TensorError> {
         options.require_no_dtype("max")?;
         self.apply(Max::new(options.clone()))

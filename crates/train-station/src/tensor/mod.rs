@@ -1,4 +1,4 @@
-//! Public tensor handle: observation, apply, and snapshot rebind.
+//! The [`Tensor`] handle, its constructors, views and host access.
 
 mod apply;
 mod construct;
@@ -27,9 +27,11 @@ pub(crate) use handle::rebind;
 mod tests;
 
 /// One reduction or normalization axis and an optional computation dtype.
+///
+/// Negative axes count from the end.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct AxisOptions {
-    /// Axis index; negative indices count from the end.
+    /// Axis index before negative-index normalization.
     pub dim: isize,
     /// Explicit computation dtype, or the operation's default when absent.
     pub dtype: Option<crate::dtype::DtypeIdentity>,
@@ -61,7 +63,7 @@ impl AxisOptions {
         self.dtype
     }
 
-    /// Axis word followed by the optional dtype suffix. Without dtype this is the legacy i64 ABI.
+    /// Encodes the axis as a little-endian `i64`, followed by the dtype identity when one is set.
     pub fn encode(self) -> Vec<u8> {
         let dtype_bytes = self
             .dtype
@@ -73,11 +75,13 @@ impl AxisOptions {
         bytes
     }
 
-    /// Decode an axis word and optional built-in dtype.
+    /// Decodes bytes produced by [`Self::encode`].
     ///
     /// # Errors
     ///
-    /// A truncated axis, an axis that cannot fit this platform, or an unknown dtype.
+    /// [`ErrorKind::Shape`](crate::ErrorKind::Shape) if the bytes are truncated,
+    /// [`ErrorKind::Index`](crate::ErrorKind::Index) if the axis does not fit this platform's
+    /// `isize`, [`ErrorKind::Dtype`](crate::ErrorKind::Dtype) for an unknown dtype.
     pub fn decode(bytes: &[u8]) -> Result<Self, crate::TensorError> {
         let Some(word) = bytes.get(..8) else {
             return Err(crate::TensorError::new(

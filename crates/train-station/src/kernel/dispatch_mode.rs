@@ -11,9 +11,10 @@ pub enum DispatchMode {
     /// Eligibility and analytical cost, with catalog priority as tie-break.
     Automatic,
     /// Require this identity for its operation; reject missing, ambiguous or ineligible matches.
-    /// Explicit compilation retains ordinary source dispatch instead of whole-region
-    /// variants, including registered generators. Required specialization fails with
-    /// [`crate::ErrorKind::Catalog`]. This policy is independent of automatic fusion.
+    /// Explicit compilation retains ordinary source dispatch instead of whole-region variants,
+    /// including registered generators. Required specialization fails with
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog). This policy is independent of automatic
+    /// fusion.
     Force {
         /// Required kernel name.
         name: String,
@@ -104,7 +105,7 @@ impl DispatchMode {
         self
     }
 
-    /// Require the configuration identity version as well as its name.
+    /// Requires the configuration identity version as well as its name.
     ///
     /// A version that is not the one the kernel enumerates is ineligible.
     #[inline]

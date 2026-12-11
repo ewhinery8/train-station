@@ -8,6 +8,7 @@ use crate::ops::shared::lanes::{F64x1, LaneMask, WideLanes, trunc_wide};
 
 /// A one-lane register's compare result is one boolean.
 impl LaneMask for bool {
+    #[cfg(any(test, target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn none() -> Self {
         false

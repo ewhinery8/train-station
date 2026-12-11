@@ -7,12 +7,14 @@
 use std::ops::Add;
 
 use crate::layout::Layout;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::Lanes;
 
 /// Pointwise map inside a canonical F32 leaf. The default pack preserves scalar math.
 pub(crate) trait LeafMap: Copy {
     fn scalar(self, value: f32) -> f32;
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, value: L) -> L {
         let mut values = [0.0f32; 16];
@@ -37,6 +39,7 @@ impl LeafMap for IdentityLeaf {
         value
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, value: L) -> L {
         value

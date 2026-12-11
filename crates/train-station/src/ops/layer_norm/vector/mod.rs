@@ -7,7 +7,9 @@
 use std::ops::Add;
 
 use crate::ops::shared::canonical::{CanonicalFloat, LANES, LANES_F64, LeafKind, reduce_blocks};
-use crate::ops::shared::lane_ops::{LaneElement, LaneOps};
+use crate::ops::shared::lane_ops::LaneElement;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::lane_ops::LaneOps;
 use crate::ops::shared::simd::CpuFeatures;
 use crate::ops::shared::simd::Isa;
 

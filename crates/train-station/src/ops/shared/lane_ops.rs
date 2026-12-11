@@ -205,6 +205,7 @@ fn scalar_canonical<T: LaneElement>(
 /// Finite and infinite lanes keep `computed`. A NaN input or result is replaced
 /// by `scalar`, because a vector mul or div may quiet a different payload than
 /// the same scalar operator.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 pub(crate) fn scalar_nan_lanes<L: LaneOps>(
     inputs: L,
@@ -244,18 +245,22 @@ where
     unsafe { L::load(output_lanes.as_ptr()) }
 }
 
-/// `f32` and `f64` NaN test used by [`scalar_nan_lanes`].
+/// `f32` and `f64` NaN test used by `scalar_nan_lanes`.
 pub(crate) trait ScalarNan: Copy {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     fn lane_zero() -> Self;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     fn is_lane_nan(self) -> bool;
 }
 
 impl ScalarNan for f32 {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn lane_zero() -> Self {
         0.0
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn is_lane_nan(self) -> bool {
         self.is_nan()
@@ -263,11 +268,13 @@ impl ScalarNan for f32 {
 }
 
 impl ScalarNan for f64 {
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn lane_zero() -> Self {
         0.0
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn is_lane_nan(self) -> bool {
         self.is_nan()

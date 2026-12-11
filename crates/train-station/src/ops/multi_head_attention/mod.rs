@@ -27,7 +27,7 @@ pub struct Projection<'a> {
 }
 
 impl<'a> Projection<'a> {
-    /// A weight with an optional bias.
+    /// A projection with the given `weight` and optional `bias`.
     #[inline]
     pub const fn new(weight: &'a Tensor, bias: Option<&'a Tensor>) -> Self {
         Self { weight, bias }
@@ -53,8 +53,9 @@ pub enum InProjection<'a> {
     },
 }
 
-/// Multi-head attention over batch-first `[B, L, E]` queries: its weights and options.
-/// Every entry also takes its operands unbatched, `[L, E]`, and then returns `[L, E]`.
+/// Multi-head attention (`torch.nn.MultiheadAttention`): the weights and options, applied
+/// to batch-first `[B, L, E]` operands. Every entry also takes unbatched `[L, E]` operands
+/// and then returns `[L, E]`.
 ///
 /// A query of head `h` scores the keys of key/value head `h · Hkv / H`, scaled by
 /// `1 / sqrt(D)` on the query, and its output row is the softmax-weighted sum of that
@@ -63,8 +64,8 @@ pub enum InProjection<'a> {
 /// Masks follow [`Tensor::scaled_dot_product_attention_with`]: a true Boolean element
 /// takes part, a float element is added to its score, and a float element of exactly
 /// negative infinity excludes its pair. An excluded pair is never read: no output or
-/// gradient depends on what its key, value or score hold. `torch.nn.MultiheadAttention`
-/// uses the reverse Boolean convention, so a mask ported from it must be inverted.
+/// gradient depends on what its key, value or score hold. PyTorch's version uses the
+/// reverse Boolean convention, so a mask ported from it must be inverted.
 #[derive(Clone, Copy, Debug)]
 pub struct MultiHeadAttention<'a> {
     input: InProjection<'a>,
@@ -101,22 +102,25 @@ impl<'a> MultiHeadAttention<'a> {
         self
     }
 
-    /// A Boolean or float mask that broadcasts, right-aligned, to `[B, H, L, S]`.
+    /// Sets the attention mask: a Boolean or float tensor that broadcasts, right-aligned, to
+    /// `[B, H, L, S]`.
     #[inline]
     pub const fn with_mask(mut self, mask: Option<&'a Tensor>) -> Self {
         self.mask = mask;
         self
     }
 
-    /// A Boolean `[B, S]` mask whose true elements mark real keys; a false key is
-    /// excluded from every query of its sequence. `[S]` serves unbatched operands.
+    /// Sets the key mask: a Boolean `[B, S]` tensor whose true elements mark real keys. A
+    /// false key is excluded from every query of its sequence. `[S]` serves unbatched
+    /// operands.
     #[inline]
     pub const fn with_key_mask(mut self, key_mask: Option<&'a Tensor>) -> Self {
         self.key_mask = key_mask;
         self
     }
 
-    /// Whether key `s` is excluded from query `l` when `s > l`, composed with the masks.
+    /// Causal attention: key `s` is excluded from query `l` when `s > l`, in addition to the
+    /// masks.
     #[inline]
     pub const fn with_causal(mut self, causal: bool) -> Self {
         self.causal = causal;
@@ -159,7 +163,7 @@ impl<'a> MultiHeadAttention<'a> {
         self.key_mask
     }
 
-    /// Whether later keys are excluded.
+    /// Whether keys after the query are excluded.
     #[inline]
     pub const fn causal(&self) -> bool {
         self.causal

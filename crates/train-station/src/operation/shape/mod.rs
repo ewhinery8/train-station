@@ -17,7 +17,7 @@ use crate::ops::shared::small::Small;
 /// overflow through a nonempty intermediate shape.
 ///
 /// # Errors
-/// Incompatible axes or a nonempty logical element count that overflows (`Shape`).
+/// [`ErrorKind::Shape`] for incompatible axes or a nonempty logical element count that overflows.
 pub fn broadcast_shapes(shapes: &[&[usize]]) -> Result<Vec<usize>, TensorError> {
     let rank = shapes.iter().map(|shape| shape.len()).max().unwrap_or(0);
     let mut output = vec![1; rank];
@@ -25,10 +25,10 @@ pub fn broadcast_shapes(shapes: &[&[usize]]) -> Result<Vec<usize>, TensorError> 
     Ok(output)
 }
 
-/// Resolve one aligned broadcast axis.
+/// Resolves one aligned broadcast axis.
 ///
 /// # Errors
-/// `Shape` unless the extents are equal or one is a singleton.
+/// [`ErrorKind::Shape`] unless the extents are equal or one is a singleton.
 #[inline]
 pub fn broadcast_dim(left: usize, right: usize) -> Result<usize, TensorError> {
     if left == right || right == 1 {
@@ -53,10 +53,10 @@ pub fn fits_target(shape: &[usize], target: &[usize]) -> bool {
             .all(|(&input, &output)| input == output || input == 1)
 }
 
-/// Wrap a negative dimension once. Scalars accept dimension `0` or `-1`.
+/// Wraps a negative dimension once. Scalars accept dimension `0` or `-1`.
 ///
 /// # Errors
-/// `Index` for a dimension outside `[-max(rank, 1), max(rank, 1))`.
+/// [`ErrorKind::Index`] for a dimension outside `[-max(rank, 1), max(rank, 1))`.
 #[inline]
 pub fn wrap_dim(dim: isize, rank: usize) -> Result<usize, TensorError> {
     crate::layout::wrap_dim_for("wrap_dim", dim, rank)
@@ -70,11 +70,11 @@ pub fn is_valid_shape(shape: &[usize], element_stride: usize) -> bool {
     Layout::from_shape(shape, element_stride).is_ok()
 }
 
-/// Validate a normalization's trailing and affine shapes and return its output shape.
+/// Validates a normalization's trailing and affine shapes and return its output shape.
 /// Affine operands, when present, must equal `normalized_shape` exactly.
 ///
 /// # Errors
-/// `Shape` for an empty, overflowing or mismatching normalized shape or affine shape.
+/// [`ErrorKind::Shape`] for an empty, overflowing or mismatching normalized shape or affine shape.
 pub fn normalization_shape<'a, 'b>(
     input: &'a [usize],
     normalized_shape: &[usize],
@@ -103,12 +103,13 @@ pub fn normalization_shape<'a, 'b>(
     Ok(input)
 }
 
-/// Resolve attention output geometry, independent of dtype and storage.
+/// Resolves attention output geometry, independent of dtype and storage.
 /// The empty value/query boundary keeps the query prefix and ignores contraction,
 /// mask and GQA geometry, as the public attention operation does.
 ///
 /// # Errors
-/// `Shape` for invalid ranks, contraction, head divisibility, batch broadcast or mask shape.
+/// [`ErrorKind::Shape`] for invalid ranks, contraction, head divisibility, batch broadcast or mask
+/// shape.
 pub fn attention_shape(
     operands: (&[usize], &[usize], &[usize]),
     mask: Option<&[usize]>,

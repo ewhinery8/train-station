@@ -7,10 +7,9 @@ use crate::{
 /// The keys and values of the positions decoded so far, `[B, Hkv, capacity, D]` each, in
 /// host memory, detached from gradient tracking.
 ///
-/// The keys are stored depth-major, `[B, Hkv, D, capacity]`: each depth lane of the held
-/// keys is a run of adjacent elements, which is what a score product sweeps and what the
-/// kernel otherwise packs its keys to. [`Self::keys`] is the transposed view of that
-/// storage. The values are stored as they are read, `[B, Hkv, capacity, D]`.
+/// The keys are stored depth-major, `[B, Hkv, D, capacity]`, so that the score product reads
+/// each depth lane as a run of adjacent elements; [`Self::keys`] is the transposed view of
+/// that storage. The values are stored as they are read, `[B, Hkv, capacity, D]`.
 ///
 /// [`Self::append`] writes new positions behind the filled ones in place: nothing is
 /// reallocated and no earlier position is copied. A full cache refuses more positions;
@@ -150,16 +149,17 @@ impl KeyValueCache {
     ///
     /// # Errors
     ///
-    /// Layout or allocation failure.
+    /// [`ErrorKind::Layout`] if the shape cannot be laid out.
+    /// [`ErrorKind::Allocation`] if the buffers cannot be allocated.
     pub fn new(shape: [usize; 4]) -> Result<Self, TensorError> {
         Self::with_options(shape, TensorOptions::new(&F32_DTYPE))
     }
 
-    /// Empty buffers in F32 or F64.
+    /// Empty buffers of the given shape in F32 or F64.
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`] for another dtype; layout or allocation failure.
+    /// [`ErrorKind::Dtype`] for another dtype. Otherwise as for [`Self::new`].
     pub fn with_options(shape: [usize; 4], options: TensorOptions) -> Result<Self, TensorError> {
         let double = wide(options.dtype)?;
         Ok(Self {
@@ -232,7 +232,7 @@ impl KeyValueCache {
     ///
     /// # Errors
     ///
-    /// Layout failure.
+    /// [`ErrorKind::Layout`] if the view cannot be formed.
     pub fn keys(&self) -> Result<Tensor, TensorError> {
         self.keys.narrow(3, 0, self.length)?.transpose(2, 3)
     }
@@ -241,7 +241,7 @@ impl KeyValueCache {
     ///
     /// # Errors
     ///
-    /// Layout failure.
+    /// [`ErrorKind::Layout`] if the view cannot be formed.
     pub fn values(&self) -> Result<Tensor, TensorError> {
         self.values.narrow(2, 0, self.length)
     }
@@ -284,9 +284,11 @@ impl KeyValueCache {
 
     /// Reallocates to hold at least `capacity` positions and moves the held ones over.
     ///
+    /// A `capacity` no larger than the current one changes nothing.
+    ///
     /// # Errors
     ///
-    /// Layout or allocation failure.
+    /// [`ErrorKind::Layout`] or [`ErrorKind::Allocation`] as for [`Self::new`].
     pub fn grow(&mut self, capacity: usize) -> Result<(), TensorError> {
         let [batch, heads, held, depth] = self.shape();
         if capacity <= held {

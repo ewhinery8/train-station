@@ -6,10 +6,10 @@ use crate::layout::{Layout, wrap_dim};
 use crate::tensor::Tensor;
 
 impl Tensor {
-    /// View that drops `dim` at `index`.
+    /// View of the entries at `index` along `dim`, with that axis dropped (`torch.select`).
     ///
-    /// Negative `index` counts from the end. The result aliases the parent
-    /// allocation. It is not a [`Tensor::slice`] or [`Tensor::narrow`].
+    /// A negative `index` counts from the end. The result aliases the parent allocation.
+    /// Unlike [`Tensor::slice`] or [`Tensor::narrow`], it removes the axis.
     ///
     /// # Errors
     ///

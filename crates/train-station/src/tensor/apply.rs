@@ -5,12 +5,16 @@ use crate::operation::{FromTensors, Operation, Promotion};
 use crate::tensor::{Tensor, rebind};
 
 impl Tensor {
-    /// Applies `operation`; pure calls follow the deferral policy; effects realize before returning.
+    /// Applies `operation` to this tensor.
+    ///
+    /// Pure operations follow the runtime's deferral policy; effects realize before
+    /// returning.
     ///
     /// # Errors
     ///
-    /// Mixed runtimes, unregistered operations, inference failure, or output
-    /// arity mismatch; effects and immediate calls also propagate realization failures.
+    /// Fails if the operands belong to different runtimes, the operation is not registered,
+    /// output inference fails, or the output arity does not match. Effects and calls under
+    /// [`crate::DeferralPolicy::immediate`] also propagate realization failures.
     pub fn apply<O: Operation>(&self, operation: O) -> Result<O::Output, TensorError>
     where
         O::Output: FromTensors,
@@ -18,12 +22,13 @@ impl Tensor {
         self.apply_inputs(operation, &[])
     }
 
-    /// Applies `operation` to this tensor followed by `others`. Effects realize immediately.
+    /// Applies `operation` to this tensor followed by `others`.
+    ///
+    /// Deferral and realization follow [`Self::apply`].
     ///
     /// # Errors
     ///
-    /// Mixed runtimes, unregistered operations, inference failure, or output
-    /// arity mismatch; effects and immediate calls also propagate realization failures.
+    /// Same as [`Self::apply`].
     pub fn apply_inputs<O: Operation>(
         &self,
         operation: O,
@@ -55,7 +60,7 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`] when the promoted dtype differs from this tensor's.
+    /// [`ErrorKind::Dtype`] when the promoted dtype differs from this tensor's.
     #[inline]
     pub(crate) fn check_inplace_dtype(
         &self,
@@ -104,10 +109,10 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Dtype`] when the promoted dtype differs from this tensor's and is not
-    /// a real float beside a real float target, a complex beside a complex target or an integer
-    /// beside an integer target; [`crate::ErrorKind::Shape`] first when the shapes do not
-    /// broadcast or the broadcast would expand this tensor, as ATen reports it before the cast.
+    /// [`ErrorKind::Dtype`] when the promoted dtype differs from this tensor's and is not a real
+    /// float beside a real float target, a complex beside a complex target or an integer beside an
+    /// integer target; [`ErrorKind::Shape`] first when the shapes do not broadcast or the broadcast
+    /// would expand this tensor, as ATen reports it before the cast.
     #[inline]
     pub(crate) fn check_inplace_cast_dtype(
         &self,
@@ -173,8 +178,8 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Shape`] when the shapes do not broadcast or the broadcast is not this
-    /// tensor's shape.
+    /// [`ErrorKind::Shape`] when the shapes do not broadcast or the broadcast is not this tensor's
+    /// shape.
     #[inline]
     pub(crate) fn check_inplace_extent(
         &self,
@@ -211,8 +216,8 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`crate::ErrorKind::Shape`] when the shapes do not broadcast or the broadcast is not this
-    /// tensor's shape, otherwise [`crate::ErrorKind::Dtype`].
+    /// [`ErrorKind::Shape`] when the shapes do not broadcast or the broadcast is not this tensor's
+    /// shape, otherwise [`ErrorKind::Dtype`].
     #[inline]
     pub(crate) fn refuse_inplace_float_quotient(
         &self,

@@ -11,12 +11,11 @@ use crate::kernel::{
 use crate::operation::{CatalogOpId, Numerics, OperationIdentity};
 use crate::runtime::{CPU_DEVICE, ProviderIdentity};
 
-/// Frozen kernel: operation, priority, provider, and the Kernel adapter.
-///
-/// Selection reads `kernel`, `features`, `priority`, `requirements` and `op_index` of every
-/// candidate on every call, so they come first and fill one cache line; the identities, read when
-/// a path is named, follow. The descriptor is cache-line aligned so the frozen table's placement
-/// in the heap does not decide how many lines a candidate touches.
+/// Frozen kernel registration: its operation, identity, provider, priority and requirements.
+// Selection reads `kernel`, `features`, `priority`, `requirements` and `op_index` of every
+// candidate on every call, so they come first and fill one cache line; the identities, read when
+// a path is named, follow. The descriptor is cache-line aligned so the frozen table's placement
+// in the heap does not decide how many lines a candidate touches.
 #[repr(C, align(64))]
 pub struct KernelDescriptor {
     pub(super) kernel: Box<dyn ErasedKernel>,
@@ -137,7 +136,7 @@ impl KernelDescriptor {
         self.requirements.0
     }
 
-    /// Input-domain hint used to partition the candidate list.
+    /// Input domain this kernel serves; a candidate-list hint, not an eligibility rule.
     #[inline]
     pub const fn domain(&self) -> KernelDomain {
         self.requirements.1

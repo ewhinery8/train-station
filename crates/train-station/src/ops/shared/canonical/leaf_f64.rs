@@ -6,9 +6,9 @@
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::arch;
-use crate::ops::shared::canonical::{
-    BLOCK_F64, LANES_F64, LeafKind, fold_lanes_f64, scalar_block_f64,
-};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+use crate::ops::shared::canonical::{BLOCK_F64, LANES_F64, fold_lanes_f64};
+use crate::ops::shared::canonical::{LeafKind, scalar_block_f64};
 
 /// Contiguous logical index `i` lives at `ptr.add(i)`.
 pub(crate) struct ContiguousLeafF64 {

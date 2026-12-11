@@ -100,6 +100,7 @@ pub trait Operation: Sized + 'static {
     /// arithmetic operation declares [`Promotion::Pairwise`].
     const PROMOTION: Promotion = Promotion::Exact;
     /// Owned semantic snapshot captured at apply; use `()` when absent.
+    ///
     /// Cloning must preserve the invocation independently of later caller changes.
     type Attributes: Clone + Send + Sync + 'static;
     /// The owned semantic snapshot this operation carries.
@@ -126,19 +127,30 @@ pub trait Operation: Sized + 'static {
     /// Public return form constructed from the inferred tensors.
     type Output;
     /// Infers the output layouts and dtypes from the attributes and input specs.
+    ///
+    /// # Errors
+    ///
+    /// Any [`TensorError`], typically [`ErrorKind::Shape`], [`ErrorKind::Dtype`] or
+    /// [`ErrorKind::Layout`] when the inputs are incompatible.
     fn infer(
         attributes: &Self::Attributes,
         inputs: &[TensorSpec<&Layout>],
     ) -> Result<InferredOutputs, TensorError>;
     /// Returns a canonical key only for a replayable semantic snapshot.
-    /// Attributes must remain applicable to fresh input contents with the same metadata.
-    /// Input-derived discovery tables must return `None`, keeping their original direct invocation outside reusable executable lowering.
+    ///
+    /// The attributes must remain applicable to fresh input contents with the same
+    /// metadata. Attributes derived from input contents (discovery tables) must return
+    /// `None`, which keeps the operation out of reusable executable lowering.
     fn key(attributes: &Self::Attributes) -> Option<OperationKey>;
 }
 
 /// Checked conversion from inferred output tensors to an operation's output form.
 pub trait FromTensors: Sized {
     /// Converts the inferred tensors, rejecting an incompatible count or form.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`] if the tensor count does not match this output form.
     fn from_tensors(tensors: Vec<Tensor>) -> Result<Self, TensorError>;
 
     #[doc(hidden)]

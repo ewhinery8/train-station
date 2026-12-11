@@ -11,7 +11,7 @@ pub enum QuarantineReason {
     Failed,
 }
 
-/// One quarantined candidate. A runtime keeps the first [`MAX_DIAGNOSTICS`] only.
+/// A candidate that tuning quarantined. A runtime keeps only the first [`MAX_DIAGNOSTICS`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct TuningDiagnostic {
     kernel: KernelIdentity,
@@ -20,7 +20,7 @@ pub struct TuningDiagnostic {
     reason: QuarantineReason,
 }
 
-/// Diagnostics a runtime retains.
+/// Number of diagnostics a runtime retains.
 pub const MAX_DIAGNOSTICS: usize = 8;
 
 impl TuningDiagnostic {
@@ -38,26 +38,26 @@ impl TuningDiagnostic {
         }
     }
 
-    #[inline]
     /// Kernel implementation whose candidate was quarantined.
+    #[inline]
     pub const fn kernel(&self) -> KernelIdentity {
         self.kernel
     }
 
+    /// Schedule of the quarantined candidate.
     #[inline]
-    /// Quarantined schedule identity.
     pub const fn configuration(&self) -> ConfigurationIdentity {
         self.configuration
     }
 
-    #[inline]
     /// Worker count of the quarantined candidate.
+    #[inline]
     pub const fn workers(&self) -> u32 {
         self.workers
     }
 
+    /// Why the candidate was excluded.
     #[inline]
-    /// Correctness or execution failure that excluded the candidate.
     pub const fn reason(&self) -> QuarantineReason {
         self.reason
     }

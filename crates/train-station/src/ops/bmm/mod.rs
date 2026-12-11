@@ -160,8 +160,9 @@ impl Tensor {
     ///
     /// # Errors
     ///
-    /// [`ErrorKind::Dtype`], [`ErrorKind::Device`], or [`ErrorKind::Shape`].
-    /// Unequal batch sizes are [`ErrorKind::Shape`]; `bmm` does not broadcast.
+    /// [`ErrorKind::Shape`] if an operand is not rank 3, the batch sizes differ (`bmm` does not
+    /// broadcast) or the contraction extents differ; [`ErrorKind::Dtype`] if the dtypes differ or
+    /// are not supported; [`ErrorKind::Device`] for a non-CPU operand.
     pub fn bmm(&self, other: &Tensor) -> Result<Self, TensorError> {
         self.apply_inputs(Bmm, &[other])
     }

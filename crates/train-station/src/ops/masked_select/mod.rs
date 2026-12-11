@@ -222,15 +222,13 @@ impl Tensor {
     /// The elements of `self` where `mask` is true, as a rank-1 tensor
     /// (`torch.masked_select`).
     ///
-    /// `self` and `mask` broadcast against each other (both may expand); the
-    /// result lists the true positions of the common shape in row-major order,
-    /// and a nonzero mask byte counts as true. `mask` must be Bool. The mask is
-    /// evaluated here, in one counting pass, to fix the result length; this is
-    /// the only input evaluated at the call, and the mask producer is a fusion
-    /// barrier. An unselected NaN or infinity is only read, never changed. The
-    /// backward pass writes the cotangent back to the selected positions of the
-    /// common shape and `+0` elsewhere, summed onto `self`'s shape if it was
-    /// broadcast.
+    /// `self` and `mask` broadcast against each other (both may expand); the result lists the true
+    /// positions of the common shape in row-major order, and a nonzero mask byte counts as true.
+    /// `mask` must be Bool. The mask is evaluated at the call, in one counting pass, to fix the
+    /// result length; it is the only input evaluated at the call, and the mask producer is a fusion
+    /// barrier. An unselected NaN or infinity is only read, never changed. The backward pass writes
+    /// the incoming gradient back to the selected positions of the common shape and `+0` elsewhere,
+    /// summed onto `self`'s shape if it was broadcast.
     ///
     /// All built-in value dtypes are supported; there is no `out=`.
     ///

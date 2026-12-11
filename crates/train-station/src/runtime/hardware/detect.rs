@@ -23,8 +23,10 @@ fn detect_platform() -> HardwareProfile {
 }
 
 impl HardwareProfile {
-    /// Reads a fresh process profile. Executor construction reuses its process cache;
-    /// [`crate::runtime::CpuExecutor::refresh_topology`] explicitly replaces that cache.
+    /// Detects the hardware profile of the process from the operating system.
+    ///
+    /// Executors reuse a cached process profile;
+    /// [`CpuExecutor::refresh_topology`](crate::CpuExecutor::refresh_topology) replaces that cache.
     pub fn detect() -> Self {
         detect_platform()
     }
@@ -49,7 +51,8 @@ impl HardwareProfile {
         Self::current_thread_affinity_cpus().unwrap_or_default()
     }
 
-    /// CPU ids allowed for the calling thread by the operating system.
+    /// Logical CPU ids the operating system allows the calling thread to run on.
+    ///
     /// Returns `None` when the platform cannot report an exact mask.
     pub fn current_thread_affinity_cpus() -> Option<Box<[u32]>> {
         #[cfg(target_os = "linux")]
@@ -63,12 +66,13 @@ impl HardwareProfile {
         }
     }
 
-    /// Set and verify the calling thread's exact CPU mask. Measurement callers
-    /// must restore the mask returned by `current_thread_affinity_cpus`.
-    /// Order and repeated IDs do not matter. Empty or unrepresentable masks are
-    /// rejected before changing affinity (this API bounds Linux IDs to below 262,144).
-    /// Returns `false` if setting or readback fails, or OS policy narrows the set;
-    /// affinity may already have changed, so callers must restore it even on failure.
+    /// Sets the calling thread's CPU mask to exactly `cpus` and verifies it.
+    ///
+    /// Order and repeated ids do not matter. An empty or unrepresentable mask (Linux ids are
+    /// limited to below 262,144) is rejected before affinity changes. Returns `false` if
+    /// setting or reading back the mask fails, or if OS policy narrows the set; affinity may
+    /// then already have changed. Callers should restore the mask previously returned by
+    /// [`Self::current_thread_affinity_cpus`], even after a failure.
     pub fn set_current_thread_affinity(cpus: &[u32]) -> bool {
         #[cfg(target_os = "linux")]
         {
@@ -189,7 +193,8 @@ impl HardwareProfile {
         self
     }
 
-    /// Formats allowed CPU identifiers as compact ranges, or `unknown` without known IDs.
+    /// Formats the allowed CPU ids as compact ranges such as `0-3,8`, or `unknown` when the ids are
+    /// not known.
     pub fn diagnostic_cpus(&self) -> String {
         if !self.cpu_ids_known() || self.allowed_cpus().is_empty() {
             return "unknown".to_string();

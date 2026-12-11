@@ -1,22 +1,21 @@
-//! Pure-Rust PTX text for strict F32 Add/Mul chains. No CUDA symbol, driver or toolkit is
-//! needed to emit; build scripts enable the core crate's `cuda` feature to call [`emit`].
+//! Pure-Rust PTX text for fused F32 Add/Mul chains. Emitting needs no CUDA driver or toolkit,
+//! so a build script can call [`emit`] (with the `cuda` feature enabled).
 //!
-//! One module holds one entry per requested vector width `N` in {1, 2, 4, 8}. A thread owns
-//! `N` consecutive elements, loads each operand once (`ld.global.nc`, eight-byte vectors for
-//! `N = 2`, 16-byte vectors for `N = 4` or `8`), runs the whole chain in registers and stores
-//! once. Every node is one explicit `add.rn.f32` or `mul.rn.f32`: the PTX ISA never
-//! contracts an operation that carries a
-//! rounding modifier, and there is no `fma`, `mad`, `.ftz` or `.approx` anywhere. After every
-//! node a branch-free repair reproduces the canonical NaN rule of the interpreted operations:
-//! the first NaN operand wins with its quiet bit set, a NaN made from non-NaN operands is
-//! `0xffc00000`.
+//! Describe a chain with [`FusedNode`]s, validate it and its launch geometry with
+//! [`FusedSpec::try_new`], then call [`emit`].
 //!
-//! Indexing is 64-bit. A thread whose first element is at or past the count exits; the one
-//! partial thread (if any) takes per-lane predicated loads and stores, so no element past
-//! the count is read or written. Width two requires eight-byte alignment; widths four and
-//! eight require 16-byte alignment. At least `N` elements must exist, and every input and
-//! output pointer must meet the alignment; otherwise the host chooses scalar execution.
-//! An exact count is an immediate and elides the exit test (and the partial path) when it divides.
+//! A module holds one entry per requested vector width (1, 2, 4 or 8). A thread handles that
+//! many consecutive elements: it loads each operand once, runs the whole chain in registers and
+//! stores once. Every node is one rounded `add.rn.f32` or `mul.rn.f32`, with no fused
+//! multiply-add, flush-to-zero or approximate arithmetic, so results are bit-identical to the
+//! ordinary F32 Add and Mul. After each node a NaN result follows the same rule as the CPU
+//! operations: the first NaN operand wins with its quiet bit set, and a NaN produced from
+//! non-NaN operands is `0xffc00000`.
+//!
+//! The element count is a launch argument ([`Count::Runtime`]) or an immediate
+//! ([`Count::Exact`]). Indexing is 64-bit and no element past the count is read or written. A
+//! width-2 entry needs 8-byte aligned operands and widths 4 and 8 need 16-byte alignment, with
+//! at least `width` elements; otherwise the caller must launch the scalar entry.
 use crate::{ErrorKind, TensorError};
 
 mod emission;
@@ -25,16 +24,17 @@ mod emission;
 pub const MAX_NODES: usize = 8;
 /// Most distinct external operands one kernel reads.
 pub const MAX_INPUTS: usize = 4;
-/// Vector widths an entry may be emitted for, in function-slot order.
+/// Vector widths an entry may be emitted for, in slot order.
 pub const WIDTHS: [u32; 4] = [1, 2, 4, 8];
-/// Largest block a module may be emitted for (the hardware limit).
+/// Largest block size a module may be emitted for (the hardware limit).
 pub const MAX_BLOCK: u32 = 1024;
-/// PTX ISA version and target architecture the text declares. The driver JITs it forward.
+/// PTX ISA version `(major, minor)` the emitted text declares.
 pub const PTX_ISA: (u32, u32) = (8, 0);
-/// The target architecture every emitted module declares.
+/// The target architecture every emitted module declares. The driver JIT-compiles the PTX
+/// forward to the installed device.
 pub const PTX_TARGET: &str = "sm_75";
 
-/// The closed operation table. Each entry is checked bitwise against the CPU bodies.
+/// The operations a fused chain can contain. Each matches the CPU operation bit for bit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum FusedOp {
     /// Strict rounded F32 addition.
@@ -43,7 +43,7 @@ pub enum FusedOp {
     Mul,
 }
 
-/// Where a node reads an operand.
+/// Where a node reads one of its operands.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Operand {
     /// External operand number `n`.
@@ -73,7 +73,8 @@ pub enum Count {
     Exact(u64),
 }
 
-/// A checked kernel family: chain, block, widths and count mode.
+/// A validated kernel family: the chain, block size, vector widths and count mode that
+/// [`emit`] turns into a PTX module.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct FusedSpec {
     nodes: Box<[FusedNode]>,
@@ -87,7 +88,7 @@ fn invalid(message: &'static str) -> TensorError {
     TensorError::new(ErrorKind::Catalog, message)
 }
 
-/// Function slot of a vector width, if it is one of [`WIDTHS`].
+/// Index of `width` in [`WIDTHS`], or `None` if it is not one of them.
 #[inline]
 pub const fn width_slot(width: u32) -> Option<usize> {
     match width {
@@ -99,7 +100,10 @@ pub const fn width_slot(width: u32) -> Option<usize> {
     }
 }
 
-/// Entry name of a vector width.
+/// Name of the kernel entry for the width in slot `slot` of [`WIDTHS`].
+///
+/// # Panics
+/// Panics if `slot` is 4 or more.
 #[inline]
 pub const fn entry_name(slot: usize) -> &'static str {
     ["fused_v1", "fused_v2", "fused_v4", "fused_v8"][slot]
@@ -132,7 +136,7 @@ pub(crate) fn binding_width(width: u32, elements: u64, pointers: &[u64]) -> u32 
 }
 
 impl FusedSpec {
-    /// `(block, widths)` is the launch geometry.
+    /// Validates a chain and its launch geometry `(block, widths)`.
     ///
     /// # Errors
     /// [`ErrorKind::Catalog`] unless the chain is a linear run of one to [`MAX_NODES`] nodes
@@ -239,7 +243,23 @@ impl FusedSpec {
     }
 }
 
-/// The PTX module text for `spec`: header and one entry per requested width.
+/// The PTX module text for `spec`: a header and one entry per requested width.
+///
+/// # Examples
+///
+/// ```
+/// use train_station::cuda::fused_ptx::{Count, FusedNode, FusedOp, FusedSpec, Operand, emit};
+///
+/// // (input0 + input1) * input2
+/// let chain = [
+///     FusedNode { op: FusedOp::Add, left: Operand::Input(0), right: Operand::Input(1) },
+///     FusedNode { op: FusedOp::Mul, left: Operand::Previous, right: Operand::Input(2) },
+/// ];
+/// let spec = FusedSpec::try_new(&chain, (256, &[1, 4]), Count::Runtime)?;
+/// let ptx = emit(&spec);
+/// assert!(ptx.contains("fused_v4"));
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 pub fn emit(spec: &FusedSpec) -> String {
     let mut text = format!(
         ".version {}.{}\n.target {PTX_TARGET}\n.address_size 64\n\n",

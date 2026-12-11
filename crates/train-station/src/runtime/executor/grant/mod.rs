@@ -7,11 +7,11 @@ use super::{
 };
 use crate::runtime::admission::clients::ClientSlot;
 
-/// Invocation-scoped worker reservation. Releases after every access ends.
+/// Worker reservation for one invocation, released after every access ends.
 ///
-/// `!Send`/`!Sync` through `executor`. Every grant lives inside a
-/// `scoped_with` frame that borrows the owning `CpuExecutor`, so the pointee
-/// outlives it without a per-grant `Arc` count.
+/// Grants are neither `Send` nor `Sync`. Every grant lives inside a
+/// [`CpuExecutor::scoped_with`](crate::CpuExecutor::scoped_with) frame, which borrows the
+/// executor and keeps it alive for the grant's lifetime.
 pub struct ExecutionGrant {
     pub(super) executor: ptr::NonNull<ExecutorState>,
     pub(super) team: usize,

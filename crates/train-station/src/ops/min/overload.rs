@@ -479,10 +479,10 @@ impl Tensor {
         Ok((values, indices.detach()))
     }
 
-    /// Full minimum (`torch.min()`); ties, including NaNs, share the cotangent equally.
+    /// Full minimum (`torch.min()`); ties, including NaNs, share the gradient equally.
     ///
-    /// Saves the input and result at their original precision. Untied CPU gradients
-    /// are positive zero, including with a nonfinite seed.
+    /// Saves the input and result at their original precision. Untied CPU gradients are positive
+    /// zero, including with a nonfinite incoming gradient.
     ///
     /// # Errors
     /// Same dtype, device and empty-domain errors as [`Self::min_dims`].

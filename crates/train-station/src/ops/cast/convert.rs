@@ -68,7 +68,10 @@ pub(super) unsafe fn convert_range(
 ) {
     let (body, direction) = kind;
     let (source, destination) = ends;
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let (count, masked) = count;
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let (count, _) = count;
 
     // SAFETY: the caller proved the spans and the ISA.
     unsafe {

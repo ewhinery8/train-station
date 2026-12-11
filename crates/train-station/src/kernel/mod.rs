@@ -26,9 +26,9 @@ pub use configuration::{
 pub(crate) use elementwise_gate::with_elementwise_gate;
 pub(crate) use matmul_blocking::gemm_scratch_bytes_for;
 pub use matmul_blocking::{MatmulBlocking, PartitionMode};
-pub(crate) use matmul_whole::{
-    ACROSS_ROWS, COLUMN_BLOCK_BYTES, TileFeed, WholeShape, across_rows, feed_packs,
-};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+pub(crate) use matmul_whole::ACROSS_ROWS;
+pub(crate) use matmul_whole::{COLUMN_BLOCK_BYTES, TileFeed, WholeShape, across_rows, feed_packs};
 
 mod call;
 mod catalog;

@@ -62,17 +62,20 @@ impl<'a> TileCall<'a> {
 
 /// Optional block implementation of the complete registered operation.
 ///
-/// Supplying this through unsafe `Kernel` registration promises pure independent
-/// elements, identical IEEE roundings, and the lowest content-failure index in
-/// the block. Successful calls initialize the entire output through its
-/// `MaybeUninit` capability. Representable content errors have ordinary kind
-/// `ErrorKind::Execution` and text `label at index N`; other error policies must
-/// decline. It may not inspect global shapes, effects, uninitialized bytes, or
-/// other blocks. All inputs have
-/// the output's length. The metadata predicate must decline unsupported semantics.
-/// `supports` must admit only host-native packed F32 with aligned offsets and
-/// equal shapes; it must decline other storage domains and callbacks/effects.
-/// F32 is this interpreter's initial storage domain; other dtypes remain opaque.
+/// Supplying this through unsafe [`Kernel`](crate::Kernel) registration promises:
+///
+/// - Elements are pure and independent, with the same IEEE roundings as the ordinary
+///   operation.
+/// - A failing block reports the lowest failing index. Representable content errors
+///   have kind [`ErrorKind::Execution`](crate::ErrorKind::Execution) and text
+///   `label at index N`; other error policies must decline.
+/// - A successful call initializes the entire output through its `MaybeUninit` slice.
+/// - The body never inspects global shapes, effects, uninitialized bytes or other
+///   blocks. All inputs have the output's length.
+///
+/// `supports` must admit only host-native packed F32 with aligned offsets and equal
+/// shapes, and decline other storage domains, callbacks and effects. F32 is the only
+/// dtype with block execution; other dtypes use the ordinary kernel body.
 pub struct TileImplementation<A> {
     /// Admits only metadata signatures implementing this block body's full semantics.
     pub supports: fn(&A, KernelSignature<'_>) -> bool,
@@ -82,8 +85,9 @@ pub struct TileImplementation<A> {
     pub pair: Option<TilePairImplementation<A>>,
 }
 
-/// Exact same-kernel composition with two independent attribute snapshots.
-/// `supports` admits only content-total pairs; `run` initializes the whole output.
+/// Exact composition of the same kernel applied twice, with two independent attribute
+/// snapshots. `supports` admits only content-total pairs; `run` initializes the whole
+/// output.
 pub struct TilePairImplementation<A> {
     /// Admits attribute pairs for which both operations are content-total.
     pub supports: fn(&A, &A) -> bool,

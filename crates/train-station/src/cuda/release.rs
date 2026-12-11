@@ -1,8 +1,11 @@
-//! Bounded diagnostics for backing whose physical release was not confirmed.
+//! Diagnostics for device memory whose release was not confirmed.
 
 use crate::MemoryKind;
 
-/// Original native facts of one unconfirmed release. No failed free is retried.
+/// One device-memory release the driver did not confirm. A failed release is never retried.
+///
+/// Read the records with
+/// [`CudaProvider::release_failures`](crate::cuda::CudaProvider::release_failures).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct ReleaseFailure {
     pub(crate) operation: &'static str,
@@ -14,31 +17,31 @@ pub struct ReleaseFailure {
 
 impl ReleaseFailure {
     #[inline]
-    /// Native release operation that failed.
+    /// Name of the driver release call that failed.
     pub const fn operation(self) -> &'static str {
         self.operation
     }
 
     #[inline]
-    /// Original native allocation address.
+    /// Address of the allocation.
     pub const fn address(self) -> usize {
         self.address
     }
 
     #[inline]
-    /// Original backing charge in bytes.
+    /// Size of the allocation in bytes.
     pub const fn bytes(self) -> usize {
         self.bytes
     }
 
     #[inline]
-    /// Memory kind of the original backing.
+    /// Memory kind of the allocation.
     pub const fn kind(self) -> MemoryKind {
         self.kind
     }
 
     #[inline]
-    /// Native failure status returned by the release operation.
+    /// Driver status code the release call returned.
     pub const fn status(self) -> i32 {
         self.status
     }

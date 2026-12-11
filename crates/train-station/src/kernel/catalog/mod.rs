@@ -20,6 +20,11 @@ impl RuntimeBuilder {
     ///
     /// Ambiguous names fail without changing any descriptor. Use
     /// [`Self::register_kernel_with_features`] for scoped registration.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Catalog`](crate::ErrorKind::Catalog) if `identity` is not registered or matches
+    /// more than one kernel.
     pub fn label_kernel_feature(
         &mut self,
         identity: KernelIdentity,
@@ -43,13 +48,13 @@ impl RuntimeBuilder {
         Ok(())
     }
 
-    /// Highest-priority eligible selection, or an exact forced identity.
+    /// Sets how the runtime chooses among registered kernels.
     pub fn dispatch_mode(mut self, mode: DispatchMode) -> Self {
         self.dispatch_mode = mode;
         self
     }
 
-    /// Frozen numerical permissions captured with every invocation.
+    /// Sets the numerical permissions captured with every invocation.
     pub fn numerics(mut self, numerics: Numerics) -> Self {
         self.numerics = numerics;
         self
@@ -71,7 +76,10 @@ impl Catalog {
         &self.kernels
     }
 
-    /// Eligible kernel after configuration cost ranking (priority is the tie-break).
+    /// Kernel this catalog's [`DispatchMode`] selects for `operation` and `signature`, or
+    /// `None` if none is eligible.
+    ///
+    /// Automatic mode picks the lowest configuration cost, with priority as the tie-break.
     pub fn lookup_kernel<O: Operation>(
         &self,
         operation: &O,
