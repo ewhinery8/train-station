@@ -5,7 +5,7 @@
 //! POOLING (the equivalent of an allocator cache: backing and ready-cache bounds, idle trim,
 //! `memory_stats`). A short last step covers the forward deferral policy. Every figure printed is
 //! a limit, a count or a pool charge; none is a time and none is process RSS.
-//! See `docs/tutorials/basics/runtime_configuration.md`.
+//! See `docs/getting-started.md#runtime-configuration`.
 use std::sync::Arc;
 
 use train_station::{

@@ -2,7 +2,7 @@
 shards of a batch, and inference without gradients. No timing is measured.
 
 PyTorch twin of `crates/train-station-examples/src/bin/runtime_and_performance/threads.rs`
-(guide: `docs/tutorials/runtime_and_performance/threads.md`).
+(guide: `docs/performance.md#threads`).
 
 Run: `.venv/bin/python crates/train-station-examples/pytorch/runtime_and_performance/threads.py
 [--output DIRECTORY]`. The default output is `<temp>/train-station-examples/threads/pytorch`.

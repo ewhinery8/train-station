@@ -2,7 +2,7 @@
 //! struct of layers plus a `forward` method; its parameters live in one `Parameters` and
 //! the layers hold only `Param` handles. This program writes one small model by hand, then builds
 //! an `Mlp`, a `Cnn`, a `Gru` and a one-block `Transformer` from the shared layers and runs one
-//! forward and one backward pass of each. Guide: `docs/tutorials/models_and_training/models.md`.
+//! forward and one backward pass of each. Guide: `docs/training.md#models`.
 use train_station::{Tensor, TensorError};
 use train_station_examples::data::Stream;
 use train_station_examples::layers::Activation;

@@ -8,7 +8,7 @@ you can only read what it contains. This twin shows the closest honest equivalen
 steps with none ("PyTorch: no equivalent, closest is X").
 
 Rust program: crates/train-station-examples/src/bin/basics/cargo_features.rs
-Guide:        docs/tutorials/basics/cargo_features.md
+Guide:        docs/getting-started.md#cargo-features
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/cargo_features.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

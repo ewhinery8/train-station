@@ -5,7 +5,7 @@ problem (minimize `sum(w^2)` from `w = [1, -2]`), then shows gradient accumulati
 global-norm clipping.
 
 Rust program: crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs
-Guide:        docs/tutorials/models_and_training/losses_and_optimizers.md
+Guide:        docs/training.md#losses-and-optimizers
 Run:          .venv/bin/python \
                 crates/train-station-examples/pytorch/models_and_training/losses_and_optimizers.py \
                 [--output DIR]   (default: <temp>/train-station-examples/losses_and_optimizers/pytorch)

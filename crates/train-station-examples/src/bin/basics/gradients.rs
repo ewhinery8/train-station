@@ -2,7 +2,7 @@
 //! shows both workflows side by side. Training: leaves, `backward`, accumulation, retained
 //! history, `detach`, a safe parameter update and higher-order gradients. Inference: `no_grad`
 //! versus `detach`, what each records, and what recording costs in live memory.
-//! Guide: `docs/tutorials/basics/gradients.md`.
+//! Guide: `docs/getting-started.md#gradients`.
 use train_station::{
     BackwardOptions, GradientOptions, Tensor, default_runtime, enable_grad, is_grad_enabled,
     no_grad,

@@ -7,7 +7,7 @@ replay buffer, a slowly averaged target network and a decaying epsilon. It ends 
 128 held-out episodes, that the policy reaches a share of the exact optimum's return.
 
 Rust program: crates/train-station-examples/src/bin/reinforcement_learning/dqn.rs
-Guide:        docs/tutorials/reinforcement_learning/dqn.md
+Guide:        docs/reinforcement-learning.md#dqn
 Run:          .venv/bin/python crates/train-station-examples/pytorch/reinforcement_learning/dqn.py \
                 [--preset tiny|small|volume] [--seed N] [--threads N] [--output DIR]
               (output default: <temp>/train-station-examples/dqn/pytorch)

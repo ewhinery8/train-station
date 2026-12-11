@@ -4,7 +4,7 @@
 //! path), and why a feature never changes a result. The last step separates the build baseline
 //! (set by `RUSTFLAGS`) from the CPU features the library detects at run time. Run it under
 //! different Cargo invocations and compare. No figure is a time.
-//! See `docs/tutorials/basics/cargo_features.md`.
+//! See `docs/getting-started.md#cargo-features`.
 use std::sync::Arc;
 
 use train_station::io::{ArchiveOptions, LoadContext, TensorIo};

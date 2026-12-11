@@ -1,7 +1,7 @@
 //! You have a few numbers and want to know how Tensors behave: how to create them, read their
 //! shape and dtype, slice and combine them, reduce them, pick elements by index or mask, change
 //! dtype, move between devices, draw replayable random values, and what a mistake looks like.
-//! Every step prints what it did. Guide: `docs/tutorials/basics/tensors.md`.
+//! Every step prints what it did. Guide: `docs/getting-started.md#tensors`.
 use train_station::{
     Arange, BuiltinCpuProvider, CastMode, CastOptions, Distribution, F64_DTYPE, GeneratorState,
     I64_DTYPE, IndexSpec, ReduceOptions, Runtime, Tensor, default_runtime,

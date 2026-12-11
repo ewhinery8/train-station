@@ -3,7 +3,7 @@
 //! map, drives it with a scripted controller, compares sparse and dense rewards, shows episode
 //! ends and auto-reset, checks determinism and prints the random and scripted baselines next to
 //! the best possible score (an exact optimum, or a certified bound with a reference policy).
-//! Run `--preset tiny|small|volume`; guide: `docs/tutorials/reinforcement_learning/environments.md`.
+//! Run `--preset tiny|small|volume`; guide: `docs/reinforcement-learning.md#environments`.
 use train_station::{Bool, Tensor};
 use train_station_examples::data::{Stream, bits};
 use train_station_examples::rl::config::{ActionMode, Config, Preset, RewardMode, WORLD_SEED};

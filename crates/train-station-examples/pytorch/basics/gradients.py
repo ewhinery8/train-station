@@ -6,7 +6,7 @@ safe parameter update and higher-order gradients. Inference: `no_grad` versus `d
 records, and what recording costs. Steps and prints mirror the Rust program.
 
 Rust program: crates/train-station-examples/src/bin/basics/gradients.rs
-Guide:        docs/tutorials/basics/gradients.md
+Guide:        docs/getting-started.md#gradients
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/gradients.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

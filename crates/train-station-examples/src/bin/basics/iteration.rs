@@ -1,7 +1,7 @@
 //! You have a batch of samples or a sequence of time steps and want to loop over it in plain
 //! Rust. `Tensor::iter` and `Tensor::iter_axis` yield views that copy no data, differentiate
 //! when the source is tracked, and `collect_tensor` stacks the results back into one Tensor.
-//! Guide: `docs/tutorials/basics/iteration.md`.
+//! Guide: `docs/getting-started.md#iteration`.
 use train_station::{Tensor, TensorIteratorExt};
 use train_station_examples::{Arguments, ExampleError, Report, ensure, fixed, say};
 

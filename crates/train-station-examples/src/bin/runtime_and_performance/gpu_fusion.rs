@@ -2,7 +2,7 @@
 //! memory and read back: one fused kernel computes the whole chain. For deployment you also
 //! want the generated PTX (the GPU's assembly text) built ahead of time, so the serving process
 //! never emits code. Needs the `cuda` feature; without a CUDA device the program says so and
-//! succeeds. See `docs/tutorials/runtime_and_performance/gpu_fusion.md`.
+//! succeeds. See `docs/performance.md#gpu-fusion`.
 use std::path::Path;
 use std::sync::Arc;
 

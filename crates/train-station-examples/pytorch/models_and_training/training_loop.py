@@ -7,7 +7,7 @@ all four. The run ends by proving, on a held-out test set no step trained on or 
 the model learned: an accuracy bar and a margin over the untrained model, else it fails.
 
 Rust program: crates/train-station-examples/src/bin/models_and_training/training_loop.rs
-Guide:        docs/tutorials/models_and_training/training_loop.md
+Guide:        docs/training.md#training-loop
 Run:          .venv/bin/python crates/train-station-examples/pytorch/models_and_training/training_loop.py \
                 [--model mlp|cnn|gru|transformer] [--output DIR] [--seed-offset N]
               (output default: <temp>/train-station-examples/training_loop/pytorch; `--seed-offset`

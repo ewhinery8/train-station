@@ -1,4 +1,4 @@
-# The PyTorch comparator environment, installed into .venv/ (see ../README.md, "Reproduce the Python environment").
+# The PyTorch comparator environment, installed into .venv/ (see docs/validation.md, "Python environment").
 # The Python worker accepts exactly this torch build (python/provenance.py); it is the build that
 # matches the LibTorch in libtorch/. numpy silences torch's missing-NumPy warning on stderr.
 --extra-index-url https://download.pytorch.org/whl/cu132

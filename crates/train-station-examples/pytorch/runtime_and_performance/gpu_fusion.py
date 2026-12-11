@@ -4,7 +4,7 @@ code ahead of time so the serving process never emits any. Without a CUDA device
 so and succeeds.
 
 PyTorch twin of `crates/train-station-examples/src/bin/runtime_and_performance/gpu_fusion.rs`
-(guide: `docs/tutorials/runtime_and_performance/gpu_fusion.md`).
+(guide: `docs/performance.md#gpu-fusion`).
 
 Run: `.venv/bin/python crates/train-station-examples/pytorch/runtime_and_performance/gpu_fusion.py
 [--output DIRECTORY]`. The default output is `<temp>/train-station-examples/gpu_fusion/pytorch`.

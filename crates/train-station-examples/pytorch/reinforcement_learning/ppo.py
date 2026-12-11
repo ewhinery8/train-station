@@ -8,7 +8,7 @@ Gaussian policy; `--lambda` sets GAE's smoothing. The run ends in a check that t
 reaches a share of the optimum.
 
 Rust program: crates/train-station-examples/src/bin/reinforcement_learning/ppo.rs
-Guide:        docs/tutorials/reinforcement_learning/ppo.md
+Guide:        docs/reinforcement-learning.md#ppo
 Run:          .venv/bin/python crates/train-station-examples/pytorch/reinforcement_learning/ppo.py \
                 [--actions discrete|continuous] [--preset tiny|small|volume] [--lambda 0.95] \
                 [--seed 1] [--output DIR]

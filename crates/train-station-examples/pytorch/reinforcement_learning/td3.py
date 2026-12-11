@@ -6,7 +6,7 @@ also set against the best the world allows, and the run ends by checking that th
 came near the optimum on held-out episodes.
 
 Rust program: crates/train-station-examples/src/bin/reinforcement_learning/td3.rs
-Guide:        docs/tutorials/reinforcement_learning/td3.md
+Guide:        docs/reinforcement-learning.md#td3
 Run:          .venv/bin/python crates/train-station-examples/pytorch/reinforcement_learning/td3.py \
                 [--preset tiny|small|volume] [--seed N] [--threads N] [--output DIR]
               (output default: <temp>/train-station-examples/td3/pytorch)

@@ -4,7 +4,7 @@ A model is a hand-written `nn.Module` of three layers (step 1), then an MLP, a C
 one-block Transformer, each with a generated task and one cross-entropy backward pass.
 
 Rust program: crates/train-station-examples/src/bin/models_and_training/models.rs
-Guide:        docs/tutorials/models_and_training/models.md
+Guide:        docs/training.md#models
 Run:          .venv/bin/python crates/train-station-examples/pytorch/models_and_training/models.py
               [--output DIR]   (default: <temp>/train-station-examples/models/pytorch)
 

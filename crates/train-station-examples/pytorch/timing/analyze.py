@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Read $TIMING_SCRATCH/results.jsonl; rewrite docs/tutorials/timing_comparison.csv and write the
-markdown tables for the timing document to $TIMING_SCRATCH/tables.md."""
+"""Read $TIMING_SCRATCH/results.jsonl; rewrite docs/timing-comparison.csv and write the full
+markdown tables, the source of the summary in docs/performance.md, to $TIMING_SCRATCH/tables.md."""
 
 import csv
 import json
@@ -59,7 +59,7 @@ for r in rows:
     r["counted"] = counted(r)
 
 # CSV
-with open(f"{ROOT}/docs/tutorials/timing_comparison.csv", "w", newline="") as handle:
+with open(f"{ROOT}/docs/timing-comparison.csv", "w", newline="") as handle:
     w = csv.writer(handle)
     w.writerow(
         [

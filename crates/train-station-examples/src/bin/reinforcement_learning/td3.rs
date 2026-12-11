@@ -7,7 +7,7 @@
 //! Every score is also set against the best the world allows (its optimum, see `rl::optimum`).
 //! `--preset tiny|small|volume` picks the world (default small). The run ends by checking that
 //! the trained actor came near the optimum on held-out episodes. Guide:
-//! `docs/tutorials/reinforcement_learning/td3.md`.
+//! `docs/reinforcement-learning.md#td3`.
 use std::time::Instant;
 use train_station::{GradientOptions, Tensor, no_grad};
 use train_station_examples::data::Stream;

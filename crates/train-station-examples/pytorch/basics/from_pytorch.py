@@ -8,7 +8,7 @@ it (`ours:`, text only: it is not executed here). Where PyTorch behaves differen
 line shows the difference and the step's `ensure` checks the PyTorch behaviour.
 
 Rust program: crates/train-station-examples/src/bin/basics/from_pytorch.rs
-Guide:        docs/tutorials/basics/from_pytorch.md
+Guide:        docs/getting-started.md#coming-from-pytorch
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/from_pytorch.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

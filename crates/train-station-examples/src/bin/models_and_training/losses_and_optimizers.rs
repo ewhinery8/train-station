@@ -2,7 +2,7 @@
 //! optimizers are ordinary functions and structs over Tensors here, not framework classes: this
 //! program computes the common losses with hand-checkable numbers, runs five optimizers on the
 //! same tiny problem, then shows gradient accumulation and global-norm clipping.
-//! Guide: `docs/tutorials/models_and_training/losses_and_optimizers.md`.
+//! Guide: `docs/training.md#losses-and-optimizers`.
 use train_station::{Tensor, TensorError};
 use train_station_examples::losses::{
     bce_with_logits_loss, cosine_loss, cross_entropy, huber_loss, kl_div_loss, l1_loss, mse_loss,

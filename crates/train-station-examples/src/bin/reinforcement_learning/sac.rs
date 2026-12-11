@@ -6,7 +6,7 @@
 //! that randomness at a target. `--preset small|volume|tiny` picks the world (default small).
 //! The run ends by checking the trained policy against the environment's optimum on held-out
 //! episodes. Run with `cargo run --release -p train-station-examples --bin sac`.
-//! Guide: `docs/tutorials/reinforcement_learning/sac.md`.
+//! Guide: `docs/reinforcement-learning.md#sac`.
 use std::time::Instant;
 
 use train_station::Tensor;

@@ -6,7 +6,7 @@
 //! averaged target network and a decaying epsilon. It ends by checking, on held-out episodes,
 //! that the policy really learned. `--preset tiny|small|volume` picks the world (default tiny).
 //! Run with `cargo run --release -p train-station-examples --bin dqn`.
-//! Guide: `docs/tutorials/reinforcement_learning/dqn.md`.
+//! Guide: `docs/reinforcement-learning.md#dqn`.
 use std::time::Instant;
 
 use train_station::{IntegerRange, ReduceOptions, Tensor, no_grad};

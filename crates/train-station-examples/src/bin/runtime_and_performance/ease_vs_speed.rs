@@ -5,7 +5,7 @@
 //! runtime configured as `runtime_configuration` describes. Timing depends on the machine and the
 //! build profile, and nothing asserts on it. The block is `[64, 256]` rows through a 256 -> 512 -> 256
 //! feed forward.
-//! See `docs/tutorials/runtime_and_performance/ease_vs_speed.md`.
+//! See `docs/performance.md#ease-versus-speed`.
 use std::sync::Arc;
 use std::time::Instant;
 

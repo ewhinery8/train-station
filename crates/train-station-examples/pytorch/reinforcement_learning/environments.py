@@ -6,7 +6,7 @@ fixes everything, and prints the random and scripted baselines next to the best 
 exact optimum for `tiny`, a certified bound plus a reference policy for `small` and `volume`).
 
 Rust program: crates/train-station-examples/src/bin/reinforcement_learning/environments.rs
-Guide:        docs/tutorials/reinforcement_learning/environments.md
+Guide:        docs/reinforcement-learning.md#environments
 Run:          .venv/bin/python crates/train-station-examples/pytorch/reinforcement_learning/environments.py \
                 [--preset tiny|small|volume] [--output DIR]
               (output default: <temp>/train-station-examples/environments/pytorch)

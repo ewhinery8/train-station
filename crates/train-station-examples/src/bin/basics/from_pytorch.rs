@@ -2,7 +2,7 @@
 //! the working Train Station code and its result: creation and dtypes, views and copy-on-write,
 //! explicit random keys, in-place versus out-of-place, GradTrack, plain-struct models,
 //! deferred execution and fusion, threads and devices, saving and loading.
-//! Guide: `docs/tutorials/basics/from_pytorch.md`.
+//! Guide: `docs/getting-started.md#coming-from-pytorch`.
 use std::fs;
 use std::path::Path;
 use std::thread;

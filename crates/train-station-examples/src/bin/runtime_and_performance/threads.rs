@@ -4,7 +4,7 @@
 //! crossing, as `GradientWork` and `GradientBatch`. Three cases on plain `std::thread` and
 //! `std::sync::mpsc`: a loader feeding a trainer, data-parallel training and inference without
 //! gradients. No timing is measured.
-//! See `docs/tutorials/runtime_and_performance/threads.md`.
+//! See `docs/performance.md#threads`.
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 

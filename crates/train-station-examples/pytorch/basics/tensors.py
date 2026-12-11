@@ -6,7 +6,7 @@ between devices, draw replayable random values, and what a mistake looks like. E
 what it did, with the same `step N:` lines as the Rust program.
 
 Rust program: crates/train-station-examples/src/bin/basics/tensors.rs
-Guide:        docs/tutorials/basics/tensors.md
+Guide:        docs/getting-started.md#tensors
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/tensors.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

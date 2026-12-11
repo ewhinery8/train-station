@@ -8,7 +8,7 @@ commands, and a temperature that is learned, not tuned, to hold that randomness 
 run ends by checking the trained policy against the environment's optimum on held-out episodes.
 
 Rust program: crates/train-station-examples/src/bin/reinforcement_learning/sac.rs
-Guide:        docs/tutorials/reinforcement_learning/sac.md
+Guide:        docs/reinforcement-learning.md#sac
 Run:          .venv/bin/python crates/train-station-examples/pytorch/reinforcement_learning/sac.py \
                 [--preset small|volume|tiny] [--seed N] [--threads N] [--output DIR]
               (output default: <temp>/train-station-examples/sac/pytorch)

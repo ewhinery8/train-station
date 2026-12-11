@@ -5,7 +5,7 @@
 //! throwing it away. `--actions discrete|continuous` picks a categorical or a Gaussian policy;
 //! `--lambda` sets GAE's smoothing, `--preset` and `--output` work as in the other programs. The
 //! run ends in a check that the trained policy reaches a share of the optimum. Guide:
-//! `docs/tutorials/reinforcement_learning/ppo.md`.
+//! `docs/reinforcement-learning.md#ppo`.
 use std::time::Instant;
 
 use train_station::Tensor;

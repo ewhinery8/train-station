@@ -6,7 +6,7 @@ tracked; `torch.stack` collects the results back into one Tensor. The steps and 
 Rust program.
 
 Rust program: crates/train-station-examples/src/bin/basics/iteration.rs
-Guide:        docs/tutorials/basics/iteration.md
+Guide:        docs/getting-started.md#iteration
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/iteration.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

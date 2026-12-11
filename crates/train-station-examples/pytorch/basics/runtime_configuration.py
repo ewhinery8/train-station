@@ -7,7 +7,7 @@ step runs the closest equivalent and marks what has none ("PyTorch: no equivalen
 Every figure printed is a limit, a count or an allocator figure; none is a time and none is RSS.
 
 Rust program: crates/train-station-examples/src/bin/basics/runtime_configuration.rs
-Guide:        docs/tutorials/basics/runtime_configuration.md
+Guide:        docs/getting-started.md#runtime-configuration
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/runtime_configuration.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:

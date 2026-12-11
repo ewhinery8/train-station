@@ -5,7 +5,7 @@ variant (b) with half of the default intra-op threads. The block is `[64, 256]` 
 256 -> 512 -> 256 feed forward.
 
 PyTorch twin of `crates/train-station-examples/src/bin/runtime_and_performance/ease_vs_speed.rs`
-(guide: `docs/tutorials/runtime_and_performance/ease_vs_speed.md`).
+(guide: `docs/performance.md#ease-versus-speed`).
 
 Run: `.venv/bin/python crates/train-station-examples/pytorch/runtime_and_performance/ease_vs_speed.py
 [--output DIRECTORY]`. The default output is `<temp>/train-station-examples/ease_vs_speed/pytorch`.

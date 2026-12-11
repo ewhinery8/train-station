@@ -5,7 +5,7 @@
 //! the loop is the same for all four. The run ends by proving, on a held-out test set no step
 //! trained on or stopped on, that the model learned: an accuracy bar and a margin over the
 //! untrained model, else it fails.
-//! Guide: `docs/tutorials/models_and_training/training_loop.md`.
+//! Guide: `docs/training.md#training-loop`.
 use train_station::{Tensor, no_grad};
 use train_station_examples::data::{Sampler, Stream, accuracy, rows};
 use train_station_examples::layers::Mode;
