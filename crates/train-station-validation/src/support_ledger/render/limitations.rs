@@ -1,70 +1,120 @@
-//! Numerical, reference and hardware qualifications in the generated ledger.
+//! Differences from PyTorch and known limitations a user can observe.
 
+use crate::ValidationError;
 use crate::report::JsonValue;
-use crate::support_ledger::ParityFinding;
 
-pub(super) fn limitations(findings: &[ParityFinding]) -> JsonValue {
-    let mut notes: Vec<JsonValue> = [
-        "This corrects F64 Linear weight-gradient zero signs when every input batch-prefix extent is one (including a vector input): zero entries take the sign of the primitive input-times-cotangent product. Existing nonzero and NaN payload bits retain the canonical contraction and prefix reduction. F32, empty or multiple-row batches, half/complex paths and standalone Matmul are unchanged. Native frozen batch-one evidence and scalar/SIMD, worker, layout and demand controls are recorded with the verification; this is a compatibility correction, not an adoption of a different reduction order.",
-        "The JSON release.verdict is the ledger coverage verdict: composition requirements, catalog classification and the per-operation CPU parity rule. release.blocking_findings counts composition and parity findings; blocking lists composition findings, and parity findings are listed here. It does not certify release readiness or an executed validation run. ledger --require-complete also checks generated seed witnesses without executing them.",
-        "Join each cell's ledger_families and dtype/device/mode to the obligation IDs in correctness::shipping_ledger, then to the validation report's case and check IDs. Keep native forward/seeded-VJP comparison, AccuracyOracle/GradientOracle and CanonicalInvariance results separate. Missing, failed, skipped, inconclusive or over-bound results cannot be inferred to pass from a supported cell. The evidence writer is [correctness/report/results.rs](../../crates/train-station-validation/src/correctness/report/results.rs); executed acceptance and artifact verification belong to [correctness/run.rs](../../crates/train-station-validation/src/correctness/run.rs).",
-        "Composition satisfied means required primitive cells and referenced recipe/test paths are present. It does not execute a model, certify every dtype or validate mutation failure ordering. For updates, join ExpectedError, Alias and GradientState checks and the owning composition tests to prove pre-effect rejection, published outputs and preservation of prior parameters/gradients. Executed composition acceptance remains separate.",
-        "Same-process Transfer and GradientWork handoff do not implement distributed collectives. Distributed collectives are a future capability; multi-rank execution is outside 0.4 and has no supported ledger cells.",
-        "DIV-strict-view-api: reshape and flatten refuse non-compact row-major sources; reshape and expand take unsigned extents, with no -1 inference; slice bounds are strict and never clamp, while index slice bounds clamp. narrow(dim, start, length) uses the PyTorch signature.",
-        "DIV-strict-join-policy: concatenate refuses a 1-D [0] piece beside higher-rank pieces instead of skipping it as PyTorch does.",
-        "A supported cell means the shipped ledger holds supported-domain obligations for it; the pass or fail of those obligations belongs to a validate run, not to this document.",
-        "derivative_rule_registered reports a descriptor derivative registration (core accessor OperationDescriptor::is_differentiable); derivative_edges_recorded reports whether that rule can record an edge to an input (OperationDescriptor::has_derivative_edges). Comparisons, classifications, all, any, argmin and argmax register a rule with no edges that only declares them detached, so they have no VJP cell: a registered rule is not an active derivative.",
-        "Ledger rows carry the device cpu except the recorded add_cuda gap; the CUDA provider is outside the core catalog and its F32 add, mul and matmul forward and VJP cells are hardware-deferred, never a pass.",
-        "Ledger families are mapped to registered operations by name, the suffixes _int, _host, _f64, _f16 and _bf16, and one alias; other families are listed as ledger_only.",
-        "Registry-declared dtypes without a ledger row are declared-unvalidated; declaration is not support.",
-        "The spec's NO_VJP_CELLS lists the pairs whose autograd-recording call is refused as in LibTorch 2.14 (complex silu on C64 and C128: no automatic differentiation for a complex output); their forward cells carry the rows and the VJP cell is shown as unsupported.",
-        "F64/F16/BF16 uniform, normal and linspace have seed/ledger obligations and independent oracle, statistical, fault and team-invariance tests. Distribution parameters and linspace_with endpoints are F64 while the default output stays F32. Native exact linspace fixtures cover only the compatible dyadic subset of the retained F64 interpolation contract.",
-        "Attention implements dropout_p and enable_gqa on the composed path. dropout_p 0 and grouped query off keep the packed F32 kernel and its operation key. Positive dropout replays the repository uniform recipe and is compared by mask statistics, because that stream is not LibTorch's generator. Grouped ratios with a singleton or equal key/value head are in the F32 attention cases; a proper non-unit divisor is covered by the independent scalar oracle.",
-        "A constructor takes no tensor input, so its registry dtype domain Any is not an output claim: OUTPUT_DOMAINS lists the output dtypes it produces. arange produces real floats and integers. linspace produces F32/F64/F16/BF16, I8/U8/I16/I32/I64 and C64/C128; integer endpoints convert before interpolation and complex endpoints have zero imaginary parts. uniform and normal produce the four real floats and C64/C128. Their scalar parameters use F64 precision and the default output is F32. Complex sampler components use independent substreams; exact scalar-mean native normal applies the same mean to both components with scale/sqrt(2). randint produces Bool, every integer and the four real floats when both I64 endpoints are exact in the output dtype, retaining the default I64 stream. randperm produces I8/U8/I16/I32/I64 and the four real floats, retaining its default I64 stream. Other output dtypes are unsupported; native probes distinguish genuine refusals from candidate gaps.",
-        "The six scalar arithmetic families carry their own typed forward, seeded VJP and configuration obligations. An F64 wrapped scalar preserves a floating or complex tensor dtype and promotes integer and Bool operands to F32. Native sub.Scalar rejects Bool before promotion, so the candidate's Bool result is an independently checked reference-gap superset. Complex fmod/remainder are refused, and I128/U128 lack native scalar types. These overloads are not classified as internal aliases of tensor/tensor arithmetic.",
-        "cross_entropy is heterogeneous: F32/F64/F16/BF16 logits produce same-dtype losses and VJPs, while I64 and U8 are class-index targets only and remain unsupported as primary outputs. OUTPUT_DOMAINS lists the four real floating result dtypes. Unweighted half class-index paths retain the verified half log-softmax, cotangent and NLL publication boundaries with a fixed loss cascade; other half paths retain F32 statistics and arithmetic, and F64 statistics remain F64. The reduction probe refusals of u8 and i64 are primary-logit refusals. A probability target shares the logits shape and dtype; a different shape or a different float dtype is Dtype. Class weight is an optional logits-dtype vector. Probability targets and their class weights receive gradients; class-index weights requiring gradients are refused while gradient recording is enabled. The named limitation is same-dtype-only float targets and weights (PyTorch promotes). Typed fixtures and weight, Byte and probability fixtures in `crates/train-station/src/ops/cross_entropy/tests/weight_tests/mod.rs`, oracles and native recipe source are wired.",
-        "scaled_dot_product_attention is heterogeneous in the same way: its registry dtype set F32, Bool names the packed operands (F32 query, key and value; a Bool or F32 mask). OUTPUT_DOMAINS lists f32, f64, f16 and bf16. Half intermediates and saved probabilities remain F32, and F64 intermediates remain F64. The Bool mask operand is not a primary-output claim and is shown as unsupported; the Bool mask is exercised by the F32 forward rows and by core tests, and a call with Bool or I64 query, key or value, or an I64 mask, is refused with a dtype error.",
-        "DIV-S17.54-bf16-forward-midpoint applies only to frozen BF16 half_bf16_negative_scale attention forward and its supported forced copies. Identical public native inputs return whole words [3f05,3e09,3f02,3e1d] on math and [3f05,3e09,3f02,3e1c] on flash. The exact candidate lower form and either whole observed native form are required; raw parity is recorded separately. The original independent F32-opmath accuracy enclosure, configuration invariance and all VJP obligations remain unchanged.",
-        "DIV-S17.45-f64-projection-vjp applies only to the frozen linear_f64-large_team-1 weight and bias VJP and bmm_f64-large_team-1 VJP. Pinned native linear layouts and BMM full versus projected contractions disagree beyond the unchanged fixed comparison bounds for matching logical contractions, and the native bias column sum rounds in a different order than the candidate's fixed tree (neither is closer to the exact sum). Train Station retains its independently checked canonical reduction tree and ascending-K FMA chain, configuration invariance and fault sensitivity. The exact native failures remain raw failures with scoped acceptance receipts; native parity is not claimed.",
-        "DIV-half-layer-norm-native-paths-20261128 is limited to the frozen BF16 large-constant forward, BF16 tail weight-gradient residuals, BF16 subnormal weight-gradient CPU/composite forms and F16 multiple-axis parameter VJP. Canonical forward accuracy and the independent staged VJP enclosure remain required; complete observed native forms are checked separately and raw parity is retained. Half layer_norm VJPs use the verified stored-half mean and reciprocal standard deviation, F32 input-gradient coefficient chain and half row contributions reduced by the canonical F32 tree. Native parameter buffers vary with thread partitioning; the invariant F32 accumulation retains the original large-row expectations. Half rms_norm VJPs retain F32 statistics and the verified direct plus rsqrt/pow reverse chain with one final half store.",
-        "half-cross-entropy-spatial-normalizer-staging applies only to the frozen F16 spatial forward and seeded VJP fixtures and their supported forced copies. Equivalent native last-axis and spatial class-axis paths disagree at half normalizer publication. The candidate must satisfy its independent staged-half enclosure and the native result its exact source-bound spatial target; raw native parity is recorded separately. Other unweighted half class-index cases retain direct native comparison.",
-        "Overlapping half unfold adjoints round each ascending-window addition to the storage dtype, matching the verified stable native scalar_t recurrence. Nonoverlapping wide copies and the existing F32, F64 and complex adjoints retain their contracts.",
-        "masked_fill, masked_select and masked_scatter preserve all 17 value dtypes with a Bool mask; masked_fill converts its typed scalar directly into the target dtype. Functional masked_fill broadcasts self and mask; masked_fill_ keeps the target shape. where_cond selects all 17 value dtypes with a Bool condition and promotes mixed value operands independently of the condition; its six floating and complex dtypes have requested seeded VJPs, while integer and Bool values remain nondifferentiable. I128/U128 are independently checked reference gaps.",
-        "The ledger --require-complete command also checks CPU operand tuples against generated seeds. Mixed F16/BF16 layer_norm with F32 weight, with or without F32 bias, and mixed rms_norm with F32 weight require forward and VJP witnesses. Mixed layer_norm with F32 bias alone requires a forward witness. LibTorch 2.14 CPU backward refuses that bias-only tuple for input-only, bias-only and joint gradient demand. Scatter and scatter_add require I32 index witnesses across the 15 native value dtypes, including VJP witnesses for the six floating and complex dtypes.",
-        "scatter keeps all 17 value dtypes and scatter_add all 17 including Bool (integers wrap, half accumulates in F32 and rounds once, Bool adds as a logical OR as in the pinned ATen kernel), each with I32 or I64 indices; both are homogeneous, so neither has an OUTPUT_DOMAINS entry. Their six floating and complex dtypes have requested seeded VJPs, the last-writer divergence of duplicate scatter indices is unchanged, and a mismatched source dtype or an index dtype outside I32/I64 is refused with a dtype error. I128/U128 are independently checked reference gaps. Typed fixtures, independent oracles and native probe source are wired.",
-        "index keeps all 17 dtypes as an aliasing view and set_index_ assigns all 17 (a dtype mismatch between target and value is refused with a dtype error and leaves the target unchanged). Bool and integer index views have forward byte-exact obligations only; their I128/U128 rows are independently checked reference gaps. F64, F16, BF16, C64 and C128 set_index_ rows carry forward and requested seeded VJP obligations for both the destination and the value, including a transposed destination, a broadcast value, leading-one values, empty and singleton regions, and signed-zero, subnormal, infinity and NaN-payload bytes; an empty region still returns a typed zero value gradient. Typed fixtures and independent marker-map oracles are wired.",
-        "Typed randint and randperm fixtures, exact stream oracles, fault tests and native probe source are wired; the I128 and U128 randint cells have no LibTorch analogue and rest on the independent oracle.",
-        "The C64 and C128 product overflow forward fixtures use the independent canonical result (NaN, +Inf). Pinned LibTorch produces that result in DEFAULT mode and (-Inf, +Inf) in AVX2 mode. The seeded VJP continues to require native parity.",
-        "DIV-S17.76-complex-lerp-imag-zero keeps the scalar symmetric formula's (-0,-0) for equal complex (-0,-0) endpoints at weight 0.5. Pinned LibTorch DEFAULT, singleton and scalar-tail paths return that value; its AVX2 vector coefficient form returns (-0,+0). Only the exact C64/C128 typed special fixtures use the independently checked whole native expectations; candidate accuracy and configuration invariance stay strict, and native raw bitwise parity is reported separately. Complex scalar division adopts the verified c10 zero-component signs/classes for finite nonzero real divisors without changing nonzero-component accuracy; real versus complex scalar classes remain distinct in conjugated VJPs and mul/div semantic keys.",
-        "DIV-S17.36-full-extrema-zero-sign retains the first-winner sign for full floating min()/max(), whose native zero sign can change with thread partitioning. The eight frozen alternating-zero forward fixtures require exact candidate -0 and independently observed native +0; each sign is checked separately and raw parity remains explicit. Half extrema VJPs use the recorded F64 real wire seeds, rounded to the output precision by the workers.",
-        "Only the BF16 scatter and scatter_add edge forward fixtures have a NaN recopy divergence. Pinned LibTorch writes 0x7fc0 in DEFAULT mode and 0xffff in AVX2 mode. The candidate and all non-NaN native output words are checked exactly.",
-        "Thirty-six named F16/BF16 convolution VJP fixtures have source-bound native publication expectations: LibTorch stores channel-dot partials before folding taps. Thirty-three have demonstrated finite native input-gradient layout conflicts. Three coalesced input expectations and two batch-weight slots correct stable native publication expectations without a path-conflict claim. Train Station retains canonical F32 accumulation, one output rounding and every original DD bound; unmodeled native slots retain their original bounds. A normalized native result must satisfy a complete independently derived staged form, and reports distinguish normalized equivalence from raw native comparison. Native half backward uses the existing AVX2-limited oneDNN reference configuration; default-backend refusals remain recorded separately.",
-        "Dtypes outside the 17 (complex32, float8, quantized and bit types) are out of scope: there is no storage dtype. u16, u32, u64, i128 and u128 stay supersets, with a reference gap where LibTorch lacks them. Behavioral divergences carry DIV decisions. Case-specific reference-path conflicts carry independent workspace-divergence obligations.",
-        "The `dtype=` argument is supported on sum, sum_dims, mean, product, cumsum, cumprod, norm, softmax and log_softmax (ReduceOptions, NormOptions and AxisOptions carry an optional dtype; without it every result and result dtype is unchanged). The eight sum_dtype, mean_dtype, product_dtype, cumsum_dtype, cumprod_dtype, norm_dtype, softmax_dtype and log_softmax_dtype operations are internal and covered by their operation; the argument's evidence is the ledger-only <operation>_with_dtype families, so no default-dtype cell changes. Representative pairs are F32 to F64, I64 to F32 and F16 to F32 with empty, singleton, tail, extreme and (floating inputs) NaN and infinite fixtures, seeded nonuniform VJPs of the floating pairs and an independent sequential target-precision oracle. LibTorch refuses norm for integer input, so norm carries no I64 pair; the library accepts it as a superset and that acceptance is not a ledger claim. The library converts in the load and accumulates in F32 for half and F32 targets and in F64 for an F64 target over the unchanged canonical tree; the VJP casts back to the input dtype once.",
-    ]
-    .into_iter()
-    .map(|note| JsonValue::String(note.to_string()))
-    .collect();
+/// One limitation: plain text for readers and the persisted decision ids behind it.
+struct Limitation {
+    text: &'static str,
+    decisions: &'static [&'static str],
+}
 
-    notes.extend(findings.iter().map(|finding| {
-        JsonValue::String(format!(
-            "Parity blocker: {}/{}/cpu/{}: {}",
-            finding.operation,
-            finding.dtype.as_deref().unwrap_or("-"),
-            finding
-                .mode
-                .map_or("-", crate::support_ledger::Mode::as_str),
-            finding.reason
-        ))
-    }));
+const fn note(text: &'static str) -> Limitation {
+    Limitation {
+        text,
+        decisions: &[],
+    }
+}
 
-    JsonValue::Array(notes)
+const LIMITATIONS: &[Limitation] = &[
+    note(
+        "Only the 17 built-in dtypes exist (no complex32, float8, quantized or bit types). u16, \
+         u32, u64, i128 and u128 go beyond LibTorch, so many of their cells have no LibTorch \
+         reference (R).",
+    ),
+    note(
+        "Some operations accept dtypes LibTorch refuses: `mean` on integers and Bool `sub_scalar` \
+         are checked independently (R); `norm` on integers is accepted but not validated (D).",
+    ),
+    note(
+        "No autocast or gradient scaler: mixed precision uses explicit casts and the output-dtype \
+         option of `sum`, `sum_dims`, `mean`, `product`, `cumsum`, `cumprod`, `norm`, `softmax` \
+         and `log_softmax`.",
+    ),
+    Limitation {
+        text: "`reshape` and `flatten` refuse a non-contiguous source (call `contiguous` first) \
+               where PyTorch copies. `reshape` and `expand` have no `-1` inference. `slice` \
+               bounds never clamp; `index` slice bounds do, as in PyTorch.",
+        decisions: &["DIV-strict-view-api"],
+    },
+    Limitation {
+        text: "`concatenate` refuses an empty 1-D piece next to higher-rank pieces; PyTorch skips \
+               it.",
+        decisions: &["DIV-strict-join-policy"],
+    },
+    Limitation {
+        text: "`scatter` with duplicate indices keeps the last write, and the backward pass sends \
+               the gradient only to that last writer; LibTorch sends it to every duplicate.",
+        decisions: &["DIV-scatter-last-writer"],
+    },
+    note(
+        "`cross_entropy` probability targets and class weights must have the logits' dtype; \
+         PyTorch promotes them.",
+    ),
+    note(
+        "`set_index_` requires the value to have the target's dtype; a mismatch is refused and \
+         leaves the target unchanged.",
+    ),
+    note(
+        "Random tensors, including attention dropout, use Train Station's own keyed generator, so \
+         a seed gives different values than in PyTorch. `uniform`, `normal` and `linspace` take \
+         F64 parameters and default to F32 output.",
+    ),
+    note("Complex `silu` (c64, c128) has no gradient: recording one is refused, as in LibTorch."),
+    note(
+        "There is no distributed training: tensors and gradients move between devices within one \
+         process, with no collectives across processes or GPUs.",
+    ),
+    Limitation {
+        text: "Where LibTorch's own result depends on its code path, CPU features or thread \
+               count, Train Station returns one fixed result, which can differ in the last bit, \
+               the sign of zero or a NaN payload: BF16 attention forward at a rounding midpoint, \
+               F64 `linear` and `bmm` gradients on large inputs, half-precision `layer_norm`, \
+               spatial F16 `cross_entropy`, F16 and BF16 convolution gradients, the zero sign of \
+               full `min()` and `max()`, complex `lerp` of (-0, -0) endpoints, overflowing \
+               complex products and the NaN payload of BF16 `scatter` and `scatter_add`.",
+        decisions: &[
+            "DIV-S17.54-bf16-forward-midpoint",
+            "DIV-S17.45-f64-projection-vjp",
+            "DIV-half-layer-norm-native-paths-20261128",
+            "half-cross-entropy-spatial-normalizer-staging",
+            "DIV-S17.36-full-extrema-zero-sign",
+            "DIV-S17.76-complex-lerp-imag-zero",
+            "DIV-scatter-bfloat16-recopy",
+        ],
+    },
+];
+
+/// The limitations as JSON objects with `text` and `decisions`.
+pub(super) fn limitations() -> Result<JsonValue, ValidationError> {
+    LIMITATIONS
+        .iter()
+        .map(|limitation| {
+            JsonValue::object(vec![
+                (
+                    "text".to_string(),
+                    JsonValue::String(limitation.text.into()),
+                ),
+                (
+                    "decisions".to_string(),
+                    JsonValue::Array(
+                        limitation
+                            .decisions
+                            .iter()
+                            .map(|id| JsonValue::String((*id).to_string()))
+                            .collect(),
+                    ),
+                ),
+            ])
+        })
+        .collect::<Result<_, _>>()
+        .map(JsonValue::Array)
 }
 
 #[cfg(test)]
 #[test]
 fn limitations_fit_the_report_codec() {
     let mut encoded = Vec::new();
-    crate::report::write_json(&limitations(&[]), &mut encoded).unwrap();
+    crate::report::write_json(&limitations().unwrap(), &mut encoded).unwrap();
     crate::report::parse_json(&encoded).unwrap();
 }

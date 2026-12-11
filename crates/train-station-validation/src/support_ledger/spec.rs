@@ -54,28 +54,17 @@ pub struct Primitive {
 pub struct CompositionRow {
     pub number: u8,
     pub name: &'static str,
-    pub steps: &'static str,
     pub primitives: &'static [Primitive],
     pub recipes: &'static [&'static str],
     pub tests: &'static [&'static str],
 }
 
-/// Required versus optional tier of a dtype.
+/// A catalog dtype. `required` marks the dtypes the composition rows need (F32 with Bool masks
+/// and I64 indices); every dtype follows the same per-operation CPU rule.
 #[derive(Clone, Copy, Debug)]
 pub struct DtypeTier {
     pub name: &'static str,
     pub required: bool,
-    pub steps: &'static str,
-}
-
-/// Dtype grouping outside the required F32/Bool/I64 composition workflow.
-/// Per-operation CPU parity still applies; coverage is generated from the grid.
-#[derive(Clone, Copy, Debug)]
-pub struct OptionalTier {
-    pub name: &'static str,
-    pub dtypes: &'static [&'static str],
-    pub steps: &'static str,
-    pub statement: &'static str,
 }
 
 /// A device and its tier.
@@ -176,11 +165,11 @@ pub(super) const fn api(
     }
 }
 
-/// Join matrices own forward, seeded VJP and transpose ISA/team obligations; the dedicated
-/// LibTorch integration test remains additional evidence. Runtime acceptance is deferred.
+/// Join cases own forward, seeded VJP and transposed ISA/thread checks; the dedicated LibTorch
+/// integration test is additional evidence.
 pub(super) const COMPOSE_VIEWS_TEST: &[&str] =
     &["crates/train-station-validation/tests/compose_views.rs"];
-pub(super) const CONCATENATE_NOTE: &str = "F32 and typed join source includes exact output/VJP oracles, transpose tails and ISA/team invariance (compose_matrix, cases/join_typed, oracle/invariance/copy_tiles); implementation is lint-checked, runtime acceptance and published ledger generation are deferred; tests/compose_views.rs is additional LibTorch evidence";
+pub(super) const CONCATENATE_NOTE: &str = "F32 and typed join cases check exact outputs and VJPs, transposed tails and ISA/thread invariance; tests/compose_views.rs adds a LibTorch comparison";
 
 pub(super) const SHAPE_API: &[&str] = &[
     "crates/train-station-examples/tests/blocks.rs",
@@ -191,92 +180,76 @@ pub(super) const GRAD_API: &[&str] = &[
     "crates/train-station-examples/tests/training.rs",
 ];
 
-/// Every catalog dtype with its tier. A catalog dtype missing here is reported.
+/// Every catalog dtype with its tier, in display order: floating, complex, Bool, then integers.
+/// A catalog dtype missing here stops generation.
 pub const DTYPE_TIERS: &[DtypeTier] = &[
     DtypeTier {
         name: "f32",
         required: true,
-        steps: "dense training dtype",
-    },
-    DtypeTier {
-        name: "bool",
-        required: true,
-        steps: "39, masks",
-    },
-    DtypeTier {
-        name: "i64",
-        required: true,
-        steps: "39, exact indices",
     },
     DtypeTier {
         name: "f64",
         required: false,
-        steps: "38",
     },
     DtypeTier {
         name: "f16",
         required: false,
-        steps: "40",
     },
     DtypeTier {
         name: "bf16",
         required: false,
-        steps: "40",
     },
     DtypeTier {
         name: "c64",
         required: false,
-        steps: "41",
     },
     DtypeTier {
         name: "c128",
         required: false,
-        steps: "41",
+    },
+    DtypeTier {
+        name: "bool",
+        required: true,
     },
     DtypeTier {
         name: "i8",
         required: false,
-        steps: "39",
-    },
-    DtypeTier {
-        name: "u8",
-        required: false,
-        steps: "39",
     },
     DtypeTier {
         name: "i16",
         required: false,
-        steps: "39",
-    },
-    DtypeTier {
-        name: "u16",
-        required: false,
-        steps: "39",
     },
     DtypeTier {
         name: "i32",
         required: false,
-        steps: "39",
+    },
+    DtypeTier {
+        name: "i64",
+        required: true,
+    },
+    DtypeTier {
+        name: "u8",
+        required: false,
+    },
+    DtypeTier {
+        name: "u16",
+        required: false,
     },
     DtypeTier {
         name: "u32",
         required: false,
-        steps: "39",
     },
     DtypeTier {
         name: "u64",
         required: false,
-        steps: "39",
     },
     DtypeTier {
         name: "i128",
         required: false,
-        steps: "39",
     },
     DtypeTier {
         name: "u128",
         required: false,
-        steps: "39",
     },
 ];
 
@@ -285,25 +258,17 @@ pub const DEVICE_TIERS: &[DeviceTier] = &[
     DeviceTier {
         name: "cpu",
         required: true,
-        statement: "Host execution; the validated release tier.",
+        statement: "Host execution: every operation in this ledger.",
     },
     DeviceTier {
         name: "cuda",
         required: false,
-        statement: "Optional core cuda feature: F32 equal-shape contiguous \
-                    add/mul and live-strided rank-2 matmul, with their supported seeded VJPs; \
-                    runtime evidence is scoped to one Linux x86-64/WSL2 RTX 5080 \
-                    Laptop GPU, not every target or current build. All six ledger cells remain \
-                    hardware-deferred. Optional generation/graph replay accepts only nonempty \
-                    strict linear add/mul chains of one to eight nodes over at most four \
-                    equal-shape contiguous F32 operands of one context; tracked calls use the \
-                    ordinary composition. Broadcast add/mul, batched/vector matmul, other \
-                    operations and non-F32 kernels are unsupported; no silent CPU fallback. \
-                    Multi-GPU peer evidence is \
-                    hardware-deferred (peer copies, \
-                    device loss and machine code; \
-                    CUDA convolution and non-F32 dtypes are future domains). \
-                    This is not complete GPU training support and no cell here is a pass.",
+        statement: "The optional `cuda` feature runs F32 `add` and `mul` (equal shapes, \
+                    contiguous) and rank-2 `matmul` with gradients, and fuses short `add`/`mul` \
+                    chains. It is tested on one RTX 5080 Laptop GPU (Linux/WSL2) and the ledger \
+                    records no GPU runs, so its cells are marked H. Other operations, dtypes and \
+                    layouts are refused on the GPU, never moved to the CPU; multi-GPU work is not \
+                    covered.",
     },
 ];
 
@@ -382,47 +347,6 @@ pub const OUTPUT_DOMAINS: &[(&str, &[&str])] = &[
         "scaled_dot_product_attention",
         &["f32", "f64", "f16", "bf16"],
     ),
-];
-
-/// Dtype groupings under the per-operation CPU rule: the PyTorch 2.14 CPU set per shipped
-/// operation. Coverage lists come from the grid.
-pub const OPTIONAL_TIERS: &[OptionalTier] = &[
-    OptionalTier {
-        name: "f64",
-        dtypes: &["f64"],
-        steps: "38",
-        statement: "D1 requires the PyTorch 2.14 CPU F64 set per shipped operation, including \
-                    defined VJPs. The coverage lists below come from the grid; a supported \
-                    cell is an obligation, not an executed pass or a complete training claim.",
-    },
-    OptionalTier {
-        name: "half",
-        dtypes: &["f16", "bf16"],
-        steps: "40",
-        statement: "D1 requires the PyTorch 2.14 CPU F16/BF16 set per shipped operation, including \
-                    defined VJPs. The coverage lists below come from the grid. Mixed precision \
-                    uses explicit casts and dtype options; no autocast or gradient scaler exists. \
-                    A supported cell is an obligation, not an executed pass.",
-    },
-    OptionalTier {
-        name: "complex",
-        dtypes: &["c64", "c128"],
-        steps: "41",
-        statement: "D1 requires the PyTorch 2.14 CPU C64/C128 set per shipped operation, including \
-                    defined VJPs. The coverage lists below come from the grid; a supported \
-                    cell is an obligation, not an executed pass or a complete training claim.",
-    },
-    OptionalTier {
-        name: "wide_integers",
-        dtypes: &[
-            "i8", "u8", "i16", "u16", "i32", "u32", "u64", "i128", "u128",
-        ],
-        steps: "39",
-        statement: "D1 requires the PyTorch 2.14 CPU integer set per shipped operation; wider \
-                    workspace integers remain supersets. Coverage comes from the grid, \
-                    not a fixed step-39 subset; integers carry no VJP. A supported cell \
-                    is an obligation, not an executed pass.",
-    },
 ];
 
 /// Operations that exist only to support another operation and have no ledger family of

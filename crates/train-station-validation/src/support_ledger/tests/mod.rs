@@ -101,7 +101,6 @@ fn planted_row() -> CompositionRow {
     CompositionRow {
         number: 1,
         name: "planted",
-        steps: "none",
         primitives: &PLANTED,
         recipes: &["no/such/guide.md"],
         tests: &[],
@@ -199,6 +198,10 @@ fn registered_operations_without_rows_are_unclassified_not_supported() {
 
     let unclassified = ledger.facts.operation("mystery").is_some();
     assert!(unclassified && !ledger.is_complete());
+
+    // Generation and `--check` refuse an unclassified operation instead of printing it.
+    let refused = render(&ledger).expect_err("unclassified operations stop generation");
+    assert!(refused.to_string().contains("mul, mystery"), "{refused}");
 }
 
 #[test]
@@ -493,20 +496,23 @@ fn the_document_validates_against_the_committed_schema_and_faults_are_caught() {
         row("add", 1, ObligationKind::SupportedDomain),
         row("select", 1, ObligationKind::SupportedDomain),
     ];
-    let rendered = render(&synthetic(&rows, &["add", "mystery"])).expect("render");
-    let value = parse_json(rendered.json.as_bytes()).expect("parse");
+    // An unclassified entry still validates: the schema describes every kind.
+    let ledger = synthetic(&rows, &["add", "mystery"]);
+    let json = pretty::pretty(&document(&ledger).expect("document")).expect("pretty");
+    let value = parse_json(json.as_bytes()).expect("parse");
 
     assert_eq!(violations(&value), Vec::<String>::new());
 
     for (from, to) in [
         ("\"supported\"", "\"bogus\""),
         (
-            "\"schema_version\": \"1.0.0\"",
             "\"schema_version\": \"2.0.0\"",
+            "\"schema_version\": \"3.0.0\"",
         ),
         ("\"verdict\"", "\"verdictx\""),
+        ("\"decisions\"", "\"decision\""),
     ] {
-        let broken = parse_json(rendered.json.replacen(from, to, 1).as_bytes()).expect("parse");
+        let broken = parse_json(json.replacen(from, to, 1).as_bytes()).expect("parse");
         assert!(!violations(&broken).is_empty(), "{from}");
     }
 }
@@ -519,11 +525,8 @@ fn the_summary_is_a_function_of_the_json_alone() {
 
     assert_eq!(rendered.summary, summary::render(&parsed));
     assert!(rendered.summary.contains("| `add` |"));
-    assert!(
-        rendered
-            .summary
-            .contains("Ledger coverage verdict: BLOCKED")
-    );
+    assert!(rendered.summary.contains("| planted | **Blocked**"));
+    assert!(rendered.summary.contains("## Open gaps"));
 }
 
 fn shipping() -> &'static Ledger {
@@ -559,6 +562,8 @@ fn committed_files_equal_the_generated_ledger_and_validate() {
     let value = parse_json(rendered.json.as_bytes()).expect("parse");
     assert_eq!(violations(&value), Vec::<String>::new());
     assert_eq!(COMPOSITION_ROWS.len(), 17);
+    assert!(ledger.unclassified().is_empty());
+    readable_summary(&rendered.summary);
     assert_eq!(
         render(&current()).expect("render"),
         rendered,
@@ -614,6 +619,43 @@ fn committed_files_equal_the_generated_ledger_and_validate() {
         !planted.blocking().iter().any(add_vjp),
         "the real add VJP cell is supported"
     );
+}
+
+/// The committed summary stays short and free of development-plan bookkeeping. The matrix grows
+/// one line per operation; everything before it stays within a screenful or two.
+fn readable_summary(summary: &str) {
+    let (prose, matrix) = summary
+        .split_once("## Operation matrix")
+        .expect("operation matrix");
+    let lines = prose.lines().count();
+    assert!(lines <= 120, "{lines} lines before the operation matrix");
+    assert!(
+        matrix.lines().count() > 100,
+        "the matrix lists every operation"
+    );
+
+    for heading in [
+        "## Dtypes",
+        "## Model building blocks",
+        "## Differences from PyTorch",
+        "## Optional CUDA provider",
+        "## Operation matrix",
+    ] {
+        assert!(summary.contains(heading), "{heading}");
+    }
+
+    for jargon in [
+        "Steps",
+        "steps",
+        "D1 ",
+        "obligation",
+        "verdict",
+        "Required tier",
+        "Optional tiers",
+        "DIV-",
+    ] {
+        assert!(!summary.contains(jargon), "{jargon}");
+    }
 }
 
 #[test]

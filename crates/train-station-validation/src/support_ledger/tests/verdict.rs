@@ -69,17 +69,17 @@ fn complete_coverage_and_deferred_cuda_do_not_claim_executed_parity() {
     );
 
     let summary = render(&ledger).unwrap().summary;
-    assert!(summary.contains("Ledger coverage verdict: COMPLETE"));
-    assert!(!summary.contains("Release verdict:"));
+    assert!(summary.contains("| Open gaps | None |"));
+    assert!(!summary.contains("## Open gaps"));
 
+    // Prose wraps at the guide width, so compare with line breaks folded into spaces.
+    let prose = summary.split_whitespace().collect::<Vec<_>>().join(" ");
     for qualification in [
-        "does not execute them or certify delivered parity",
-        "Native compatibility, independent accuracy, configuration invariance",
-        "mutation/failure",
-        "Distributed collectives are a future capability",
-        "multi-rank execution is outside 0.4",
+        "does not run the programs",
+        "records no GPU runs",
+        "There is no distributed training",
     ] {
-        assert!(summary.contains(qualification), "{qualification}");
+        assert!(prose.contains(qualification), "{qualification}");
     }
 }
 
@@ -108,8 +108,10 @@ fn a_missing_answered_dtype_blocks_the_public_verdict_without_a_composition_fail
     );
 
     let summary = render(&ledger).unwrap().summary;
-    assert!(summary.contains("Ledger coverage verdict: BLOCKED"));
-    assert!(summary.contains("Parity blocker: add/i64/cpu/forward: cell is declared-unvalidated"));
+    assert!(summary.contains("| Open gaps | 1 ([list](#open-gaps)) |"));
+    assert!(summary.contains(
+        "| Operation | `add` | i64 | forward | cell is declared-unvalidated and LibTorch answers it |"
+    ));
 }
 
 #[test]
@@ -125,8 +127,8 @@ fn replacing_supported_evidence_with_future_work_blocks_the_rendered_verdict() {
     assert!(!ledger.is_complete());
 
     let summary = render(&ledger).unwrap().summary;
-    assert!(summary.contains("Ledger coverage verdict: BLOCKED"));
-    assert!(summary.contains("Parity blocker: add/f32/cpu/vjp: cell is future-gap"));
+    assert!(summary.contains("## Open gaps"));
+    assert!(summary.contains("| Operation | `add` | f32 | vjp | cell is future-gap"));
 }
 
 #[test]
@@ -142,7 +144,6 @@ fn complete_operation_coverage_does_not_hide_a_missing_composition_test() {
     let composition = CompositionRow {
         number: 1,
         name: "missing acceptance",
-        steps: "98",
         primitives: &[],
         recipes: &[],
         tests: &["no/such/composition-test.rs"],
@@ -161,7 +162,7 @@ fn complete_operation_coverage_does_not_hide_a_missing_composition_test() {
     assert!(!incomplete.is_complete());
 
     let summary = render(&incomplete).unwrap().summary;
-    assert!(summary.contains("Ledger coverage verdict: BLOCKED"));
+    assert!(summary.contains("| missing acceptance | **Blocked**"));
     assert!(summary.contains("no/such/composition-test.rs"));
 }
 
@@ -171,16 +172,16 @@ fn status_definitions_distinguish_obligations_divergences_and_missing_evidence()
     let definitions = field(&document, "statuses").as_array().unwrap();
 
     for (status, qualification) in [
-        (Status::Supported, "not an executed pass"),
         (
-            Status::WorkspaceDivergence,
-            "do not claim unmodified native equivalence",
+            Status::Supported,
+            "`train-station-validate validate` runs them",
         ),
-        (Status::ReferenceGap, "not a native pass"),
-        (Status::FutureGap, "blocks the parity gate"),
-        (Status::HardwareDeferred, "never a pass"),
-        (Status::DeclaredUnvalidated, "no row"),
-        (Status::Unsupported, "required cell still blocks"),
+        (Status::WorkspaceDivergence, "independent expectation"),
+        (Status::ReferenceGap, "independent reference"),
+        (Status::FutureGap, "fails the ledger check"),
+        (Status::HardwareDeferred, "never counted as supported"),
+        (Status::DeclaredUnvalidated, "no validation case"),
+        (Status::Unsupported, "fails the ledger check"),
     ] {
         let definition = definitions
             .iter()

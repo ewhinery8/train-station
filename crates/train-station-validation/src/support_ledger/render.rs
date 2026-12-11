@@ -7,9 +7,10 @@ use limitations::limitations;
 use super::{SCHEMA_VERSION, SupportLedger};
 use crate::ValidationError;
 use crate::report::{JsonNumber, JsonValue};
+use crate::support_ledger::ParityFinding;
 use crate::support_ledger::check::{PrimitiveResult, RowResult, blocking};
 use crate::support_ledger::grid::{EntryKind, Grid, Mode, Status};
-use crate::support_ledger::spec::{DEVICE_TIERS, DTYPE_TIERS, OPTIONAL_TIERS};
+use crate::support_ledger::spec::{DEVICE_TIERS, DTYPE_TIERS};
 
 fn text(value: &str) -> JsonValue {
     JsonValue::String(value.to_string())
@@ -53,52 +54,62 @@ pub fn document(ledger: &SupportLedger) -> Result<JsonValue, ValidationError> {
         ("dtypes", dtypes()?),
         ("unclassified_dtypes", unclassified_dtypes(ledger)),
         ("devices", devices(ledger)?),
-        ("required_tier_coverage", required_coverage(ledger)?),
-        ("optional_tiers", optional_tiers(&ledger.grid)?),
+        ("dtype_coverage", dtype_coverage(&ledger.grid)?),
         ("compositions", compositions(results)?),
         ("blocking", blocking_json(&findings)?),
+        ("parity_findings", parity_json(&parity)?),
         (
             "unclassified_operations",
             strings(unclassified.iter().copied()),
         ),
         ("operations", operations(ledger)?),
         ("counts", counts(ledger)?),
-        ("limitations", limitations(&parity)),
+        ("limitations", limitations()?),
     ])
 }
 
 fn statuses() -> Result<JsonValue, ValidationError> {
-    let meaning = |status: Status| match status {
-        Status::Supported => {
-            "At least one supported-domain obligation for this operation, dtype, device and mode. This is a coverage classification, not an executed pass; other row kinds in the same cell remain visible in its counts."
-        }
-        Status::WorkspaceDivergence => {
-            "Workspace-policy obligations without supported-domain obligations, scoped by the named divergence and its independent expectation. Other row kinds retain their counts. They require validation and do not claim unmodified native equivalence."
-        }
-        Status::ReferenceGap => {
-            "Only reference-gap obligations: a probed reference refusal or absent native representation. Independent candidate evidence is still required; this is not a native pass."
-        }
-        Status::FutureGap => {
-            "Recorded implementation or validation work remains; an answered in-scope CPU cell blocks the parity gate."
-        }
-        Status::HardwareDeferred => {
-            "Target-specific execution evidence remains deferred; never a pass here."
-        }
-        Status::DeclaredUnvalidated => {
-            "The registry declares the dtype and the ledger has no row for it."
-        }
-        Status::Unsupported => {
-            "No applicable registry declaration or ledger row for this mode. Absent cells have this status; a required cell still blocks the parity gate."
-        }
+    let describe = |status: Status| match status {
+        Status::Supported => (
+            "supported, checked against LibTorch",
+            "The validation catalog checks this cell against LibTorch. The ledger records the checks; `train-station-validate validate` runs them.",
+        ),
+        Status::WorkspaceDivergence => (
+            "supported, differs from LibTorch by design",
+            "Train Station deliberately differs from LibTorch here (see the limitations); the catalog checks it against an independent expectation instead.",
+        ),
+        Status::ReferenceGap => (
+            "supported, no LibTorch reference",
+            "LibTorch refuses this cell or lacks the dtype; the catalog checks Train Station against an independent reference.",
+        ),
+        Status::FutureGap => (
+            "work remaining",
+            "Implementation or validation work remains. A CPU cell that LibTorch supports fails the ledger check.",
+        ),
+        Status::HardwareDeferred => (
+            "optional GPU provider, runs not recorded",
+            "Implemented by the optional CUDA provider. The ledger records no GPU runs, so the cell is never counted as supported.",
+        ),
+        Status::DeclaredUnvalidated => (
+            "accepted, not validated",
+            "The operation accepts this dtype, but no validation case covers it.",
+        ),
+        Status::Unsupported => (
+            "not supported",
+            "Not supported. Absent cells have this status; a CPU cell that LibTorch supports fails the ledger check.",
+        ),
     };
 
     Ok(JsonValue::Array(
         Status::ALL
             .iter()
             .map(|status| {
+                let (label, meaning) = describe(*status);
                 object(vec![
                     ("name", text(status.as_str())),
-                    ("meaning", text(meaning(*status))),
+                    ("letter", text(&status.letter().to_string())),
+                    ("label", text(label)),
+                    ("meaning", text(meaning)),
                 ])
             })
             .collect::<Result<_, _>>()?,
@@ -121,26 +132,21 @@ fn release(
 }
 
 fn dtypes() -> Result<JsonValue, ValidationError> {
-    let mut items: Vec<JsonValue> = DTYPE_TIERS
-        .iter()
-        .map(|tier| {
-            object(vec![
-                ("name", text(tier.name)),
-                (
-                    "tier",
-                    text(if tier.required {
-                        "required"
-                    } else {
-                        "optional"
-                    }),
-                ),
-                ("steps", text(tier.steps)),
-            ])
-        })
-        .collect::<Result<_, _>>()?;
+    Ok(JsonValue::Array(
+        DTYPE_TIERS
+            .iter()
+            .map(|tier| {
+                object(vec![
+                    ("name", text(tier.name)),
+                    ("tier", text(tier_name(tier.required))),
+                ])
+            })
+            .collect::<Result<_, _>>()?,
+    ))
+}
 
-    items.sort_by_key(|item| (item_tier(item) != "required", item_name(item)));
-    Ok(JsonValue::Array(items))
+const fn tier_name(required: bool) -> &'static str {
+    if required { "required" } else { "optional" }
 }
 
 fn unclassified_dtypes(ledger: &SupportLedger) -> JsonValue {
@@ -152,22 +158,6 @@ fn unclassified_dtypes(ledger: &SupportLedger) -> JsonValue {
             .map(String::as_str)
             .filter(|name| DTYPE_TIERS.iter().all(|tier| tier.name != *name)),
     )
-}
-
-fn item_name(item: &JsonValue) -> String {
-    field(item, "name")
-}
-
-fn item_tier(item: &JsonValue) -> String {
-    field(item, "tier")
-}
-
-fn field(item: &JsonValue, key: &str) -> String {
-    item.as_object()
-        .and_then(|object| object.get(key))
-        .and_then(JsonValue::as_str)
-        .unwrap_or_default()
-        .to_string()
 }
 
 fn devices(ledger: &SupportLedger) -> Result<JsonValue, ValidationError> {
@@ -188,14 +178,7 @@ fn devices(ledger: &SupportLedger) -> Result<JsonValue, ValidationError> {
 
         items.push(object(vec![
             ("name", text(tier.name)),
-            (
-                "tier",
-                text(if tier.required {
-                    "required"
-                } else {
-                    "optional"
-                }),
-            ),
+            ("tier", text(tier_name(tier.required))),
             (
                 "in_core_catalog",
                 JsonValue::Bool(
@@ -221,57 +204,29 @@ fn operation_entries(grid: &Grid) -> impl Iterator<Item = &super::grid::Entry> {
         .filter(|entry| entry.kind == EntryKind::Operation)
 }
 
-fn required_coverage(ledger: &SupportLedger) -> Result<JsonValue, ValidationError> {
+/// Per catalog dtype, in display order: CPU operations by status, forward and VJP.
+fn dtype_coverage(grid: &Grid) -> Result<JsonValue, ValidationError> {
     let mut items = Vec::new();
 
-    for tier in DTYPE_TIERS.iter().filter(|tier| tier.required) {
-        let count = |mode: Mode| {
-            operation_entries(&ledger.grid)
-                .filter(|entry| entry.cpu(tier.name, mode) == Status::Supported)
-                .count()
+    for tier in DTYPE_TIERS {
+        let by_status = |mode: Mode| {
+            JsonValue::object(
+                Status::ALL
+                    .iter()
+                    .map(|status| {
+                        let count = operation_entries(grid)
+                            .filter(|entry| entry.cpu(tier.name, mode) == *status)
+                            .count();
+                        Ok((status.as_str().to_string(), int(count)?))
+                    })
+                    .collect::<Result<_, ValidationError>>()?,
+            )
         };
-        let declared = operation_entries(&ledger.grid)
-            .filter(|entry| entry.cpu(tier.name, Mode::Forward) != Status::Unsupported)
-            .count();
 
         items.push(object(vec![
             ("dtype", text(tier.name)),
-            ("operations_declared_or_validated", int(declared)?),
-            ("forward_supported", int(count(Mode::Forward))?),
-            ("vjp_supported", int(count(Mode::Vjp))?),
-        ])?);
-    }
-
-    Ok(JsonValue::Array(items))
-}
-
-fn optional_tiers(grid: &Grid) -> Result<JsonValue, ValidationError> {
-    let mut items = Vec::new();
-
-    for tier in OPTIONAL_TIERS {
-        let mut coverage = Vec::new();
-
-        for dtype in tier.dtypes {
-            let list = |mode: Mode| {
-                operation_entries(grid)
-                    .filter(|entry| entry.cpu(dtype, mode) == Status::Supported)
-                    .map(|entry| entry.name.as_str())
-                    .collect::<Vec<_>>()
-            };
-            coverage.push(object(vec![
-                ("dtype", text(dtype)),
-                ("forward", strings(list(Mode::Forward))),
-                ("vjp", strings(list(Mode::Vjp))),
-            ])?);
-        }
-
-        items.push(object(vec![
-            ("name", text(tier.name)),
-            ("dtypes", strings(tier.dtypes.iter().copied())),
-            ("steps", text(tier.steps)),
-            ("status", text("optional")),
-            ("statement", text(tier.statement)),
-            ("coverage", JsonValue::Array(coverage)),
+            ("forward", by_status(Mode::Forward)?),
+            ("vjp", by_status(Mode::Vjp)?),
         ])?);
     }
 
@@ -330,7 +285,6 @@ fn compositions(results: &[RowResult]) -> Result<JsonValue, ValidationError> {
         items.push(object(vec![
             ("row", int(row.number as usize)?),
             ("name", text(row.name)),
-            ("steps", text(row.steps)),
             (
                 "status",
                 text(if result.blocks() {
@@ -364,6 +318,29 @@ fn blocking_json(findings: &[super::check::Blocking]) -> Result<JsonValue, Valid
             ("row", int(finding.row as usize)?),
             ("primitive", text(&finding.primitive)),
             ("dtype", finding.dtype.map_or(JsonValue::Null, text)),
+            (
+                "mode",
+                finding
+                    .mode
+                    .map_or(JsonValue::Null, |mode| text(mode.as_str())),
+            ),
+            ("reason", text(&finding.reason)),
+        ])?);
+    }
+
+    Ok(JsonValue::Array(items))
+}
+
+fn parity_json(findings: &[ParityFinding]) -> Result<JsonValue, ValidationError> {
+    let mut items = Vec::new();
+
+    for finding in findings {
+        items.push(object(vec![
+            ("operation", text(&finding.operation)),
+            (
+                "dtype",
+                finding.dtype.as_deref().map_or(JsonValue::Null, text),
+            ),
             (
                 "mode",
                 finding

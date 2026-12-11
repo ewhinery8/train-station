@@ -10,7 +10,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 1,
         name: "Dense/MLP, residual projections",
-        steps: "19/28/29/89",
         primitives: &[
             op("matmul", FG),
             op("linear", FG),
@@ -26,8 +25,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             api("detach and requires_grad", GRAD_API, "frozen inputs"),
         ],
         recipes: &[
-            "docs/tutorials/models_and_training/training_loop.md",
-            "docs/tutorials/models_and_training/models.md",
+            "crates/train-station-examples/src/bin/models_and_training/training_loop.rs",
+            "crates/train-station-examples/src/bin/models_and_training/models.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/blocks.rs",
@@ -39,7 +38,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 2,
         name: "Conv1d/Conv2d and a small residual CNN",
-        steps: "91",
         primitives: &[
             op("conv1d", FG),
             op("conv2d", FG),
@@ -52,7 +50,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
                 "layout changes around convolution",
             ),
         ],
-        recipes: &["docs/tutorials/models_and_training/models.md"],
+        recipes: &["crates/train-station-examples/src/bin/models_and_training/models.rs"],
         tests: &[
             "crates/train-station-examples/tests/convolution.rs",
             "crates/train-station-examples/tests/blocks.rs",
@@ -63,7 +61,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 3,
         name: "Max/average/global pooling; constant padding",
-        steps: "30/33/34",
         primitives: &[
             view("unfold", FG),
             op("max", FG),
@@ -78,7 +75,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
                 "alternative to functional indexed replacement for constant padding",
             ),
         ],
-        recipes: &["docs/tutorials/models_and_training/models.md"],
+        recipes: &["crates/train-station-examples/src/bin/models_and_training/models.rs"],
         tests: &[
             "crates/train-station-examples/tests/composition/main.rs",
             "crates/train-station-examples/tests/pooling_and_composition.rs",
@@ -91,7 +88,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 4,
         name: "Embedding and one-hot labels",
-        steps: "31/35/36/39",
         primitives: &[
             op("index_select", FGI),
             op("gather", FGI),
@@ -100,8 +96,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             api("reshape", SHAPE_API, "flattening token indices"),
         ],
         recipes: &[
-            "docs/tutorials/models_and_training/models.md",
-            "docs/tutorials/basics/tensors.md",
+            "crates/train-station-examples/src/bin/models_and_training/models.rs",
+            "crates/train-station-examples/src/bin/basics/tensors.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/attention_embedding.rs",
@@ -111,7 +107,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 5,
         name: "BatchNorm, LayerNorm, GroupNorm, RMSNorm",
-        steps: "27/30/32",
         primitives: &[
             op("mean", FG),
             op("var", FG),
@@ -127,8 +122,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             api("no_grad", GRAD_API, "user-owned running statistics"),
         ],
         recipes: &[
-            "docs/tutorials/models_and_training/models.md",
-            "docs/tutorials/runtime_and_performance/ease_vs_speed.md",
+            "crates/train-station-examples/src/bin/models_and_training/models.rs",
+            "crates/train-station-examples/src/bin/runtime_and_performance/ease_vs_speed.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/blocks.rs",
@@ -139,7 +134,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 6,
         name: "Vanilla RNN, GRU and LSTM cells",
-        steps: "28/29/33/34/89",
         primitives: &[
             op("matmul", FG),
             op("sigmoid", FG),
@@ -152,8 +146,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             api("detach", GRAD_API, "truncated BPTT"),
         ],
         recipes: &[
-            "docs/tutorials/models_and_training/models.md",
-            "docs/tutorials/models_and_training/training_loop.md",
+            "crates/train-station-examples/src/bin/models_and_training/models.rs",
+            "crates/train-station-examples/src/bin/models_and_training/training_loop.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/recurrent_sequence.rs",
@@ -163,7 +157,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 7,
         name: "Multi-head self/cross attention and transformer block",
-        steps: "28/29/32/39/89",
         primitives: &[
             op("matmul", FG),
             op("bmm", FG),
@@ -188,7 +181,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             ),
             api("reshape and transpose", SHAPE_API, "head split and merge"),
         ],
-        recipes: &["docs/tutorials/models_and_training/models.md"],
+        recipes: &["crates/train-station-examples/src/bin/models_and_training/models.rs"],
         tests: &[
             "crates/train-station-examples/tests/attention_embedding.rs",
             "crates/train-station-examples/tests/transformer_block.rs",
@@ -197,7 +190,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 8,
         name: "Dropout and initialization",
-        steps: "25/28/42",
         primitives: &[
             op("uniform", F32_ONLY),
             op("normal", F32_ONLY),
@@ -208,7 +200,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("div", FG),
             op("fill", FG),
         ],
-        recipes: &["docs/tutorials/models_and_training/models.md"],
+        recipes: &["crates/train-station-examples/src/bin/models_and_training/models.rs"],
         tests: &[
             "crates/train-station-examples/tests/dropout_recurrent.rs",
             "crates/train-station-examples/tests/transformer_block.rs",
@@ -217,7 +209,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 9,
         name: "MSE, MAE, Huber/smooth-L1, L1/L2 penalties, cosine loss",
-        steps: "27/28/30/32",
         primitives: &[
             op("sub", FG),
             op("abs", FG),
@@ -232,7 +223,9 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("div", FG),
             op("gt", FI),
         ],
-        recipes: &["docs/tutorials/models_and_training/losses_and_optimizers.md"],
+        recipes: &[
+            "crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs",
+        ],
         tests: &[
             "crates/train-station-examples/tests/loss_policies.rs",
             "crates/train-station-examples/tests/loss_stability.rs",
@@ -242,7 +235,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 10,
         name: "BCE with logits / softplus",
-        steps: "97",
         primitives: &[
             op("logaddexp", FG),
             op("neg", FG),
@@ -251,7 +243,9 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("add", FG),
             op("mean", FG),
         ],
-        recipes: &["docs/tutorials/models_and_training/losses_and_optimizers.md"],
+        recipes: &[
+            "crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs",
+        ],
         tests: &[
             "crates/train-station-examples/tests/loss_stability.rs",
             "crates/train-station-examples/tests/losses.rs",
@@ -260,7 +254,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 11,
         name: "NLL / cross-entropy and KL-style loss",
-        steps: "28/30/32/35",
         primitives: &[
             op("log_softmax", FG),
             op("logsumexp", FG),
@@ -280,10 +273,12 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             alternative(
                 "cross_entropy",
                 FG,
-                "stateless fused operation; canonical F32 SIMD rows, F64/F16/BF16 forward/requested VJPs, and class weight, Byte and probability targets (runtime acceptance deferred)",
+                "stateless fused operation: F32, F64, F16 and BF16 logits with gradients, class weights, Byte and probability targets",
             ),
         ],
-        recipes: &["docs/tutorials/models_and_training/losses_and_optimizers.md"],
+        recipes: &[
+            "crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs",
+        ],
         tests: &[
             "crates/train-station/src/ops/cross_entropy/tests/weight_tests/mod.rs",
             "crates/train-station/src/ops/cross_entropy/tests/row_tests.rs",
@@ -301,7 +296,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 12,
         name: "SGD, Adam/AdamW, RMSProp/Adagrad, AMSGrad",
-        steps: "20/21/27/95/97",
         primitives: &[
             op("add", FG),
             op("sub", FG),
@@ -318,13 +312,14 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
                 "state updates outside the graph",
             ),
         ],
-        recipes: &["docs/tutorials/models_and_training/losses_and_optimizers.md"],
+        recipes: &[
+            "crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs",
+        ],
         tests: &["crates/train-station-examples/tests/optimizers/main.rs"],
     },
     CompositionRow {
         number: 13,
         name: "Training loop and batching",
-        steps: "21/31/32/35/42/97",
         primitives: &[
             op("randperm", I64_ONLY),
             op("randint", I64_ONLY),
@@ -347,8 +342,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             ),
         ],
         recipes: &[
-            "docs/tutorials/models_and_training/training_loop.md",
-            "docs/tutorials/models_and_training/losses_and_optimizers.md",
+            "crates/train-station-examples/src/bin/models_and_training/training_loop.rs",
+            "crates/train-station-examples/src/bin/models_and_training/losses_and_optimizers.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/training.rs",
@@ -360,7 +355,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 14,
         name: "Tensor persistence and user-owned checkpoints",
-        steps: "99/100/101",
         primitives: &[
             api(
                 "typed streaming bridge",
@@ -384,8 +378,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             ),
         ],
         recipes: &[
-            "docs/tutorials/basics/save_and_load_tensors.md",
-            "docs/tutorials/models_and_training/save_and_load_models.md",
+            "crates/train-station-examples/src/bin/basics/save_and_load_tensors.rs",
+            "crates/train-station-examples/src/bin/models_and_training/save_and_load_models.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/persistence.rs",
@@ -395,7 +389,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 15,
         name: "PPO with a Tensor simulator",
-        steps: "42/104",
         primitives: &[
             op("normal", F32_ONLY),
             op("uniform", F32_ONLY),
@@ -411,7 +404,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("sub", FG),
             api("detach", GRAD_API, "frozen rollout data"),
         ],
-        recipes: &["docs/tutorials/reinforcement_learning/ppo.md"],
+        recipes: &["crates/train-station-examples/src/bin/reinforcement_learning/ppo.rs"],
         tests: &[
             "crates/train-station-examples/tests/rl_world.rs",
             "crates/train-station-examples/tests/rl_dynamics.rs",
@@ -422,7 +415,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 16,
         name: "DQN with a Tensor simulator",
-        steps: "35/42/105",
         primitives: &[
             op("randint", I64_ONLY),
             op("argmax", F32_ONLY),
@@ -438,7 +430,7 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             op("add", FG),
             api("detach", GRAD_API, "independent target network"),
         ],
-        recipes: &["docs/tutorials/reinforcement_learning/dqn.md"],
+        recipes: &["crates/train-station-examples/src/bin/reinforcement_learning/dqn.rs"],
         tests: &[
             "crates/train-station-examples/tests/rl_data.rs",
             "crates/train-station-examples/tests/rl_critic.rs",
@@ -447,7 +439,6 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
     CompositionRow {
         number: 17,
         name: "TD3 with a Tensor simulator",
-        steps: "42/106",
         primitives: &[
             op("tanh", FG),
             op("minimum", FG),
@@ -466,8 +457,8 @@ pub const COMPOSITION_ROWS: &[CompositionRow] = &[
             ),
         ],
         recipes: &[
-            "docs/tutorials/reinforcement_learning/td3.md",
-            "docs/tutorials/reinforcement_learning/sac.md",
+            "crates/train-station-examples/src/bin/reinforcement_learning/td3.rs",
+            "crates/train-station-examples/src/bin/reinforcement_learning/sac.rs",
         ],
         tests: &[
             "crates/train-station-examples/tests/rl_data.rs",

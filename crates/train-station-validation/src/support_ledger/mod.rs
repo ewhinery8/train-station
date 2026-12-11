@@ -35,7 +35,7 @@ use check::{Context, RowResult, check_rows};
 use spec::{COMPOSITION_ROWS, CompositionRow};
 
 /// Schema version of `support-ledger.json`.
-pub const SCHEMA_VERSION: &str = "1.0.0";
+pub const SCHEMA_VERSION: &str = "2.0.0";
 
 const JSON_FILE: &str = "support-ledger.json";
 const SUMMARY_FILE: &str = "README.md";
@@ -138,7 +138,33 @@ pub struct Rendered {
 }
 
 /// Renders the JSON document, then the summary from the parsed JSON.
+///
+/// # Errors
+///
+/// A registered operation or catalog dtype that nothing classifies stops generation and
+/// `--check`: classify it in [`spec`] before the ledger can be written.
 pub fn render(ledger: &SupportLedger) -> Result<Rendered, ValidationError> {
+    let unclassified = ledger.unclassified();
+    let unknown_dtypes: Vec<&str> = ledger
+        .facts
+        .dtypes()
+        .iter()
+        .map(String::as_str)
+        .filter(|name| spec::DTYPE_TIERS.iter().all(|tier| tier.name != *name))
+        .collect();
+
+    if !unclassified.is_empty() || !unknown_dtypes.is_empty() {
+        return Err(ValidationError::new(
+            ValidationErrorKind::Setup,
+            format!(
+                "unclassified operations [{}] and dtypes [{}]: add ledger rows, an \
+                 INTERNAL_OPERATIONS entry or a DTYPE_TIERS entry in support_ledger/spec.rs",
+                unclassified.join(", "),
+                unknown_dtypes.join(", ")
+            ),
+        ));
+    }
+
     let json = pretty::pretty(&document(ledger)?)?;
     let summary = summary::render(&parse_json(json.as_bytes())?);
     Ok(Rendered { json, summary })
