@@ -24,7 +24,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout the tag
-        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7 pinned to SHA for security
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7
         with:
           ref: refs/tags/${{ inputs.tag }}
           fetch-depth: 0

@@ -4,7 +4,8 @@
 set -euo pipefail
 
 repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$repository/rust-toolchain.toml")
+# Strip CR: Windows runners may check the file out with CRLF line endings.
+channel=$(tr -d '\r' < "$repository/rust-toolchain.toml" | sed -n 's/^channel = "\(.*\)"$/\1/p')
 if [[ -z $channel ]]; then
   echo "ci-install-rust: no channel in rust-toolchain.toml" >&2
   exit 1

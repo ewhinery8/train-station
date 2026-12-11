@@ -1,0 +1,34 @@
+name: Bug report
+description: A wrong result, a crash, an unexpected error or a build failure.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: The smallest program that shows the problem. The PyTorch equivalent helps when the result differs from PyTorch.
+      render: rust
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Train Station version and features
+      placeholder: 0.4.0, default features
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, CPU architecture and `rustc --version`. For CUDA, add the GPU and driver.
+      placeholder: Ubuntu 24.04, x86-64, rustc 1.98.1
+    validations:
+      required: true

@@ -1,11 +1,17 @@
 name: CI
 
-# Release gate on Linux x86-64: formatting, lints, feature combinations, the catalog, operator,
-# layering and zero-dependency tests, rustdoc, and the packaged-crate consumer check.
+# Pull request and master gate. Jobs:
+# - pr-title: the PR title (the squash-merge commit) follows the conventional commit format.
+# - checks:   formatting, lints, features, rustdoc, dependency policy, support ledger, packaging.
+# - test:     core library and integration tests on every native platform we support.
+# - examples: tests of the example programs (public API usage).
+# - cross:    compile checks for supported targets without a hosted runner.
+# Tests use the `examples` profile (release optimization without LTO). Core tests run one at a time
+# because the CPU worker budget is process-wide. Benchmarks and LibTorch validation run locally
+# (docs/validation.md), never here.
 on:
-  push:
-    branches: [ master, "feat/**", "fix/**", "perf/**", "docs/**", "refactor/**", "test/**", "chore/**" ]
   pull_request:
+  push:
     branches: [ master ]
   workflow_dispatch:
 
@@ -13,67 +19,140 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
-  # Tests run optimized: `examples-test` (root Cargo.toml) inherits release (opt-level 3) without
-  # the per-executable thin-LTO link, which is minutes per test binary under `--release`.
-  # Core and validation tests run one at a time: team tests force a worker count, and the
-  # process-wide admission budget grants a smaller team while concurrent tests hold workers.
   CARGO_INCREMENTAL: "0"
+  RUST_BACKTRACE: "1"
 
 jobs:
-  gate:
-    name: Release gate (Linux)
+  pr-title:
+    name: PR title
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    permissions:
-      contents: read
+    timeout-minutes: 5
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7 pinned to SHA for security
+      - name: Conventional commit format
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Title: $TITLE"
+          pattern='^(feat|fix|perf|docs|refactor|test|chore)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "::error::PR title must look like 'feat: add x' or 'fix(io)!: y' (see CONTRIBUTING.md)."
+            exit 1
+          fi
 
-      - name: Install Rust toolchain
-        shell: bash
-        run: scripts/ci-install-rust.sh
-
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7
+      - name: Install Rust
+        run: scripts/ci-install-rust.sh aarch64-unknown-linux-gnu
+      - name: Runner details
+        run: scripts/ci-runner-info.sh
       - name: Format
         run: cargo fmt --all --check
-
-      - name: Clippy (core library)
-        run: cargo clippy --locked -p train-station --lib -- -D warnings
-
-      - name: Clippy (core, all features, with the layering test)
-        run: cargo clippy --locked -p train-station --lib --test layering --all-features -- -D warnings
-
+      - name: Clippy (core, all targets and features)
+        run: cargo clippy --locked -p train-station --all-targets --all-features -- -D warnings
+      - name: Clippy (core on ARM64, catches x86-only code outside its cfg gate)
+        run: cargo clippy --locked -p train-station --all-targets --all-features --target aarch64-unknown-linux-gnu -- -D warnings
       - name: Clippy (examples and validation)
         run: cargo clippy --locked -p train-station-examples -p train-station-validation --all-targets -- -D warnings
-
       - name: Feature combinations
         run: |
-          cargo check --locked -p train-station --no-default-features
-          cargo check --locked -p train-station --no-default-features --features io
-          cargo check --locked -p train-station --no-default-features --features cuda
-          cargo check --locked -p train-station --all-features
-
-      - name: Catalog, operator forms and layering tests
-        run: |
-          cargo test --locked --profile examples-test -p train-station --lib kernel::catalog -- --test-threads=1
-          cargo test --locked --profile examples-test -p train-station --test operator_forms -- --test-threads=1
-          cargo test --locked --profile examples-test -p train-station --test layering --all-features -- --test-threads=1
-
-      - name: Zero third-party dependencies
-        run: cargo test --locked --profile examples-test -p train-station-validation --test zero_dependencies
-
-      - name: Support ledger is current
-        run: cargo run --locked --profile examples-test -p train-station-validation --bin train-station-validate -- ledger --check
-
+          for features in "--no-default-features" "--no-default-features --features io" \
+                          "--no-default-features --features cuda" "--all-features"; do
+            echo "::group::cargo check $features"
+            cargo check --locked -p train-station $features
+            echo "::endgroup::"
+          done
       - name: Rustdoc
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --no-deps -p train-station --all-features
-
-      - name: Packaged crate consumer
+      - name: Module layering
+        run: cargo test --locked --profile examples -p train-station --test layering --all-features
+      - name: Zero third-party dependencies
+        run: cargo test --locked --profile examples -p train-station-validation --test zero_dependencies
+      - name: Support ledger matches the code
+        run: cargo run --locked --profile examples -p train-station-validation --bin train-station-validate -- ledger --check
+      - name: Packaged crate builds for a consumer
         run: scripts/verify-package.sh "$RUNNER_TEMP/package"
-
       - name: Publish dry run
         run: cargo publish --locked --dry-run -p train-station
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86-64, os: ubuntu-24.04, primary: true }
+          - { name: Linux ARM64, os: ubuntu-24.04-arm, primary: false }
+          - { name: macOS ARM64, os: macos-latest, primary: false }
+          - { name: Windows x86-64, os: windows-latest, primary: false }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7
+      - name: Install Rust
+        run: scripts/ci-install-rust.sh
+      - name: Runner details
+        run: scripts/ci-runner-info.sh
+      - name: Build with every feature (CUDA loads at run time; no GPU here)
+        run: cargo build --locked --profile examples -p train-station --all-features
+      - name: Core library and integration tests (default features and io)
+        run: cargo test --locked --profile examples -p train-station --features io --lib --tests -- --test-threads=1
+      - name: Core library tests without default features
+        if: matrix.primary
+        run: cargo test --locked --profile examples -p train-station --no-default-features --features io --lib -- --test-threads=1
+      - name: Doctests
+        if: matrix.primary
+        run: cargo test --locked --profile examples -p train-station --all-features --doc
+
+  examples:
+    name: Examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7
+      - name: Install Rust
+        run: scripts/ci-install-rust.sh
+      - name: Runner details
+        run: scripts/ci-runner-info.sh
+      - name: Example program tests
+        run: cargo test --locked --profile examples -p train-station-examples --lib --tests
+      - name: README code (doctests of the examples crate)
+        run: cargo test --locked --profile examples -p train-station-examples --doc
+
+  cross:
+    name: Compile (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - x86_64-apple-darwin
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332  # v4.1.7
+      - name: Install Rust
+        run: scripts/ci-install-rust.sh ${{ matrix.target }}
+      - name: Check the library and example programs
+        run: |
+          for features in "" "--no-default-features" "--all-features"; do
+            echo "::group::cargo check $features"
+            cargo check --locked -p train-station --lib --target ${{ matrix.target }} $features
+            echo "::endgroup::"
+          done
+          cargo check --locked -p train-station-examples --bins --target ${{ matrix.target }}

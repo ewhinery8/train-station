@@ -35,28 +35,12 @@ unimplemented = "deny"
 undocumented_unsafe_blocks = "deny"
 wildcard_imports = "deny"
 
-# Dev and test profiles carry no debug info: it dominates target/debug (230 MiB test binaries,
-# 53 GB of incremental data) and no check reads it.
-# Release uses sixteen codegen units instead of one so the core crate optimizes in parallel.
-# Bench has no override and inherits release, so benchmarks measure the settings users build with.
 [profile.dev]
 debug = 0
 
-[profile.test]
-debug = 0
-
 [profile.release]
-opt-level = 3
 lto = "thin"
-codegen-units = 16
 
-# Optimized test profile (`cargo test --profile examples-test`): release optimization (opt-level 3,
-# 16 codegen units) without the per-executable thin-LTO pass. CI and contributors run every test
-# suite in it, and the examples crate's tests and tuning runs use it. Under `release` every test
-# executable re-optimizes the whole core crate, about 4.7 minutes each; this profile links them in
-# seconds after one build of the core. Programs, final documented timings and benchmarks run under
-# `release`. `lto = false` keeps in-crate inlining (thin-local LTO).
-[profile.examples-test]
+[profile.examples]
 inherits = "release"
 lto = false
-codegen-units = 16

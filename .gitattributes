@@ -1,0 +1,9 @@
+# Check every text file out with LF on every platform: tests compare fixtures byte for byte, and
+# scripts and rust-toolchain.toml are parsed by bash on Windows runners.
+* text=auto eol=lf
+
+# Binary fixtures are never converted.
+*.bin binary
+*.safetensors binary
+# Tests the JSON reader's handling of CR and CRLF whitespace; keep its bytes exactly.
+crates/train-station/tests/fixtures/v1/whitespace.json -text
