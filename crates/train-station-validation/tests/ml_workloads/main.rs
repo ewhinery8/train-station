@@ -418,7 +418,7 @@ fn the_reference_shim_answers_the_ping() {
             println!("ping answered {answer:?}");
         }
         Outcome::Failed { message, .. } => panic!(
-            "the native shim does not know the workload recipe ({message}): rebuild target/validation-native"
+            "the native shim does not know the workload recipe ({message}): rebuild target/validation/native"
         ),
     }
 }

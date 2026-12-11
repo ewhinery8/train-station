@@ -382,7 +382,7 @@ fn shim_identity(reference_required: bool) -> Result<String, ValidationError> {
     }
     candidates.push(
         crate_root
-            .join("../../target/validation-native")
+            .join("../../target/validation/native")
             .join(library),
     );
     candidates.push(crate_root.join("native/build").join(library));

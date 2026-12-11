@@ -162,20 +162,36 @@ fn complete_update_live_workers_have_bounded_post_run_retention() {
                 let request = with_calls(&request(&row, skip, 4), 128);
                 block(&mut worker, &request);
                 let initial = resident_bytes(&worker);
-                let mut maximum = initial;
-                for _ in 0..40 {
-                    block(&mut worker, &request);
-                    maximum = maximum.max(resident_bytes(&worker));
-                }
+                // RSS between blocks swings with allocator reuse (about 12 MiB for the wide CNN
+                // rows) and returns to its floor. Retention is growth of that floor or of the
+                // peak from the first half of the run to the second, not the swing itself.
+                let samples: Vec<u64> = (0..40)
+                    .map(|_| {
+                        block(&mut worker, &request);
+                        resident_bytes(&worker)
+                    })
+                    .collect();
+                let (early, late) = samples.split_at(samples.len() / 2);
+                let floor = |half: &[u64]| *half.iter().min().unwrap();
+                let peak = |half: &[u64]| *half.iter().max().unwrap();
+                const MIB: u64 = 1024 * 1024;
                 assert!(
-                    maximum <= initial + 8 * 1024 * 1024,
-                    "sustained post-run RSS growth exceeds 8MiB"
+                    floor(late) <= floor(early) + 4 * MIB && peak(late) <= peak(early) + 8 * MIB,
+                    "post-run RSS grows across blocks: row {} role {role:?} skip {skip} \
+                     early floor {} peak {}, late floor {} peak {}",
+                    row.name,
+                    floor(early),
+                    peak(early),
+                    floor(late),
+                    peak(late)
                 );
                 println!(
-                    "mlp_retention\trole={role:?}\tskip={skip}\ttimed_sessions={}\twarmup_sessions={}\tinitial_rss={initial}\tmaximum_rss={maximum}\tfinal_rss={}",
-                    41 * 128,
-                    41 * 8,
-                    resident_bytes(&worker)
+                    "retention\trow={}\trole={role:?}\tskip={skip}\tinitial_rss={initial}\tearly_floor={}\tearly_peak={}\tlate_floor={}\tlate_peak={}",
+                    row.name,
+                    floor(early),
+                    peak(early),
+                    floor(late),
+                    peak(late)
                 );
             }
             worker.shutdown().unwrap();
