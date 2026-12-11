@@ -174,6 +174,10 @@ fn complex_mul_seeded_vjp_is_bitwise_invariant_across_worker_budgets() {
                     .unwrap()
                     .build()
                     .unwrap();
+                // A three-core host (a macOS ARM64 runner) grants no team of four.
+                let granted = runtime
+                    .cpu_executor()
+                    .client_worker_limit(runtime.cpu_client());
 
                 runtime.enter(|| {
                     let input = |pattern: &[(f64, f64)]| {
@@ -213,7 +217,11 @@ fn complex_mul_seeded_vjp_is_bitwise_invariant_across_worker_budgets() {
                     if workers == 1 || !cfg!(feature = "parallel") {
                         assert!(paths.iter().all(|path| path.workers() == 1));
                     }
-                    if count == 131_077 && workers == 4 && cfg!(feature = "parallel") {
+                    if count == 131_077
+                        && workers == 4
+                        && granted >= 4
+                        && cfg!(feature = "parallel")
+                    {
                         assert!(
                             paths
                                 .iter()

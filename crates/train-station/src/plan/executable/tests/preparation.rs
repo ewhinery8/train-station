@@ -11,6 +11,10 @@ use crate::{
 
 #[test]
 fn held_plan_rechecks_cpu_preparation() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = runtime();
     runtime.enter(|| {
         let left = Tensor::ones(&[65, 65]).unwrap();

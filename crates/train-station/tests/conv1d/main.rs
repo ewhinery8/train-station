@@ -66,6 +66,9 @@ fn runtime_with(dispatch: DispatchMode, workers: u32) -> Runtime {
 fn runtimes(prefix: &str) -> Vec<Runtime> {
     let host = CpuFeatures::detect();
     let mut runtimes = Vec::new();
+    // A host with fewer than four CPUs grants no team of four.
+    let probe = runtime_with(DispatchMode::automatic(), 4);
+    let granted = probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32;
 
     for workers in [1, 4] {
         runtimes.push(runtime_with(DispatchMode::automatic(), workers));
@@ -83,7 +86,7 @@ fn runtimes(prefix: &str) -> Vec<Runtime> {
             continue;
         }
         for (schedule, workers) in [("serial", 1), ("team2", 2), ("team4", 4)] {
-            if workers > 1 && !cfg!(feature = "parallel") {
+            if workers > 1 && (!cfg!(feature = "parallel") || workers > granted) {
                 continue;
             }
             runtimes.push(runtime_with(

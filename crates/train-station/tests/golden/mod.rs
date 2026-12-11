@@ -1,4 +1,10 @@
-//! Frozen serde-era bytes, public loader failures and archive digests.
+//! Golden comparisons against `tests/fixtures/serde-golden/`.
+//!
+//! The corpus holds JSON documents, tensor writes, 752 loader failures (kind and offset) and
+//! SHA-256 digests captured from the earlier serde-based codec, over the permanent `v1` and
+//! `binary/v1` fixtures and a generated document. It is frozen and never regenerated: this crate
+//! has no writer for it. A mismatch is a regression in the codec, not a reason to update the
+//! bytes.
 use std::fs;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};

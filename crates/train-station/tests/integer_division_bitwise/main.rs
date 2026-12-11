@@ -151,10 +151,12 @@ fn integer_true_division_by_zero_is_the_ieee_quotient_on_every_lane_and_schedule
         .collect();
     let left = Tensor::from_slice(&dividend).unwrap();
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     let mut kernels = vec!["div_int_cpu_portable"];
-    if cfg!(any(target_arch = "x86", target_arch = "x86_64"))
-        && std::is_x86_feature_detected!("avx2")
-    {
+    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+    let kernels = vec!["div_int_cpu_portable"];
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    if std::is_x86_feature_detected!("avx2") {
         kernels.push("div_int_cpu_avx2");
     }
 

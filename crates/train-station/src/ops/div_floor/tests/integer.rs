@@ -1,5 +1,6 @@
 //! Exact integer/public snapshot contracts and mixed floating requested gradients.
 
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, Bool, DivFloor, ErrorKind, Tensor};
 
 #[test]
@@ -339,7 +340,7 @@ fn forced_integer_serial_and_teams_agree_on_values_minimum_and_lowest_failure() 
         .collect();
 
     for workers in 1..=if cfg!(feature = "parallel") { 4 } else { 1 } {
-        if workers == 3 {
+        if workers == 3 || workers > team_limit() {
             continue;
         }
         let schedule = match workers {

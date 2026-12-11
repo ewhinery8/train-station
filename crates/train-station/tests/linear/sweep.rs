@@ -5,7 +5,7 @@
 //! drivers below the pack floor. Each class is entered on both sides of its bounds and
 //! with every band, tile, strip and copy tail.
 
-use train_station::{CpuFeatures, Element, Tensor};
+use train_station::{Element, Tensor};
 
 use super::contraction_support::{TreeFloat, contraction_tree};
 use super::{Form, SPECIAL, runtimes};
@@ -15,8 +15,6 @@ trait Float: TreeFloat + Element + std::fmt::Debug {
     fn of(value: f32) -> Self;
     /// Bit equality, except that two NaNs agree: a propagated payload is not specified.
     fn same(self, other: Self) -> bool;
-    /// `self * right` rounded, then added to `sum`: the chain of a host without FMA.
-    fn unfused(self, right: Self, sum: Self) -> Self;
 }
 
 impl Float for f32 {
@@ -26,10 +24,6 @@ impl Float for f32 {
 
     fn same(self, other: f32) -> bool {
         self.to_bits() == other.to_bits() || (self.is_nan() && other.is_nan())
-    }
-
-    fn unfused(self, right: f32, sum: f32) -> f32 {
-        sum + self * right
     }
 }
 
@@ -41,10 +35,6 @@ impl Float for f64 {
 
     fn same(self, other: f64) -> bool {
         self.to_bits() == other.to_bits() || (self.is_nan() && other.is_nan())
-    }
-
-    fn unfused(self, right: f64, sum: f64) -> f64 {
-        sum + self * right
     }
 }
 
@@ -160,7 +150,6 @@ fn expected<T: Float>(form: &Form, operands: (&[T], &[T], &[T])) -> Vec<T> {
         weight_shape[0]
     };
     let rows: usize = input_shape[..input_shape.len() - 1].iter().product();
-    let fused = CpuFeatures::detect().fma();
     let mut outputs = Vec::with_capacity(rows * n);
 
     for row in 0..rows {
@@ -171,13 +160,10 @@ fn expected<T: Float>(form: &Form, operands: (&[T], &[T], &[T])) -> Vec<T> {
             let sum = if (rows == 1 || n == 1) && k != 0 {
                 contraction_tree(&terms)
             } else {
-                terms.iter().fold(T::ZERO, |sum, &(left, right)| {
-                    if fused {
-                        left.fused(right, sum)
-                    } else {
-                        left.unfused(right, sum)
-                    }
-                })
+                // The library fuses every product on every host, FMA instructions or not.
+                terms
+                    .iter()
+                    .fold(T::ZERO, |sum, &(left, right)| left.fused(right, sum))
             };
 
             outputs.push(match bias_form {

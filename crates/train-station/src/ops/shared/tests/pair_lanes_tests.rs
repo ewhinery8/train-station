@@ -4,6 +4,7 @@ use super::super::pair_lanes::PairLanes;
 use crate::ops::shared::bodies::UnaryBody;
 use crate::ops::shared::drivers::packed_unary_tile;
 use crate::ops::shared::lanes::{F32x1, LaneMask, Lanes};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::simd::Isa;
 
 fn masked_storage<L: Lanes>() {

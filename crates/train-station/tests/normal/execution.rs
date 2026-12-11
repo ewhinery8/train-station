@@ -64,8 +64,20 @@ fn forced(workers: u32) -> Runtime {
         .unwrap()
 }
 
+/// The widest team this host grants: four, or three on a three-core macOS ARM64 runner.
+fn granted() -> u32 {
+    let probe = Runtime::builder()
+        .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+        .install(BuiltinCpuProvider)
+        .unwrap()
+        .build()
+        .unwrap();
+    probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32
+}
+
 #[test]
 fn forced_one_two_and_four_teams_equal_the_definition_on_nonunit_pairs() {
+    let limit = granted();
     // 66,049 samples exceed the partition threshold. The last pair overflows to infinity and the
     // first has a sign-carrying zero scale, so the team split cannot change either.
     let count = 66_049;
@@ -77,7 +89,7 @@ fn forced_one_two_and_four_teams_equal_the_definition_on_nonunit_pairs() {
     ] {
         let expected = of(&definition(KEY, dist, count));
         for workers in [1, 2, 4] {
-            if !cfg!(feature = "parallel") && workers > 1 {
+            if workers > 1 && (!cfg!(feature = "parallel") || workers > limit) {
                 continue;
             }
 

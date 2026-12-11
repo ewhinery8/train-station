@@ -94,13 +94,41 @@ pub(crate) fn forced(kernel: &str, schedule: &str, workers: u32) -> Runtime {
         .unwrap()
 }
 
-/// The team sizes a forced schedule can name on this build: serial, plus 2 and 4 with `parallel`.
+/// The widest team a CPU client that asks for four workers is granted on this host.
+///
+/// The process admission budget holds one worker per logical CPU, so a host with three CPUs
+/// (a macOS ARM64 runner) grants three, and a forced schedule wider than the grant is
+/// ineligible. Without `parallel` no width is filtered: the tests already run those teams
+/// serially or expect them to be refused.
+pub(crate) fn team_limit() -> u32 {
+    if !cfg!(feature = "parallel") {
+        return u32::MAX;
+    }
+
+    let runtime = Runtime::builder()
+        .install(BuiltinCpuProvider)
+        .unwrap()
+        .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+        .build()
+        .unwrap();
+
+    runtime
+        .cpu_executor()
+        .client_worker_limit(runtime.cpu_client()) as u32
+}
+
+/// The team sizes a forced schedule can name on this build and host: serial, plus 2 and 4 with
+/// `parallel` where [`team_limit`] grants them.
 pub(crate) fn teams() -> Vec<(&'static str, u32)> {
     let mut teams = vec![("serial-scalar-cleanup", 1)];
 
     if cfg!(feature = "parallel") {
-        teams.push(("team2-scalar-cleanup", 2));
-        teams.push(("team4-scalar-cleanup", 4));
+        let limit = team_limit();
+        teams.extend(
+            [("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]
+                .into_iter()
+                .filter(|&(_, workers)| workers <= limit),
+        );
     }
 
     teams

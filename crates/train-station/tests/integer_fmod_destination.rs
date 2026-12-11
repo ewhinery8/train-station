@@ -373,7 +373,19 @@ fn gradient_state_is_untouched_by_integer_and_complex_targets() {
 fn forced_portable_schedules_agree_for_a_promoted_in_place_update() {
     let mut schedules = vec![("serial-scalar-cleanup", 1)];
     if cfg!(feature = "parallel") {
-        schedules.extend([("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]);
+        // A three-core host (a macOS ARM64 runner) grants no team of four.
+        let probe = Runtime::builder()
+            .install(BuiltinCpuProvider)
+            .unwrap()
+            .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+            .build()
+            .unwrap();
+        let granted = probe.cpu_executor().client_worker_limit(probe.cpu_client());
+        schedules.extend(
+            [("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]
+                .into_iter()
+                .filter(|&(_, workers)| workers as usize <= granted),
+        );
     }
     let mut baseline = None;
     for (schedule, workers) in schedules {

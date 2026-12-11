@@ -1,5 +1,6 @@
 //! Seeded adjoint bits across K panels and the actual registered adjoint schedules.
 use crate::ops::conv::tests::{tensor, values};
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, BuiltinCpuProvider, DispatchMode, Runtime, Tensor};
 #[test]
 fn adjoints_preserve_bits_across_k64_default_blocking_and_teams() {
@@ -49,7 +50,7 @@ fn adjoints_preserve_bits_across_k64_default_blocking_and_teams() {
         ("conv-team2-avx2", 2),
         ("conv-team4-avx2", 4),
     ] {
-        if workers > 1 && !cfg!(feature = "parallel") {
+        if workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()) {
             continue;
         }
         assert_eq!(
@@ -68,7 +69,7 @@ fn nonfinite_input_adjoint_omits_absent_padding_and_stride_edges() {
         ("conv1d_adjoint_cpu_avx2", "conv-team4-avx2", 4),
     ] {
         if (kernel.ends_with("avx2") && !crate::ops::shared::simd::Isa::Avx2.host_available())
-            || (workers > 1 && !cfg!(feature = "parallel"))
+            || (workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()))
         {
             continue;
         }

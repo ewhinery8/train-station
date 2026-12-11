@@ -1,6 +1,8 @@
 //! Complex unary B: imaginary cotangents and configuration invariance in both widths.
 
 use crate::dtype::Complex;
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{
     BackwardOptions, BuiltinCpuProvider, C64, C128, CpuExecutionOptions, CpuFeatures, DispatchMode,
     Runtime, SliceRange, Tensor, TensorError,
@@ -265,7 +267,10 @@ fn unary_b_team_schedules_preserve_serial_forward_and_seeded_vjp_bits() {
         let kernel = format!("{}_complex_cpu", operation.0);
         let mut baseline = None;
 
-        for workers in [1, 2, 4] {
+        for workers in [1, 2, 4]
+            .into_iter()
+            .filter(|&workers| workers <= team_limit())
+        {
             let schedule = match workers {
                 1 => "serial-scalar-cleanup",
                 2 => "team2-scalar-cleanup",

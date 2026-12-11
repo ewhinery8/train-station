@@ -291,8 +291,14 @@ fn matmul_proposals_cover_teams_blocking_and_packing_without_changing_bits() {
         total.names.extend(covered.names);
     }
 
-    assert!(total.runs > shapes.len() * 2, "{} runs", total.runs);
-    assert!(total.packed > 0 && total.direct > 0, "both packings ran");
+    // Packed and direct blockings are AVX2 schedules. A scalar-only host (ARM64) runs neither
+    // and, with three CPUs (a macOS runner), lists little more than one team per shape.
+    let avx2 = crate::ops::shared::simd::Isa::Avx2.host_available();
+    let least = if avx2 { shapes.len() * 2 } else { shapes.len() };
+    assert!(total.runs > least, "{} runs", total.runs);
+    if avx2 {
+        assert!(total.packed > 0 && total.direct > 0, "both packings ran");
+    }
 
     if crate::CpuFeatures::detect().avx2() {
         assert!(total.blocking > 0, "blocking neighbours ran");

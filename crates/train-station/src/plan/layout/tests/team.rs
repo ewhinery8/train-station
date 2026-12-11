@@ -120,6 +120,10 @@ pub(in super::super) fn check_odd_width_producer() {
 
 #[test]
 fn physical_square_rows_keep_seeded_source_gradients() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = runtime(true);
     runtime.enter(|| {
         let (left, right) = inputs();
@@ -192,6 +196,10 @@ fn physical_square_rows_keep_seeded_source_gradients() {
 
 #[test]
 fn physical_square_rows_bind_a_nested_single_worker_grant() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = runtime(true);
     runtime.enter(|| {
         let (left, right) = inputs();

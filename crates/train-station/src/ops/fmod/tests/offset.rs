@@ -4,6 +4,8 @@
 use crate::ErrorKind;
 use crate::ops::fmod::tests::test_support::{assert_bits, encoded_view, encodings, observe};
 use crate::ops::shared::simd::Isa;
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, BuiltinCpuProvider, DispatchMode, Runtime, Tensor};
 
 fn samples(numel: usize) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
@@ -198,7 +200,11 @@ fn offset_teams_preserve_forward_and_independent_cotangent_operands() {
         return;
     }
 
-    for (configuration, workers) in [("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)] {
+    let limit = team_limit();
+    for (configuration, workers) in [("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]
+        .into_iter()
+        .filter(|&(_, workers)| workers <= limit)
+    {
         for kernel in forward_kernels()
             .into_iter()
             .chain(["fmod_cotangent_cpu_scalar"])
@@ -426,11 +432,15 @@ fn late_offset_team_and_cotangent_zero_divisors_are_ieee() {
         return;
     }
 
+    let limit = team_limit();
     for (configuration, workers) in [
         ("serial-scalar-cleanup", 1),
         ("team2-scalar-cleanup", 2),
         ("team4-scalar-cleanup", 4),
-    ] {
+    ]
+    .into_iter()
+    .filter(|&(_, workers)| workers <= limit)
+    {
         for kernel in forward_kernels()
             .into_iter()
             .chain(["fmod_cotangent_cpu_scalar"])

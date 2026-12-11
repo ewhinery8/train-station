@@ -11,6 +11,7 @@ use crate::operation::Numerics;
 use crate::ops::logsumexp::kernels::typed::Storage;
 use crate::ops::shared::reduction::ReduceOptions;
 use crate::ops::shared::simd::Isa;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::runtime::{BuiltinCpuProvider, CPU_DEVICE, Runtime};
 use crate::tensor::Tensor;
 
@@ -423,7 +424,10 @@ fn scalar_sse_avx2_and_team_candidates_keep_identical_bits_at_boundaries() {
             0, 1, 3, 7, 15, 31, 32, 33, 63, 64, 65, 511, 512, 513, 1023, 1024, 1025, 3073, 65537,
         ] {
             let reference = forced::<S>("logsumexp_cpu_scalar", 1, extent).unwrap();
-            for workers in [1, 2, 4] {
+            for workers in [1, 2, 4]
+                .into_iter()
+                .filter(|&workers| workers <= team_limit())
+            {
                 for (isa, suffix) in [
                     (None, "scalar"),
                     (Some(Isa::Sse), "sse"),

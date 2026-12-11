@@ -7,6 +7,7 @@ use crate::ops::shared::copy_tiles::{
     CopyPointers, copy_logical_range, copy_range, copy_row_range,
 };
 use crate::ops::shared::tests::test_support::forced;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{CpuFeatures, SliceRange, Tensor};
 
 fn available_isas() -> Vec<IsaLane> {
@@ -171,7 +172,7 @@ fn materializers_and_joins<T: Element + PartialEq + std::fmt::Debug>(values: Vec
         }
 
         for workers in [1, 2, 4] {
-            if workers > 1 && !cfg!(feature = "parallel") {
+            if workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()) {
                 continue;
             }
 
@@ -337,7 +338,7 @@ fn mixed_dtype_join_converts_strided_pieces_inside_each_rank() {
         .collect();
 
     for workers in [1, 2, 4] {
-        if workers > 1 && !cfg!(feature = "parallel") {
+        if workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()) {
             continue;
         }
 

@@ -6,10 +6,13 @@ pub(super) mod fixtures;
 
 use super::GeluApproximation;
 use crate::ops::gelu::tests::fixtures::{SEEDED, UNSEEDED};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::{F32x1, Lanes};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::math::gelu::{
     gelu_erf_grad, gelu_erf_lanes, gelu_tanh_grad, gelu_tanh_lanes,
 };
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::simd::Isa;
 use crate::tensor::Tensor;
 
@@ -268,6 +271,7 @@ fn gradient_saturation_and_nonfinite_seeds_keep_the_documented_values() {
     }
 }
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn lane_forward<L: Lanes>(kind: GeluApproximation, inputs: &[f32]) -> Vec<u32> {
     let mut out = Vec::with_capacity(inputs.len());
 
@@ -292,6 +296,7 @@ fn lane_forward<L: Lanes>(kind: GeluApproximation, inputs: &[f32]) -> Vec<u32> {
     out
 }
 
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn lane_gradient<L: Lanes>(kind: GeluApproximation, seeds: &[f32], inputs: &[f32]) -> Vec<u32> {
     let mut out = Vec::with_capacity(inputs.len());
 
@@ -320,6 +325,7 @@ fn lane_gradient<L: Lanes>(kind: GeluApproximation, seeds: &[f32], inputs: &[f32
 }
 
 /// Every width must return the scalar lane's bits (NaN payload aside).
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn assert_lane_bits<L: Lanes>(name: &str) {
     let points = inputs();
     let seeded_points: Vec<f32> = SEEDED.iter().map(|row| f32::from_bits(row[0])).collect();
@@ -361,6 +367,7 @@ unsafe fn avx512_lane_bits() {
 }
 
 #[test]
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn scalar_sse2_avx2_and_avx512_lanes_return_identical_bits() {
     // The scalar lane already met the fixtures above through `F32x1` tails; this
     // pins every wider body to it, including a partial last register.

@@ -114,7 +114,9 @@ fn exact_team_reentry_is_local_from_every_outer_rank() {
     let exec =
         CpuExecutor::try_new(CpuExecutionOptions::new().with_max_workers(4)).expect("executor");
 
-    for parent in [2usize, 3, 4] {
+    // A three-core host grants no team of four.
+    let limit = CpuExecutor::process_capacity();
+    for parent in [2usize, 3, 4].into_iter().filter(|&parent| parent <= limit) {
         let seen_outers = AtomicUsize::new(0);
         let wrote = AtomicBool::new(false);
         exec.scoped(parent, |grant| {

@@ -2,6 +2,8 @@
 //! replace, bit for bit, at every length class and boundary, in F32 and F64, on every team
 //! division; the schedules a packed input keeps; and the single divide of an F32 mean.
 
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use std::cell::Cell;
 
 use super::{SCALAR, Special, TAKEN, Taken, bits, runtime, values};
@@ -132,7 +134,8 @@ fn slabs_of_every_extent_class_match_the_walk_in_both_widths() {
 #[cfg(feature = "parallel")]
 #[test]
 fn teams_divide_rows_slabs_runs_and_windows_and_match_the_walk() {
-    for workers in [2usize, 4] {
+    let limit = team_limit() as usize;
+    for workers in [2usize, 4].into_iter().filter(|&workers| workers <= limit) {
         runtime(workers).enter(|| {
             let few = workers == 4;
             for double in [false, true] {
@@ -306,7 +309,10 @@ fn a_packed_input_binds_a_team_only_when_it_launches_more_workers() {
             (3 * share, 4),
             (4 * share, 4),
         ];
+        // Row teams are powers of two: a three-core host's widest is two.
+        let widest = 1 << team_limit().min(4).ilog2();
         for (elements, workers) in sizes {
+            let workers = workers.min(widest);
             for (shape, dim) in [([4, elements / 4], 1), ([elements / 2, 2], 0)] {
                 let runtime = traced();
                 runtime.enter(|| {
@@ -354,7 +360,7 @@ fn a_packed_input_binds_a_team_only_when_it_launches_more_workers() {
             let x = input(&[2 * share], Special::None, double);
             wide_bits(&x.sum_dim(0, false).unwrap(), double);
         });
-        let whole = if double { 2 } else { 4 };
+        let whole = if double { 2 } else { 4 }.min(widest);
         assert_eq!(bound_workers(&runtime), whole, "f64 {double} whole");
 
         // A view takes the walk, which a team repays on less: its schedules are untouched.

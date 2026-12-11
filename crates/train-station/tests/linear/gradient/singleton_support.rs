@@ -35,6 +35,13 @@ pub(super) fn singleton_runtimes() -> Vec<(Runtime, IsaLane, u32)> {
                 .unwrap()
                 .build()
                 .unwrap();
+            // A three-core host (a macOS ARM64 runner) grants no team of four.
+            let granted = runtime
+                .cpu_executor()
+                .client_worker_limit(runtime.cpu_client());
+            if cfg!(feature = "parallel") && workers as usize > granted {
+                continue;
+            }
             runtimes.push((runtime, isa, workers));
         }
     }

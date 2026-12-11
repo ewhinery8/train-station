@@ -323,9 +323,11 @@ fn reconfiguring_inside_a_scope_is_refused_and_a_held_grant_keeps_its_team() {
     let client = exec.register_client(options(4)).expect("client");
     let request = AdmissionRequest::new(client, 4, AdmissionPriority::Production);
 
+    // A three-core host's process budget holds three of the four workers.
+    let granted = expected(4).min(CpuExecutor::process_capacity());
     exec.scoped_with(request, |grant| {
         let team = grant.team_size();
-        assert_eq!(team, expected(4));
+        assert_eq!(team, granted);
         let inside = exec.reconfigure_client(client, &options(1));
         assert!(is_catalog_error(inside), "same-thread scope");
 

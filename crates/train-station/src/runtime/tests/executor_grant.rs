@@ -128,7 +128,12 @@ fn exact_subset_covers_ranks_and_keeps_sibling_bounds() {
     let exec =
         CpuExecutor::try_new(CpuExecutionOptions::new().with_max_workers(4)).expect("executor");
 
-    for (parent, want) in [(3usize, 1usize), (3, 2), (4, 1), (4, 2)] {
+    // A three-core host grants no team of four.
+    let limit = CpuExecutor::process_capacity();
+    for (parent, want) in [(3usize, 1usize), (3, 2), (4, 1), (4, 2)]
+        .into_iter()
+        .filter(|&(parent, _)| parent <= limit)
+    {
         exec.scoped(parent, |grant| {
             assert_eq!(grant.team_size(), parent);
             let exact = grant.exact_team(ClientId::HOME, want).expect("subset");

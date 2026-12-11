@@ -7,6 +7,7 @@ use crate::ops::scaled_dot_product_attention::tests::bits_cases::{
 };
 use crate::ops::scaled_dot_product_attention::tests::bits_operands::{Mix, Storage, differing};
 use crate::ops::scaled_dot_product_attention::tests::bits_reference::Solved;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{CpuExecutionOptions, CpuFeatures, DispatchMode, Runtime, Tensor};
 
 const SMALL: [usize; 8] = [1, 2, 7, 15, 16, 17, 33, 100];
@@ -67,9 +68,10 @@ pub(in super::super) fn forced() -> Vec<Forced> {
         &TEAMS[..1]
     };
 
+    let limit = team_limit();
     let mut runtimes = Vec::new();
     for kernel in kernels() {
-        for &(schedule, workers) in teams {
+        for &(schedule, workers) in teams.iter().filter(|&&(_, workers)| workers <= limit) {
             let dispatch = DispatchMode::force_schedule((kernel, VERSION), (schedule, workers));
             runtimes.push(Forced {
                 label: format!("{kernel} {schedule}"),

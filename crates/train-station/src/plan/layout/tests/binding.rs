@@ -7,6 +7,10 @@ use crate::{
 };
 #[test]
 fn physical_artifact_is_data_free_and_retires_all_private_leases() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {
         let artifact = {
@@ -75,6 +79,10 @@ fn physical_artifact_is_data_free_and_retires_all_private_leases() {
 
 #[test]
 fn physical_escaping_producer_and_duplicate_edges_keep_public_layout() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {
         let input = Tensor::from_iter((0..65 * 65).map(|i| (i % 7) as f32 * 0.25 - 0.5), &[65, 65])
@@ -152,6 +160,10 @@ fn physical_escaping_producer_and_duplicate_edges_keep_public_layout() {
 
 #[test]
 fn physical_borrowed_producer_survives_every_compatible_reader() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {
         // K terms sit two elements apart. Readers pack such a left operand on every ISA, so
@@ -435,6 +447,10 @@ fn scratch_matches_same_fused_whole_buffers_with_fewer_checkouts() {
 
 #[test]
 fn physical_producer_chain_yields_to_gradient_demand_and_keeps_untracked_path() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     use crate::BackwardOptions;
 
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
@@ -733,6 +749,10 @@ fn physical_scratch_reuse_is_interval_disjoint_exact_and_survives_late_failure()
 
 #[test]
 fn physical_large_region_replays_with_one_shared_retained_pack() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     // 16 matmuls sharing one retained pack plus 15 adds: 33 specs.
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {

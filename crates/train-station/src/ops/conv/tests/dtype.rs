@@ -1,5 +1,6 @@
 //! Dtype precision, one final half rounding, seeded demand and forced schedules.
 use super::super::{ConvOptions, ConvPadding};
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, Bf16, BuiltinCpuProvider, DispatchMode, F16, Runtime, Tensor};
 
 #[test]
@@ -232,7 +233,13 @@ fn real_dtype_forward_and_adjoint_schedules_preserve_bits() {
         kernels.extend(["conv1d_cpu_avx2", "conv1d_adjoint_cpu_avx2"]);
     }
 
-    let workers = if cfg!(feature = "parallel") { 4 } else { 1 };
+    // The widest team this host grants: four, or two on a host with two or three cores.
+    let workers = match team_limit() {
+        _ if !cfg!(feature = "parallel") => 1,
+        limit if limit >= 4 => 4,
+        limit if limit >= 2 => 2,
+        _ => 1,
+    };
     let baseline64 =
         configuration_result("conv1d_cpu_scalar", ("conv-serial-wide-k64", 1), f64::from);
     let baseline16 = configuration_result(
@@ -248,10 +255,10 @@ fn real_dtype_forward_and_adjoint_schedules_preserve_bits() {
 
     for kernel in kernels {
         for count in [1, workers] {
-            let name = if count == 1 {
-                "conv-serial-wide-k32"
-            } else {
-                "conv-team4-wide-k32"
+            let name = match count {
+                1 => "conv-serial-wide-k32",
+                2 => "conv-team2-wide-k32",
+                _ => "conv-team4-wide-k32",
             };
 
             let got = configuration_result(kernel, (name, count), f64::from);

@@ -69,8 +69,20 @@ fn forced(workers: u32) -> Runtime {
         .unwrap()
 }
 
+/// The widest team this host grants: four, or three on a three-core macOS ARM64 runner.
+fn granted() -> u32 {
+    let probe = Runtime::builder()
+        .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+        .install(BuiltinCpuProvider)
+        .unwrap()
+        .build()
+        .unwrap();
+    probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32
+}
+
 #[test]
 fn forced_one_two_and_four_teams_equal_the_definition_for_wide_and_narrow_widths() {
+    let limit = granted();
     // 66,049 samples exceed the partition threshold. The wide widths retry often (`2^63 + 1`
     // rejects half of the words), the narrow ones almost never, and a team split must change
     // neither.
@@ -85,7 +97,7 @@ fn forced_one_two_and_four_teams_equal_the_definition_for_wide_and_narrow_widths
     ] {
         let expected = definition(KEY, bounds, count);
         for workers in [1, 2, 4] {
-            if !cfg!(feature = "parallel") && workers > 1 {
+            if workers > 1 && (!cfg!(feature = "parallel") || workers > limit) {
                 continue;
             }
             let runtime = forced(workers);

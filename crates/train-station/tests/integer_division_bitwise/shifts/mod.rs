@@ -23,20 +23,24 @@ fn shift(left_shift: bool, left: &Tensor, right: &Tensor) -> Result<Tensor, Tens
 /// The kernels a 4-byte shift can run on this host: the portable lane and, where the host has
 /// it, the AVX2 lane.
 fn kernels(left_shift: bool) -> Vec<&'static str> {
-    let mut all = vec![if left_shift {
+    let portable = if left_shift {
         "shift_left_int_cpu_portable"
     } else {
         "shift_right_int_cpu_portable"
-    }];
+    };
+
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if std::arch::is_x86_feature_detected!("avx2") {
-        all.push(if left_shift {
+        let avx2 = if left_shift {
             "shift_left_int_cpu_avx2"
         } else {
             "shift_right_int_cpu_avx2"
-        });
+        };
+
+        return vec![portable, avx2];
     }
-    all
+
+    vec![portable]
 }
 
 /// ATen's `lshift_kernel` on `i32`, written out: the count is an amount when it is in `0..32`.

@@ -130,7 +130,13 @@ fn quotients(count: usize, zeros: &[usize]) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
 #[test]
 fn a_zero_divisor_in_the_last_active_lane_is_infinity() {
     use crate::kernel::DispatchMode;
+    use crate::ops::shared::simd::Isa;
     use crate::runtime::{BuiltinCpuProvider, Runtime};
+
+    // The forced AVX2 kernel is ineligible on a host without AVX2 and FMA (ARM64 included).
+    if !Isa::Avx2.host_available() {
+        return;
+    }
 
     let runtime = Runtime::builder()
         .dispatch_mode(DispatchMode::force("div_cpu_avx2", "1.0.0"))
@@ -152,6 +158,7 @@ fn zero_divisors_across_tiles_are_infinity() {
     use crate::kernel::DispatchMode;
     use crate::ops::shared::drivers::{packed_binary_tile, tile_elements};
     use crate::ops::shared::lanes::F32x1;
+    use crate::ops::shared::simd::Isa;
     use crate::runtime::{BuiltinCpuProvider, Runtime};
 
     let tile = tile_elements::<f32>();
@@ -173,6 +180,11 @@ fn zero_divisors_across_tiles_are_infinity() {
     };
 
     assert_eq!(out, expected);
+
+    // The forced AVX2 kernel is ineligible on a host without AVX2 and FMA (ARM64 included).
+    if !Isa::Avx2.host_available() {
+        return;
+    }
 
     let runtime = Runtime::builder()
         .dispatch_mode(DispatchMode::force("div_cpu_avx2", "1.0.0"))
@@ -196,7 +208,14 @@ fn zero_divisors_across_tiles_are_infinity() {
 #[cfg(feature = "parallel")]
 fn a_zero_divisor_in_a_later_worker_partition_is_infinity() {
     use crate::kernel::{DispatchMode, ELEMENTWISE_GRAIN};
+    use crate::ops::shared::simd::Isa;
     use crate::runtime::{BuiltinCpuProvider, Runtime};
+
+    // The forced AVX2 kernel is ineligible on a host without AVX2 and FMA (ARM64 included).
+    if !Isa::Avx2.host_available() {
+        return;
+    }
+
     // team2 requires about 128 KiB of issued traffic.
     let n = ELEMENTWISE_GRAIN * 4;
     let (left, right, expected) = quotients(n, &[ELEMENTWISE_GRAIN + 50, n - 1]);

@@ -76,9 +76,8 @@ fn parallel_late_zero_divisor_is_nan_and_the_rest_is_intact() {
 
 #[test]
 #[cfg(feature = "parallel")]
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 fn available_fmod_isa_paths_declare_native_scalar_lanes() {
-    #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
-    return;
     let width = crate::kernel::ELEMENTWISE_GRAIN * 4;
     let left: Vec<f32> = (0..width).map(|index| (index % 5) as f32 - 2.0).collect();
     let right = vec![2.0f32; width];

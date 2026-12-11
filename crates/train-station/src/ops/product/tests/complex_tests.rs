@@ -1,6 +1,7 @@
 //! Definition-driven finite values and seeded conjugate derivatives for both pair widths.
 
 use crate::dtype::{C64, C128, Complex};
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{
     BackwardOptions, BuiltinCpuProvider, CpuExecutionOptions, DispatchMode, ReduceOptions, Runtime,
     Tensor,
@@ -20,7 +21,10 @@ fn check_teams<C: Complex>() {
             "mean_complex_cpu"
         };
         let mut baseline = None;
-        for workers in [1, 4] {
+        for workers in [1, 4]
+            .into_iter()
+            .filter(|&workers| workers <= team_limit())
+        {
             let team = if cfg!(feature = "parallel") {
                 workers
             } else {

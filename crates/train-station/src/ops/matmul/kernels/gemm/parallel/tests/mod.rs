@@ -1,6 +1,7 @@
 //! Bounded two-panel overlap schedule. Never selected by production dispatch.
 //! Rank0 prepares the next K panel while peers consume the current one. A
 //! single joined barrier establishes both initialized-ready and last-reader.
+use crate::ops::shared::tests::test_support::team_limit;
 use std::cell::Cell;
 
 use crate::kernel::PackingChoice;
@@ -191,7 +192,10 @@ fn two_panel_candidate_preserves_strict_chain_and_bounded_backing() {
         return;
     }
 
-    for workers in [2, 4] {
+    for workers in [2, 4]
+        .into_iter()
+        .filter(|&workers| workers <= team_limit())
+    {
         let policy = MemoryPolicy::bounded(256 * 1024 * 1024, 64 * 1024 * 1024).unwrap();
         let runtime = Runtime::builder()
             .memory_policy(policy)
@@ -347,7 +351,10 @@ fn failed_second_panel_reservation_rolls_back_within_the_single_panel_peak() {
         return;
     }
 
-    for workers in [2, 4] {
+    for workers in [2, 4]
+        .into_iter()
+        .filter(|&workers| workers <= team_limit())
+    {
         let probe = |candidate, cap| {
             let runtime = Runtime::builder()
                 .memory_policy(MemoryPolicy::bounded(cap, 0).unwrap())

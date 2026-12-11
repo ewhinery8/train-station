@@ -1,5 +1,7 @@
 //! Complex unary A: branch cuts, extreme magnitudes and conjugate-Wirtinger seeds.
 
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use std::f64::consts::{LN_2, LN_10, PI};
 
 use crate::{
@@ -380,7 +382,10 @@ fn unary_a_team_schedules_preserve_serial_forward_and_seeded_vjp_bits() {
         for narrow in [false, true] {
             let mut baseline = None;
 
-            for workers in [1, 2, 4] {
+            for workers in [1, 2, 4]
+                .into_iter()
+                .filter(|&workers| workers <= team_limit())
+            {
                 let schedule = match workers {
                     1 => "serial-scalar-cleanup",
                     2 => "team2-scalar-cleanup",

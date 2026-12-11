@@ -5,6 +5,7 @@ use crate::gradtrack::BackwardOptions;
 use crate::kernel::DispatchMode;
 use crate::layout::SliceRange;
 use crate::ops::shared::simd::Isa;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::runtime::{BuiltinCpuProvider, CpuExecutionOptions, Runtime};
 use crate::tensor::Tensor;
 
@@ -178,8 +179,9 @@ fn check_forced_teams<S: TestElement>() {
             (4, "team4-reduction-tree"),
         ]
         .into_iter()
-        .filter(|(workers, _)| *workers == 1 || cfg!(feature = "parallel"))
-        {
+        .filter(|(workers, _)| {
+            *workers == 1 || (cfg!(feature = "parallel") && *workers <= team_limit())
+        }) {
             let candidate = Runtime::builder()
                 .cpu_features(crate::runtime::CpuFeatures::ALL)
                 .fusion(false)

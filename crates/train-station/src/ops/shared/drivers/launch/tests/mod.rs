@@ -194,7 +194,11 @@ fn run_signed_div_case_for_isa(
         .scoped(4, |grant| {
             let workers = grant.team_size();
             let expected_workers = if executor.options().threading().permits_library_helpers() {
-                executor.worker_capacity().min(4)
+                // The process budget can hold fewer workers than the executor (three cores).
+                executor
+                    .worker_capacity()
+                    .min(CpuExecutor::process_capacity())
+                    .min(4)
             } else {
                 1
             };

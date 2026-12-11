@@ -176,6 +176,13 @@ fn check<T: Real>(
     ran
 }
 
+/// Scalar and SSE on every x86 host; ARM64 hosts have only the scalar lane.
+const LEAST_LANES: usize = if cfg!(any(target_arch = "x86", target_arch = "x86_64")) {
+    2
+} else {
+    1
+};
+
 #[test]
 fn div_trunc_lanes_match_the_host_definition() {
     let f32_lanes = [
@@ -192,9 +199,9 @@ fn div_trunc_lanes_match_the_host_definition() {
     ];
 
     let ran = check::<f32>(&f32_lanes, Tensor::div_trunc, f32::quotient);
-    assert!(ran.len() >= 2, "{ran:?}");
+    assert!(ran.len() >= LEAST_LANES, "{ran:?}");
     let ran = check::<f64>(&f64_lanes, Tensor::div_trunc, f64::quotient);
-    assert!(ran.len() >= 2, "{ran:?}");
+    assert!(ran.len() >= LEAST_LANES, "{ran:?}");
 }
 
 #[test]
@@ -213,9 +220,9 @@ fn fmod_lanes_match_the_host_definition() {
     ];
 
     let ran = check::<f32>(&f32_lanes, Tensor::fmod, f32::fmod);
-    assert!(ran.len() >= 2, "{ran:?}");
+    assert!(ran.len() >= LEAST_LANES, "{ran:?}");
     let ran = check::<f64>(&f64_lanes, Tensor::fmod, f64::fmod);
-    assert!(ran.len() >= 2, "{ran:?}");
+    assert!(ran.len() >= LEAST_LANES, "{ran:?}");
 }
 
 /// The shared F64 truncation (SSE2 compare-and-subtract, scalar and AVX2/AVX-512 rounding

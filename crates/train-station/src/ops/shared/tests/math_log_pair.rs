@@ -7,6 +7,7 @@ use crate::ops::shared::math::log::{
     LOG2_C_HI, LOG2_C_LO, LOG2_TERMS, log2_positive_pair, reduce_log_arg,
 };
 use crate::ops::shared::pair_lanes::PairLanes;
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::simd::Isa;
 
 #[inline(always)]

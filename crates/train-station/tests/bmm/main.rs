@@ -133,7 +133,6 @@ fn expected(shape: Dims, left: &[f32], right: &[f32]) -> Vec<u32> {
         columns,
     } = shape;
 
-    let fused = CpuFeatures::detect().fma();
     let mut values = Vec::with_capacity(batch * rows * columns);
     for entry in 0..batch {
         for row in 0..rows {
@@ -158,11 +157,8 @@ fn expected(shape: Dims, left: &[f32], right: &[f32]) -> Vec<u32> {
                         left[(entry * rows + row) * inner + term],
                         right[(entry * inner + term) * columns + column],
                     );
-                    accumulator = if fused {
-                        first.mul_add(second, accumulator)
-                    } else {
-                        accumulator + first * second
-                    };
+                    // Fused on every host, FMA instructions or not.
+                    accumulator = first.mul_add(second, accumulator);
                 }
 
                 values.push(accumulator.to_bits());

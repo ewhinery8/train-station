@@ -1,4 +1,5 @@
 use crate::dtype::Complex;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, C64, C128, Tensor};
 
 fn loss<C: Complex>(values: &[C], weight: &[C], seed: &[C]) -> f64 {
@@ -248,7 +249,8 @@ fn configured<C: Complex>(workers: u32) -> Vec<(u64, u64)> {
 
 #[test]
 fn complex_row_schedules_preserve_forward_and_all_vjp_bits() {
-    if cfg!(feature = "parallel") {
+    // The only row team has four workers, which a host with fewer cores does not grant.
+    if cfg!(feature = "parallel") && team_limit() >= 4 {
         assert_eq!(configured::<C64>(1), configured::<C64>(4));
         assert_eq!(configured::<C128>(1), configured::<C128>(4));
     } else {
@@ -434,7 +436,10 @@ fn forced_vector_parity<C: Complex>() {
         (Isa::Avx512, "rms_norm_complex_cpu_avx512"),
     ] {
         if isa.host_available() {
-            for workers in [1, 2, 4] {
+            for workers in [1, 2, 4]
+                .into_iter()
+                .filter(|&workers| workers <= team_limit())
+            {
                 let result = forced_vector::<C>(name, workers);
                 if workers == 1 || cfg!(feature = "parallel") {
                     assert_eq!(scalar, result.unwrap());

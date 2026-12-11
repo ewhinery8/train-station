@@ -126,6 +126,9 @@ fn listed<K: Kernel<Attributes = Matmul>>(
         &layouts[2],
         CPU_DEVICE,
     )];
+    // The team this host grants: four, or three on a three-core macOS ARM64 runner.
+    let probe = runtime(CpuFeatures::NONE, DispatchMode::automatic());
+    let limit = probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32;
 
     kernel
         .configurations(
@@ -137,7 +140,7 @@ fn listed<K: Kernel<Attributes = Matmul>>(
                     numerics: Numerics::STRICT,
                 },
                 None,
-                if cfg!(feature = "parallel") { 4 } else { 1 },
+                limit,
             ),
         )
         .as_slice()

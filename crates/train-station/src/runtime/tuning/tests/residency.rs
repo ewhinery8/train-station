@@ -65,6 +65,10 @@ fn operands() -> (Tensor, Tensor) {
 
 #[test]
 fn a_cold_pack_is_declined_and_the_key_returns_with_the_pack() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     alone(
         "tests::residency::a_cold_pack_is_declined_and_the_key_returns_with_the_pack",
         || {

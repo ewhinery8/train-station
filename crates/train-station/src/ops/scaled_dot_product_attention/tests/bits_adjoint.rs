@@ -17,6 +17,7 @@ use crate::ops::scaled_dot_product_attention::tests::bits_operands::{
     Mix, Operand, Storage, Stream, differing,
 };
 use crate::ops::scaled_dot_product_attention::tests::bits_reference::published;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{CpuExecutionOptions, CpuFeatures, DispatchMode, Runtime, Tensor};
 
 const SMALL: [usize; 8] = [1, 2, 7, 15, 16, 17, 33, 100];
@@ -50,9 +51,10 @@ pub(in super::super) fn forced() -> Vec<Forced> {
         &SCHEDULES[..1]
     };
 
+    let limit = team_limit();
     let mut runtimes = Vec::new();
     for (width, features) in widths {
-        for &(schedule, workers) in schedules {
+        for &(schedule, workers) in schedules.iter().filter(|&&(_, workers)| workers <= limit) {
             let dispatch = DispatchMode::force_schedule(
                 ("attention_cpu_scalar", VERSION),
                 (schedule, workers),

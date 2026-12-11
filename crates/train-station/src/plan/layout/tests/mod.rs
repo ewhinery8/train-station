@@ -187,6 +187,10 @@ fn physical_signed_zero_stride_offsets_and_special_classes_are_bounded() {
 
 #[test]
 fn physical_producer_initializes_row_padding_and_keeps_logical_k() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {
         for n in [31, 32, 33] {
@@ -252,6 +256,10 @@ fn physical_producer_initializes_row_padding_and_keeps_logical_k() {
 
 #[test]
 fn disabled_preparation_keeps_the_direct_path_and_never_widens_caller_only() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let build = |options: CpuExecutionOptions| {
         Runtime::builder()
             .cpu_execution(options)

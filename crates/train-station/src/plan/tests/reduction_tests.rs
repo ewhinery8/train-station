@@ -594,6 +594,15 @@ fn a_smaller_grant_binds_a_complete_schedule_and_the_path_records_it() {
 #[cfg(feature = "parallel")]
 fn a_fused_product_takes_a_team_only_where_the_work_repays_the_launch() {
     let runtime = traced_runtime(CpuFeatures::detect(), 4, false);
+    // Reduction teams are powers of two: a three-core host's widest is two.
+    let limit = runtime
+        .cpu_executor()
+        .client_worker_limit(runtime.cpu_client())
+        .min(4);
+    if limit < 2 {
+        return;
+    }
+    let widest = 1 << limit.ilog2();
     runtime.enter(|| {
         for (count, workers) in [
             (1025, 1),
@@ -619,7 +628,7 @@ fn a_fused_product_takes_a_team_only_where_the_work_repays_the_launch() {
                     .unwrap()
                     .unwrap();
 
-            assert_eq!(plan.configuration.workers(), workers, "{count}");
+            assert_eq!(plan.configuration.workers(), workers.min(widest), "{count}");
 
             // The wider teams stay enumerated for tuning and smaller grants.
             let super::super::Extension::Structured(schedule) = &plan.extension else {
@@ -630,7 +639,7 @@ fn a_fused_product_takes_a_team_only_where_the_work_repays_the_launch() {
                 schedule
                     .configurations
                     .iter()
-                    .any(|configuration| configuration.workers() == 4),
+                    .any(|configuration| configuration.workers() == widest),
                 count >= 65537,
                 "{count}"
             );

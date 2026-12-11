@@ -1,5 +1,6 @@
 //! Complex division IEEE boundaries, snapshots and configuration invariance.
 #![allow(clippy::min_ident_chars)]
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, C64, C64_DTYPE, C128, C128_DTYPE, Tensor};
 #[test]
 fn complex_div_extremes_zero_snapshot_and_nonfinite_classes() {
@@ -288,7 +289,8 @@ fn complex_division_worker_schedules_preserve_forward_and_seeded_gradient_bits()
 
             let serial = evaluate(1);
             if count == 65537 && cfg!(feature = "parallel") {
-                for workers in [2, 4] {
+                let limit = team_limit();
+                for workers in [2, 4].into_iter().filter(|&workers| workers <= limit) {
                     assert_eq!(
                         serial,
                         evaluate(workers),

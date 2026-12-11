@@ -155,6 +155,10 @@ fn run_disjoint(policy: (usize, usize), backing: usize) -> (Vec<Call>, usize) {
 
 #[test]
 fn two_disjoint_nonretained_packs_share_one_preflight_workspace_under_every_policy() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let disabled = run_disjoint((0, 0), UNBOUNDED);
 
     // Enabled, but one pack alone exceeds the byte limit: never retainable.
@@ -277,6 +281,10 @@ fn run_prelaunch(policy: (usize, usize), backing: usize) -> (Vec<Call>, usize) {
 
 #[test]
 fn prelaunch_budget_admits_the_shared_workspace_but_not_two_retainable_packs() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let (cold, budget) = run_prelaunch((0, 0), UNBOUNDED);
     assert!(cold.iter().all(|call| call.packs == 2));
 
@@ -392,6 +400,10 @@ fn nonretained_packs_keep_seeded_gradients_and_follow_mutation() {
 
 #[test]
 fn an_alias_reader_keeps_its_pack_live_across_another_packs_interval() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     use crate::ops::{Add, Matmul};
 
     for whole in [false, true] {

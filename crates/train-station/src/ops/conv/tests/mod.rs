@@ -4,6 +4,7 @@ pub(super) mod dtype;
 pub(super) mod gradient;
 
 use super::{ConvOptions, ConvPadding};
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, BuiltinCpuProvider, DispatchMode, Runtime, Tensor};
 
 pub(super) fn values(count: usize) -> Vec<f32> {
@@ -355,7 +356,7 @@ fn packed_configurations_match_scalar_bits_at_panel_edges() {
 
         let expected = run(DispatchMode::force("conv1d_cpu_scalar", "1.0.0"));
         for workers in [1, 2, 4] {
-            if workers > 1 && !cfg!(feature = "parallel") {
+            if workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()) {
                 continue;
             }
 
@@ -489,8 +490,9 @@ fn logical_layouts_strided_seeds_and_worker_budgets_preserve_all_gradient_bits()
     };
 
     let baseline = run(0, 1);
+    let limit = team_limit();
     for layout in 0..3 {
-        for workers in [1, 2, 4] {
+        for workers in [1, 2, 4].into_iter().filter(|&workers| workers <= limit) {
             assert_eq!(run(layout, workers), baseline);
         }
     }

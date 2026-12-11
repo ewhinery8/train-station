@@ -4,6 +4,7 @@
 //! fails one chosen sample through the same kernel, partition and failure-flag path. A second,
 //! serial constructor does the same for the single-rank schedule randperm uses: it shuffles
 //! first and fails a chosen decision afterwards, so earlier swaps exist but are never published.
+use crate::ops::shared::tests::test_support::team_limit;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -106,7 +107,7 @@ fn a_failed_partition_publishes_nothing_and_every_eval_reports_the_same_error() 
     // failing sample is in the first, a middle and the last partition.
     let count = 66_049;
     for workers in [1, 2, 4] {
-        if !cfg!(feature = "parallel") && workers > 1 {
+        if workers > 1 && (!cfg!(feature = "parallel") || workers > team_limit()) {
             continue;
         }
         for fail_at in [0, count / 2, count - 1] {

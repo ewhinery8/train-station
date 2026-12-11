@@ -268,6 +268,10 @@ fn scratch_add_mul_add_has_fewer_checkouts_than_unfused() {
 
 #[test]
 fn every_finite_tile_candidate_binds_fresh_addresses_and_smaller_grants() {
+    // The wide tile candidates are AVX2 schedules; ARM64 hosts list fewer.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let options = CpuExecutionOptions::new().with_max_workers(2);
     let executor = std::sync::Arc::new(crate::CpuExecutor::isolated(options.clone()).unwrap());
 

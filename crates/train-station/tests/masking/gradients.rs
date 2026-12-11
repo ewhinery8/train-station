@@ -66,6 +66,14 @@ fn masked_scatter_backward_executes_masked_teams_and_preserves_bits() {
         if workers > 1 && !cfg!(feature = "parallel") {
             continue;
         }
+        // A three-core host (a macOS ARM64 runner) grants no team of four.
+        if workers as usize
+            > masked
+                .cpu_executor()
+                .client_worker_limit(masked.cpu_client())
+        {
+            continue;
+        }
 
         let schedule = match workers {
             1 => "serial-scalar-cleanup",

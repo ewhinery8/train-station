@@ -488,7 +488,15 @@ fn forced_complex_runtime(
 ) -> (train_station::Runtime, u32) {
     use train_station::{BuiltinCpuProvider, CpuExecutionOptions, DispatchMode, Runtime};
 
-    let forced_workers = if count == 131_077 && cfg!(feature = "parallel") {
+    // A host with fewer CPUs (a three-core macOS runner) grants no team of four: run serially.
+    let probe = Runtime::builder()
+        .cpu_execution(CpuExecutionOptions::new().with_max_workers(workers))
+        .install(BuiltinCpuProvider)
+        .unwrap()
+        .build()
+        .unwrap();
+    let granted = probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32;
+    let forced_workers = if count == 131_077 && cfg!(feature = "parallel") && workers <= granted {
         workers
     } else {
         1

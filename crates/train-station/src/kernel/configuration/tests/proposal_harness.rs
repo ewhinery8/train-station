@@ -21,10 +21,12 @@ pub(in super::super) struct Rig {
 }
 
 impl Rig {
-    /// Reserves up to `workers` private workers, halving the request while the
-    /// process budget cannot hold it, and records the team admission really grants.
+    /// Reserves up to `workers` private workers, no more than the CPUs this process may use,
+    /// halving the request while the process budget cannot hold it, and records the team
+    /// admission really grants.
     pub(in super::super) fn new(workers: u32) -> Self {
-        let mut want = workers.max(1);
+        let cpus = std::thread::available_parallelism().map_or(1, |count| count.get() as u32);
+        let mut want = workers.clamp(1, cpus.max(1));
         let (executor, options) = loop {
             let options = CpuExecutionOptions::new()
                 .with_placement(PlacementPreference::Logical)

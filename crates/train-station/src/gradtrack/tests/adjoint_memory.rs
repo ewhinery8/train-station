@@ -1,5 +1,7 @@
 //! Direct pooled adjoints: canonical bits, view maps, and failed publication.
 
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::error::ErrorKind;
@@ -50,7 +52,8 @@ fn sum_to_bits_match_across_workers_and_cotangent_layouts() {
 
     let baseline = reduce_bits(None, Cotangent::Packed, &values);
 
-    for schedule in SCHEDULES {
+    let limit = team_limit();
+    for schedule in SCHEDULES.iter().filter(|&&(_, workers)| workers <= limit) {
         for cotangent in [Cotangent::Packed, Cotangent::Transposed, Cotangent::Offset] {
             assert_eq!(
                 reduce_bits(Some(*schedule), cotangent, &values),

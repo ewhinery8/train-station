@@ -1,6 +1,8 @@
 //! Mapped broadcast reductions: per-destination spans and lane-tree bits.
 
 use crate::DispatchMode;
+#[cfg(feature = "parallel")]
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::runtime::{BuiltinCpuProvider, CpuExecutionOptions, Runtime};
 use crate::tensor::Tensor;
 
@@ -13,6 +15,11 @@ fn two_and_three_destinations_span_more_than_once() {
         "TS_MAP_SPANS",
         "gradtrack::tests::sum_to_map::two_and_three_destinations_span_more_than_once",
     ) {
+        return;
+    }
+    // The spans under test belong to a four-worker team, which a host with fewer cores
+    // does not grant.
+    if team_limit() < 4 {
         return;
     }
     let per_destination = 65_536usize;
@@ -88,7 +95,11 @@ fn mapped_shape_matches_identity_sum(rows: usize, destinations: usize) {
     let packed_target = [destinations, 1];
     let mut row_mul = None;
 
-    for schedule in schedules {
+    let limit = team_limit();
+    for schedule in schedules
+        .into_iter()
+        .filter(|&(_, workers)| workers <= limit)
+    {
         let bits = reduce_map(
             Some(schedule),
             MapCase {

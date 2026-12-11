@@ -406,6 +406,10 @@ fn a_smaller_capacity_keeps_the_bits_and_runs_a_schedule_of_the_list() {
 
 #[test]
 fn a_measured_team_that_does_not_fit_the_grant_falls_back_to_the_measured_serial_schedule() {
+    // The second two-worker tile is an AVX2 schedule; ARM64 hosts list fewer.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     alone(
         "tests::tiled::a_measured_team_that_does_not_fit_the_grant_falls_back_to_the_measured_serial_schedule",
         || {

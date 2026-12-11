@@ -7,6 +7,7 @@ use super::{HalfLanes, round_lanes};
 use crate::dtype::{Bf16, F16, Half};
 use crate::ops::shared::lane_ops::{LaneElement, LaneOps};
 use crate::ops::shared::lanes::{F32x1, LaneMask, Lanes};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::simd::Isa;
 
 /// A half format under test: its register conversions and scalar references.

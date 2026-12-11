@@ -366,7 +366,20 @@ fn forced_kernel_tiers_are_observed_with_identical_bits_at_one_and_four_workers(
             };
             let version = "1.0.0";
 
-            for requested_workers in [1, 4] {
+            // A three-core host (a macOS ARM64 runner) grants no team of four.
+            let granted = {
+                let probe = Runtime::builder()
+                    .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+                    .install(BuiltinCpuProvider)
+                    .unwrap()
+                    .build()
+                    .unwrap();
+                probe.cpu_executor().client_worker_limit(probe.cpu_client()) as u32
+            };
+            for requested_workers in [1, 4]
+                .into_iter()
+                .filter(|&workers| !cfg!(feature = "parallel") || workers <= granted)
+            {
                 let admitted_workers = if cfg!(feature = "parallel") {
                     requested_workers
                 } else {

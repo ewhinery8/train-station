@@ -271,7 +271,19 @@ fn bool_refusal_promotion_and_integer_nondifferentiability_are_explicit() {
 fn forced_portable_schedules_are_observed_and_agree_on_values_and_failures() {
     let mut schedules = vec![("serial-scalar-cleanup", 1)];
     if cfg!(feature = "parallel") {
-        schedules.extend([("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]);
+        // A three-core host (a macOS ARM64 runner) grants no team of four.
+        let probe = Runtime::builder()
+            .install(BuiltinCpuProvider)
+            .unwrap()
+            .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+            .build()
+            .unwrap();
+        let granted = probe.cpu_executor().client_worker_limit(probe.cpu_client());
+        schedules.extend(
+            [("team2-scalar-cleanup", 2), ("team4-scalar-cleanup", 4)]
+                .into_iter()
+                .filter(|&(_, workers)| workers as usize <= granted),
+        );
     }
 
     let mut baseline = None;

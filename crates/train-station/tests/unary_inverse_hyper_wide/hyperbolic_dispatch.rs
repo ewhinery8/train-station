@@ -172,6 +172,16 @@ fn hyperbolic_forced_kernels_preserve_probe_values_nonuniform_vjps_offsets_and_t
 #[cfg(feature = "parallel")]
 #[test]
 fn sinh_f64_team_gradient_fits_debug_worker_stacks() {
+    // A three-core host (a macOS ARM64 runner) grants no team of four.
+    let probe = Runtime::builder()
+        .cpu_execution(CpuExecutionOptions::new().with_max_workers(4))
+        .install(BuiltinCpuProvider)
+        .unwrap()
+        .build()
+        .unwrap();
+    if probe.cpu_executor().client_worker_limit(probe.cpu_client()) < 4 {
+        return;
+    }
     for (tier, features) in tiers() {
         let kernel = format!("sinh_f64_cpu_{tier}");
         let runtime = Runtime::builder()

@@ -6,6 +6,7 @@
 #![allow(clippy::min_ident_chars)]
 
 use super::super::lanes::{F32x1, Lanes};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use super::super::simd::Isa;
 use crate::ops::shared::math::log::{log_lanes, log1p_lanes, log2_lanes, log10_lanes};
 
@@ -65,6 +66,7 @@ fn scalar(function: Scalar, value: f32) -> u32 {
 ///
 /// # Safety
 /// The host supports the ISA of `L`; `values` holds at least `L::WIDTH` values.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 unsafe fn wide_matches<L: Lanes>(narrow: Scalar, wide: fn(L) -> L, values: &[f32]) {
     for start in (0..=values.len() - L::WIDTH).step_by(L::WIDTH) {
@@ -87,6 +89,7 @@ unsafe fn wide_matches<L: Lanes>(narrow: Scalar, wide: fn(L) -> L, values: &[f32
 
 /// # Safety
 /// The host supports the ISA of `L`; `values` holds at least `L::WIDTH` values.
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 #[inline(always)]
 unsafe fn every_function<L: Lanes>(values: &[f32]) {
     // SAFETY: forwarded from the caller, who proved the lane type's ISA.

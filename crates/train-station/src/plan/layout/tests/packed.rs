@@ -144,6 +144,10 @@ fn repeated_weight_representations(
 
 #[test]
 fn resident_preparation_reuses_only_the_same_live_snapshot() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let runtime = traced_runtime(CpuFeatures::detect(), 2, true);
     runtime.enter(|| {
         let left = Tensor::from_iter(
@@ -288,6 +292,10 @@ unsafe impl crate::Kernel for FailedMatmul {
 
 #[test]
 fn late_failure_discards_unpublished_preparation_and_all_outputs() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     for limits in [(0, 0), (8, 4096), (8, 20800), (8, 32 << 20)] {
         // Same schedule-affecting options as the shared fixture runtime, so the real
         // packed schedule is selected before one numeric entry is replaced.
@@ -385,6 +393,10 @@ fn late_failure_discards_unpublished_preparation_and_all_outputs() {
 
 #[test]
 fn prelaunch_retry_releases_obsolete_ownership_once_and_preserves_active_readers() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     use crate::memory::{AllocationRequest, packed::PackedKey};
 
     for active in [false, true] {
@@ -479,6 +491,10 @@ fn prelaunch_retry_releases_obsolete_ownership_once_and_preserves_active_readers
 
 #[test]
 fn duplicate_value_slots_share_one_pack_past_the_first_slots_last_reader() {
+    // Packed matrix-product schedules need AVX2 and FMA; ARM64 hosts have none to prepare for.
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     use crate::ops::Add;
 
     for retained in [false, true] {

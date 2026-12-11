@@ -91,6 +91,7 @@ fn packed_and_transposed_layouts_agree_with_the_element_rule_under_every_kernel(
         "shift_right",
     ] {
         kernels.push(format!("{prefix}_int_cpu_portable"));
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         if std::arch::is_x86_feature_detected!("avx2") {
             kernels.push(format!("{prefix}_int_cpu_avx2"));
         }

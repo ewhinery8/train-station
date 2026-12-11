@@ -146,7 +146,6 @@ impl Problem {
         let n = if vector { 1 } else { self.weight.0[0] };
         let prefix = &self.input.0[..self.input.0.len() - 1];
         let rows: usize = prefix.iter().product();
-        let fused = CpuFeatures::detect().fma();
 
         let mut shape = prefix.to_vec();
         if !vector {
@@ -162,11 +161,8 @@ impl Problem {
                         self.input.1[row * k + term],
                         self.weight.1[column * k + term],
                     );
-                    accumulator = if fused {
-                        left.mul_add(right, accumulator)
-                    } else {
-                        accumulator + left * right
-                    };
+                    // Fused on every host, FMA instructions or not.
+                    accumulator = left.mul_add(right, accumulator);
                 }
                 if (n == 1 || rows == 1) && k != 0 {
                     // One output feature, and one input row (the matrix-vector product of

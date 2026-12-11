@@ -190,6 +190,7 @@ fn sum_workers_and_strided_layouts_match() {
 #[test]
 fn partial_block_tail_matches_team_schedules() {
     use crate::kernel::DispatchMode;
+    use crate::ops::shared::simd::Isa;
     use crate::runtime::{BuiltinCpuProvider, Runtime};
     let limit = worker_limit();
     for blocks in [7usize, 15, 39, 47, 71, 79] {
@@ -208,9 +209,13 @@ fn partial_block_tail_matches_team_schedules() {
         for (name, workers) in
             std::iter::once(("serial-reduction-tree", 1)).chain(team.map(|(_, n, w)| (n, w)))
         {
-            for kernel in ["sum_cpu_scalar", "sum_cpu_sse", "sum_cpu_avx2"] {
-                if kernel.ends_with("avx2") && !crate::ops::shared::simd::Isa::Avx2.host_available()
-                {
+            for (kernel, isa) in [
+                ("sum_cpu_scalar", None),
+                ("sum_cpu_sse", Some(Isa::Sse)),
+                ("sum_cpu_avx2", Some(Isa::Avx2)),
+            ] {
+                // ARM64 hosts have neither SSE nor AVX2.
+                if !Isa::optional_available(isa) {
                     continue;
                 }
 

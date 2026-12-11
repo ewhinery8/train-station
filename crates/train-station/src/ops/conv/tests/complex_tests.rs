@@ -1,4 +1,5 @@
 use crate::dtype::Complex;
+use crate::ops::shared::tests::test_support::team_limit;
 use crate::{BackwardOptions, C64, C128, ConvOptions, ConvPadding, Tensor};
 
 fn pointwise<C: Complex + std::fmt::Debug>() {
@@ -197,7 +198,8 @@ fn complex_tiles_and_requested_adjoint_teams_preserve_bits() {
         "conv1d_complex_cpu_scalar",
         "conv1d_complex_adjoint_cpu_scalar",
     ] {
-        if cfg!(feature = "parallel") {
+        // The only team schedule has four workers, which a host with fewer cores does not grant.
+        if cfg!(feature = "parallel") && team_limit() >= 4 {
             assert_eq!(configured::<C64>(1, kernel), configured::<C64>(4, kernel));
             assert_eq!(configured::<C128>(1, kernel), configured::<C128>(4, kernel));
         } else {

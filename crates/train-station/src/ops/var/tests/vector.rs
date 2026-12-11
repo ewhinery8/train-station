@@ -6,6 +6,7 @@ use crate::kernel::DispatchMode;
 use crate::layout::Layout;
 use crate::ops::norm::NormOptions;
 use crate::ops::shared::canonical::{IdentityLeaf, LeafMap};
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 use crate::ops::shared::lanes::Lanes;
 use crate::ops::shared::reduction::{ReduceOptions, Reduction};
 use crate::ops::shared::row_walk::{RowLeaf, RowSource, canonical_sum};
@@ -28,6 +29,7 @@ impl LeafMap for CenteredSquare {
         centered * centered
     }
 
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     #[inline(always)]
     fn pack<L: Lanes>(self, value: L) -> L {
         let centered = value.sub(L::splat(0.75));

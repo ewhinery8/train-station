@@ -10,6 +10,10 @@ use crate::runtime::{AffinityPolicy, CpuExecutionOptions, CpuExecutor, HardwareP
 #[test]
 #[cfg(feature = "parallel")]
 fn restricted_client_startup_pin_failure_rejects_the_grant() {
+    // macOS and Windows have no hard affinity, so a required-pinning client is refused there.
+    if HardwareProfile::detect().pinning() != crate::runtime::PinningSupport::HardAffinity {
+        return;
+    }
     let executor = CpuExecutor::try_new(
         CpuExecutionOptions::new()
             .with_affinity(crate::runtime::AffinityPolicy::Automatic)
@@ -231,6 +235,9 @@ fn parent_sibling_publication_and_nested_serial_complete() {
 
     executor
         .scoped(4, |parent| {
+            // A three-core host grants a parent of three, which still holds both siblings.
+            let team = parent.team_size();
+            assert_eq!(team, CpuExecutor::process_capacity().min(4));
             let left = parent.exact_team(parent.client(), 2).expect("left");
             let right = parent.exact_team(parent.client(), 1).expect("right");
             let ranks = AtomicUsize::new(0);
@@ -255,7 +262,7 @@ fn parent_sibling_publication_and_nested_serial_complete() {
                     ranks.fetch_or(1 << rank, Ordering::Relaxed);
                 })
                 .expect("parent");
-            assert_eq!(ranks.load(Ordering::Relaxed), 0b1111);
+            assert_eq!(ranks.load(Ordering::Relaxed), (1 << team) - 1);
 
             let serial = parent.exact_team(parent.client(), 1).expect("serial");
             let worker = serial

@@ -299,6 +299,10 @@ fn every_forced_kernel_gives_the_same_domain_results() {
 fn a_domain_value_in_a_later_worker_partition_is_the_ieee_result() {
     use crate::kernel::{DispatchMode, ELEMENTWISE_GRAIN};
     use crate::runtime::{BuiltinCpuProvider, Runtime};
+    // The forced AVX2 kernels are ineligible on a host without AVX2 and FMA (ARM64 included).
+    if !crate::ops::shared::simd::Isa::Avx2.host_available() {
+        return;
+    }
     let width = ELEMENTWISE_GRAIN * 4;
     let at = ELEMENTWISE_GRAIN + 50;
 

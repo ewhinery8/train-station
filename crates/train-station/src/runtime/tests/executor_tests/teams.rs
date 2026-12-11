@@ -178,6 +178,10 @@ fn disjoint_teams_run_together() {
     let exec = Arc::new(
         CpuExecutor::try_new(CpuExecutionOptions::new().with_max_workers(4)).expect("executor"),
     );
+    // Two disjoint teams of two need four workers, which a three-core host does not grant.
+    if CpuExecutor::process_capacity() < 4 {
+        return;
+    }
 
     let barrier = Arc::new(std::sync::Barrier::new(4));
     let teams = Arc::new(AtomicUsize::new(0));
