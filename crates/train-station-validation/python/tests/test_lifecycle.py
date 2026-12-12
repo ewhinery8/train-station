@@ -252,6 +252,19 @@ class LifecycleProtocolTests(unittest.TestCase):
         self.assertEqual(backward.stages[0].seed.bases[0].dtype, "f64")
         self.assertEqual(request.stages[1].inputs.views[0].shape, (2, 3))
 
+    def test_a_staged_vjp_takes_stage_cotangents_without_an_outer_seed(self) -> None:
+        encoded = staged_request(4)
+        tail = encoded.rindex(b"\3\0\0TSTM")
+        vjp = parse_request(encoded[:tail] + b"\1" + encoded[tail + 1 :])
+        self.assertEqual(vjp.run_kind, 1)
+        self.assertIsNone(vjp.seed)
+        self.assertEqual(vjp.stages[0].seed.bases[0].dtype, "f64")
+        seeded = parse_request(typed_mul_request())
+        payload = typed_mul_request()[6:]
+        unseeded = payload[: -len(tensor_bytes(seeded.seed)) - 3] + b"\1\0\0"
+        with self.assertRaisesRegex(ValueError, "explicit seed"):
+            parse_request(frame(2, unseeded))
+
     def test_completion_slots_are_complete_typed_and_bijective(self) -> None:
         request = parse_request(staged_request(4))
         completed = synthetic_completed(request)

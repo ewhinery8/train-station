@@ -444,7 +444,7 @@ fn exact_output(family: &str) -> bool {
 }
 
 /// Read packed values from fixture bases when Tensor import rejects non-F32 storage.
-fn logical_from_fixture_bytes(
+pub(in crate::correctness) fn logical_from_fixture_bytes(
     fixture: &Fixture,
 ) -> Result<(Vec<Vec<f32>>, Vec<Vec<usize>>), ValidationError> {
     let mut inputs = Vec::new();

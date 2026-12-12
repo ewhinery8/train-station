@@ -43,7 +43,7 @@ mod workloads;
 mod write;
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::ValidationError;
 use crate::worker::TimingScope;
@@ -105,7 +105,7 @@ pub fn run(request: PreflightRequest) -> Result<(), ValidationError> {
         )));
     }
 
-    std::fs::create_dir(&request.output).map_err(io_error)?;
+    create_output(&request.output)?;
     let hardware = train_station::HardwareProfile::detect();
     let mut census = resolve::resolve(&request, &matrix, &hardware)?;
 
@@ -178,6 +178,21 @@ fn handshake(launcher: Launcher<'_>) -> Result<(), ValidationError> {
 
 pub(super) fn io_error(error: std::io::Error) -> ValidationError {
     ValidationError::process(error.to_string())
+}
+
+/// Creates a command's new output directory and any missing parents. An existing output
+/// directory is refused, so no earlier result mixes into it.
+pub(super) fn create_output(directory: &Path) -> Result<(), ValidationError> {
+    if let Some(parent) = directory.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| path_error(parent, error))?;
+    }
+
+    std::fs::create_dir(directory).map_err(|error| path_error(directory, error))
+}
+
+/// An I/O failure that names the path it concerns.
+pub(super) fn path_error(path: &Path, error: std::io::Error) -> ValidationError {
+    ValidationError::process(format!("{}: {error}", path.display()))
 }
 
 pub(super) fn invalid(message: &str) -> ValidationError {

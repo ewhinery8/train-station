@@ -9,7 +9,7 @@ use super::census::{Census, digest};
 use super::frozen::LIMITS;
 use super::matrix::Matrix;
 use super::selection::{self, ExactCell};
-use super::{PreflightRequest, invalid, io_error};
+use super::{PreflightRequest, create_output, invalid, io_error, path_error};
 use crate::ValidationError;
 use crate::benchmark::eligibility::SourceRun;
 use crate::benchmark::probe::ProbeReport;
@@ -134,7 +134,7 @@ pub fn compare(request: ComparisonRequest) -> Result<(), ValidationError> {
     }
     request.verify_reference()?;
     let output = request.preflight.output.clone();
-    std::fs::create_dir(&output).map_err(io_error)?;
+    create_output(&output)?;
     let matrix = Matrix::read(&request.preflight.matrices)?;
     if matrix.definitions.len() != super::DEFINITION_COUNT {
         return Err(invalid(
@@ -145,7 +145,8 @@ pub fn compare(request: ComparisonRequest) -> Result<(), ValidationError> {
     let mut checked = request.clone();
     checked.check = true;
     checked.preflight.output = output.join("dispatch");
-    std::fs::create_dir(&checked.preflight.output).map_err(io_error)?;
+    std::fs::create_dir(&checked.preflight.output)
+        .map_err(|error| path_error(&checked.preflight.output, error))?;
     let mut census = Census::new(&checked.preflight);
     checked.quick_progress(format_args!("checking frozen role and timing admission"));
     if checked.quick {
@@ -166,7 +167,8 @@ pub fn compare(request: ComparisonRequest) -> Result<(), ValidationError> {
     }
     let mut request = request;
     request.preflight.output = output.join("timings");
-    std::fs::create_dir(&request.preflight.output).map_err(io_error)?;
+    std::fs::create_dir(&request.preflight.output)
+        .map_err(|error| path_error(&request.preflight.output, error))?;
     let specification = request.preflight.clone();
     let mut census = Census::default();
     if request.quick {
@@ -226,7 +228,8 @@ impl Collector {
         let admissions = if request.check {
             let mut specification = request.preflight.clone();
             specification.output = specification.output.join("timing-admission");
-            std::fs::create_dir(&specification.output).map_err(io_error)?;
+            std::fs::create_dir(&specification.output)
+                .map_err(|error| path_error(&specification.output, error))?;
             Some(super::admission::Admissions::new(&specification)?)
         } else {
             None

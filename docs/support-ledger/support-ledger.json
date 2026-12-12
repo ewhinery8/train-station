@@ -6454,8 +6454,8 @@
         {"dtype":"bf16","device":"cpu","mode":"vjp","status":"supported","rows":{"supported":15,"workspace_divergence":2}},
         {"dtype":"f16","device":"cpu","mode":"forward","status":"supported","rows":{"supported":15,"workspace_divergence":2}},
         {"dtype":"f16","device":"cpu","mode":"vjp","status":"supported","rows":{"supported":15,"workspace_divergence":2}},
-        {"dtype":"f32","device":"cpu","mode":"forward","status":"supported","rows":{"supported":82}},
-        {"dtype":"f32","device":"cpu","mode":"vjp","status":"supported","rows":{"supported":80}},
+        {"dtype":"f32","device":"cpu","mode":"forward","status":"supported","rows":{"supported":81,"workspace_divergence":1}},
+        {"dtype":"f32","device":"cpu","mode":"vjp","status":"supported","rows":{"supported":76,"workspace_divergence":4}},
         {"dtype":"f64","device":"cpu","mode":"forward","status":"supported","rows":{"supported":17}},
         {"dtype":"f64","device":"cpu","mode":"vjp","status":"supported","rows":{"supported":17}}
       ]
@@ -7347,8 +7347,8 @@
   ],
   "counts": {
     "ledger_rows": 66214,
-    "ledger_rows_supported_domain": 57327,
-    "ledger_rows_workspace_divergence": 4798,
+    "ledger_rows_supported_domain": 57322,
+    "ledger_rows_workspace_divergence": 4803,
     "ledger_rows_reference_gap": 4088,
     "ledger_rows_future_gap": 1,
     "registered_operations": 150,

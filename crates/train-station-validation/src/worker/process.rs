@@ -50,7 +50,12 @@ impl IsolatedWorker {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| ValidationError::process(error.to_string()))?;
+            .map_err(|error| {
+                ValidationError::process(format!(
+                    "{}: {error}",
+                    command.get_program().to_string_lossy()
+                ))
+            })?;
         let stdin = child
             .stdin
             .take()
@@ -191,8 +196,8 @@ impl IsolatedWorker {
                     if let Some(frame) = self.stdout.take() {
                         return map_pipe(frame);
                     }
-                    let _ = self.take_stderr();
-                    return Err(ValidationError::process(format!("worker exited: {status}")));
+                    let (stderr, _) = self.take_stderr().unwrap_or_default();
+                    return Err(ValidationError::process(exited(status, &stderr)));
                 }
                 Ok(None) => thread::sleep(Duration::from_millis(1)),
                 Err(error) => return Err(ValidationError::process(error.to_string())),
@@ -207,6 +212,19 @@ impl IsolatedWorker {
                 .map_err(|_| ValidationError::process("stderr drain panicked"))?,
             None => Ok((Vec::new(), false)),
         }
+    }
+}
+
+/// A worker's unexpected exit, with the end of what it wrote to stderr.
+fn exited(status: std::process::ExitStatus, stderr: &[u8]) -> String {
+    const TAIL_BYTES: usize = 2048;
+
+    let text = String::from_utf8_lossy(&stderr[stderr.len().saturating_sub(TAIL_BYTES)..]);
+    let text = text.trim();
+    if text.is_empty() {
+        format!("worker exited: {status}")
+    } else {
+        format!("worker exited: {status}; stderr: {text}")
     }
 }
 

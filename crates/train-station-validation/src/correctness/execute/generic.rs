@@ -10,6 +10,7 @@ use crate::correctness::execute::helpers::{
 };
 use crate::correctness::execute::select::select_executor;
 use crate::correctness::execute::{CheckRow, accuracy, gradient_state};
+use crate::correctness::fused_training::exclusion;
 use crate::correctness::{
     CheckKind, CheckStatus, EquivalenceKind, compare, compare_grads, compare_structure,
     compare_values, f32_bytes,
@@ -259,11 +260,20 @@ fn forward_rows(
                 );
             }
             if case.checks.contains(&CheckKind::ForwardValues) {
-                let raw = compare_values(
-                    &candidate_out.outputs,
-                    &reference_out.outputs,
-                    case_value_policy(case),
-                );
+                let excluded = exclusion::applies(case);
+                let raw = if excluded {
+                    exclusion::compare_outputs(
+                        case,
+                        (&candidate_out.outputs, &reference_out.outputs),
+                        case_value_policy(case),
+                    )
+                } else {
+                    compare_values(
+                        &candidate_out.outputs,
+                        &reference_out.outputs,
+                        case_value_policy(case),
+                    )
+                };
                 let raw_status = raw.status();
                 let native = crate::correctness::oracle::extrema::native_lane_outputs(case);
                 let values = if let Some(expected) = &native {
@@ -279,6 +289,9 @@ fn forward_rows(
                 let mut evidence = dump.clone();
                 if native.is_some() {
                     evidence.extend_from_slice(format!("DIV-S17.30-amin-amax-zero-sign native_raw_parity={raw_status:?} independent_candidate_check_retained=true\n").as_bytes());
+                }
+                if excluded {
+                    evidence.extend_from_slice(exclusion::EVIDENCE.as_bytes());
                 }
 
                 rows.push(
@@ -376,11 +389,20 @@ pub(super) fn vjp_rows(
         }
     }
 
-    let vjp = compare_grads(
-        &judged,
-        &reference_vjp.grads,
-        compare::vjp_policy(&case.family),
-    );
+    let excluded = exclusion::applies(case);
+    let vjp = if excluded {
+        exclusion::compare_gradients(
+            case,
+            (&judged, &reference_vjp.grads),
+            compare::vjp_policy(&case.family),
+        )
+    } else {
+        compare_grads(
+            &judged,
+            &reference_vjp.grads,
+            compare::vjp_policy(&case.family),
+        )
+    };
 
     let certified = certificates.and_then(|authority| {
         authority.classify(
@@ -399,8 +421,13 @@ pub(super) fn vjp_rows(
     let vjp_status = vjp.status();
     let vjp_reason = vjp.reason().map(str::to_string);
 
+    let mut evidence = dump.clone();
+    if excluded {
+        evidence.extend_from_slice(exclusion::EVIDENCE.as_bytes());
+    }
+
     let mut rows = vec![
-        CheckRow::new(CheckKind::Vjp, vjp_status, dump.clone())
+        CheckRow::new(CheckKind::Vjp, vjp_status, evidence)
             .with_paths(candidate_vjp.paths.clone())
             .with_reason(vjp_reason.clone())
             .with_comparison(Some(vjp))

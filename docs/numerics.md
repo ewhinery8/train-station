@@ -123,7 +123,12 @@ let losses = picked.neg()?.where_cond(&kept, &Tensor::scalar(0.0f32)?)?;
   `scaled_dot_product_attention_with` a **true** element takes part; an explicit mask and the
   causal option are mutually exclusive.
 - **Fully masked rows** (Bool masks) give attention output zero, a zero query gradient and no NaN
-  in other rows. An additive `-inf` mask over a fully masked row is not claimed.
+  in other rows.
+- **Excluded pairs** in F32 attention without dropout (a false Bool element, an F32 mask element
+  of exactly `-inf`, a causal future key) take no part in their row: no output or gradient
+  depends on their key, value or score, and a row with no pair that takes part is `+0.0` forward
+  and backward. PyTorch 2.14 adds `-inf` and multiplies the zero probability instead, so a
+  non-finite masked value gives NaN there and a masked pair's gradient can be `-0.0`.
 - **`-inf` is for padding a max:** `max_pool2d_padded` pads with `f32::NEG_INFINITY` so a border
   never wins.
 

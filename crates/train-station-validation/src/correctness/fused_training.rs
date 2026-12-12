@@ -1,10 +1,9 @@
 //! Required stateless-training populations in the existing correctness ledger.
-use super::{CheckKind, LedgerRow, ObligationKind, ReferenceNote, SeedCase};
+use super::{CheckKind, LedgerRow, ReferenceNote, SeedCase};
 use crate::contract::{
     AttentionValidation, AttentionWords, CrossEntropyValidation, CrossEntropyWords,
     LayerNormValidation, NormalizationWords, RmsNormValidation,
 };
-use crate::correctness::EquivalenceKind;
 use crate::correctness::cases::{OrderSpec, order_case};
 use crate::correctness::norm_edges::norm_rows;
 use crate::{
@@ -18,6 +17,7 @@ pub(super) const FAMILIES: &[&str] = &[
     "cross_entropy",
     "scaled_dot_product_attention",
 ];
+pub(in crate::correctness) mod exclusion;
 mod shapes;
 pub(super) struct Row {
     pub(super) name: String,
@@ -445,7 +445,7 @@ pub(super) fn cases(family: &str) -> Result<Vec<SeedCase>, ValidationError> {
                     }),
                     expected_error: row.error,
                     checks: checks(&row.name, derivative_order, row.error),
-                    equivalence: EquivalenceKind::Direct,
+                    equivalence: exclusion::equivalence(family, &row.name, derivative_order),
                 },
             ));
         }
@@ -485,7 +485,7 @@ pub(super) fn ledger_rows() -> Vec<LedgerRow> {
                             &case.scenario,
                             "f32",
                         ),
-                        ObligationKind::SupportedDomain,
+                        exclusion::obligation(&case),
                         (
                             ReferenceNote::Available,
                             checks(&case.scenario, case.derivative_order, case.expected_error),

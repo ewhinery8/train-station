@@ -1,7 +1,10 @@
-//! Rounded online attention enclosure with independent full-row derivative identities.
+//! Rounded online attention enclosure with independent full-row derivative identities, under
+//! the F32 contract of `Tensor::scaled_dot_product_attention_with`: an excluded pair takes no
+//! part in its row, a row without a maximum above negative infinity is `+0.0` forward and
+//! backward, and the score scale multiplies the query once as one F32.
 use crate::contract::AttentionWords;
 use crate::correctness::oracle::score::ScoredCase;
-use crate::correctness::oracle::training_attention::{Geometry, empty, output_shape};
+use crate::correctness::oracle::training_attention::{Geometry, empty, excluded, output_shape};
 use crate::correctness::oracle::training_bounds::Bounds;
 use crate::correctness::oracle::training_interval::{Interval, points, sum_f32, tree};
 use crate::correctness::oracle::training_primitive_bounds::dot;
@@ -69,14 +72,16 @@ impl Statistics {
     }
 }
 
-/// Inputs, geometry, attention words and the two score pre-scales of one case.
+/// Inputs, geometry, attention words and the F32 score scale of one case.
 struct Case<'a> {
     inputs: &'a [Vec<f32>],
     geometry: Geometry<'a>,
     words: [u64; 3],
-    root: Interval,
-    qroot: Interval,
+    scale: Interval,
 }
+
+/// One row's probabilities or score gradients; `None` marks a pair that takes no part.
+type Row = Vec<Option<Interval>>;
 
 pub(super) fn evaluate(case: ScoredCase<'_>, seed: Option<&[f32]>) -> Option<Bounds> {
     let (_, inputs, shapes, attributes) = case;
@@ -87,14 +92,13 @@ pub(super) fn evaluate(case: ScoredCase<'_>, seed: Option<&[f32]>) -> Option<Bou
     }
 
     let geometry = Geometry::new(shapes, words[0] & 4 != 0)?;
-    let (root, qroot) = prescales(words, geometry.depth);
+    let scale = scale(words, geometry.depth);
 
     let case = Case {
         inputs,
         geometry,
         words,
-        root,
-        qroot,
+        scale,
     };
     let geometry = &case.geometry;
     let mut output =
@@ -111,29 +115,26 @@ pub(super) fn evaluate(case: ScoredCase<'_>, seed: Option<&[f32]>) -> Option<Bou
         for query in 0..geometry.queries {
             let scores = case.scores(batch, query);
             let statistics = case.statistics(batch, &scores);
+            let live = !all_masked(statistics.maximum);
 
-            for (column, &weighted) in statistics.weighted.iter().enumerate() {
-                output[(batch * geometry.queries + query) * geometry.values + column] =
-                    if all_masked(statistics.maximum) {
-                        weighted
-                    } else {
-                        weighted.div(statistics.sum).f32()
-                    };
+            if live {
+                for (column, &weighted) in statistics.weighted.iter().enumerate() {
+                    output[(batch * geometry.queries + query) * geometry.values + column] =
+                        weighted.div(statistics.sum).f32();
+                }
             }
 
-            let row: Vec<_> = scores
+            let row: Row = scores
                 .iter()
-                .map(|&score| {
-                    if all_masked(statistics.maximum) {
-                        Interval::point(0.0)
-                    } else {
+                .map(|score| {
+                    score.filter(|_| live).map(|score| {
                         score
                             .sub(statistics.maximum)
                             .f32()
                             .exp()
                             .div(statistics.sum)
                             .f32()
-                    }
+                    })
                 })
                 .collect();
 
@@ -197,8 +198,8 @@ fn empty_bounds(inputs: &[Vec<f32>], shapes: &[Vec<usize>], seed: Option<&[f32]>
     }
 }
 
-/// The signed square-root pre-scales `(root, qroot)` of the score scale.
-fn prescales(words: [u64; 3], depth: usize) -> (Interval, Interval) {
+/// The score scale as the one F32 every query element is multiplied by.
+fn scale(words: [u64; 3], depth: usize) -> Interval {
     let scale = if depth == 0 {
         Interval::point(1.0)
     } else if words[0] & 2 != 0 {
@@ -207,21 +208,7 @@ fn prescales(words: [u64; 3], depth: usize) -> (Interval, Interval) {
         Interval::point(1.0).div(Interval::point(depth as f64).sqrt())
     };
 
-    let negative = scale.hi < 0.0;
-    let magnitude = if negative {
-        Interval::point(0.0).sub(scale)
-    } else {
-        scale
-    };
-
-    let root = magnitude.sqrt().f32();
-    let qroot = if negative {
-        Interval::point(0.0).sub(root)
-    } else {
-        root
-    };
-
-    (root, qroot)
+    scale.f32()
 }
 
 impl Case<'_> {
@@ -231,73 +218,77 @@ impl Case<'_> {
         ))
     }
 
-    /// Masked, causal and pre-scaled scores of one query row.
-    fn scores(&self, batch: usize, query: usize) -> Vec<Interval> {
-        let (geometry, words, inputs) = (&self.geometry, self.words, self.inputs);
+    /// A query element times the score scale, rounded once to F32.
+    fn scaled_query(&self, coordinate: (usize, usize, usize)) -> Interval {
+        self.matrix(0, coordinate).mul(self.scale).f32()
+    }
+
+    /// Whether the pair `(query, key)` of batch matrix `batch` takes no part in its row.
+    fn excluded(&self, (batch, query, key): (usize, usize, usize)) -> bool {
+        let mask = (self.words[1] != 0)
+            .then(|| f64::from(self.inputs[3][self.geometry.mask((batch, query, key))]));
+
+        excluded(self.words, mask, (query, key))
+    }
+
+    /// Scaled scores of one query row with float-mask biases added; `None` for an excluded
+    /// pair.
+    fn scores(&self, batch: usize, query: usize) -> Row {
+        let geometry = &self.geometry;
         (0..geometry.keys)
             .map(|key| {
+                if self.excluded((batch, query, key)) {
+                    return None;
+                }
+
                 let score = dot((0..geometry.depth).map(|depth| {
                     (
-                        self.matrix(0, (batch, query, depth)).mul(self.qroot).f32(),
-                        self.matrix(1, (batch, key, depth)).mul(self.root).f32(),
+                        self.scaled_query((batch, query, depth)),
+                        self.matrix(1, (batch, key, depth)),
                     )
                 }));
 
-                let mask = if words[1] == 1 {
-                    if inputs[3][geometry.mask((batch, query, key))] == 0.0 {
-                        f64::NEG_INFINITY
-                    } else {
-                        0.0
-                    }
-                } else if words[1] == 2 {
-                    f64::from(inputs[3][geometry.mask((batch, query, key))])
-                } else {
-                    0.0
-                };
-
-                let score = if words[1] != 0 {
-                    score.add(Interval::point(mask)).f32()
+                Some(if self.words[1] == 2 {
+                    let bias = self.inputs[3][geometry.mask((batch, query, key))];
+                    score.add(Interval::point(f64::from(bias))).f32()
                 } else {
                     score
-                };
-
-                if words[0] & 1 != 0 && key > query {
-                    score.add(Interval::point(f64::NEG_INFINITY)).f32()
-                } else {
-                    score
-                }
+                })
             })
             .collect()
     }
 
     /// Online-softmax statistics of one score row: per-block statistics combined by the tree.
-    fn statistics(&self, batch: usize, scores: &[Interval]) -> Statistics {
+    /// An excluded pair adds a zero exponential and no weighted value.
+    fn statistics(&self, batch: usize, scores: &[Option<Interval>]) -> Statistics {
         let geometry = &self.geometry;
 
         let blocks: Vec<_> = scores
             .chunks(1024)
             .enumerate()
             .map(|(block, scores)| {
-                let maximum = max(scores);
+                let present: Vec<_> = scores.iter().flatten().copied().collect();
+                let maximum = max(&present);
                 let exponentials: Vec<_> = scores
                     .iter()
-                    .map(|&score| {
-                        if all_masked(maximum) {
-                            Interval::point(0.0)
-                        } else {
-                            score.sub(maximum).f32().exp()
-                        }
+                    .map(|score| match score {
+                        Some(score) if !all_masked(maximum) => score.sub(maximum).f32().exp(),
+                        _ => Interval::point(0.0),
                     })
                     .collect();
 
                 let weighted = (0..geometry.values)
                     .map(|column| {
-                        dot(exponentials.iter().enumerate().map(|(key, &probability)| {
-                            (
-                                probability,
-                                self.matrix(2, (batch, block * 1024 + key, column)),
-                            )
-                        }))
+                        dot(exponentials
+                            .iter()
+                            .enumerate()
+                            .filter(|&(key, _)| scores[key].is_some())
+                            .map(|(key, &probability)| {
+                                (
+                                    probability,
+                                    self.matrix(2, (batch, block * 1024 + key, column)),
+                                )
+                            }))
                     })
                     .collect();
 
@@ -320,61 +311,75 @@ impl Case<'_> {
         )
     }
 
-    /// Score gradients of one query row from its probabilities and the upstream seed.
+    /// Score gradients of the pairs that take part in one query row, from their
+    /// probabilities and the upstream seed.
     fn score_gradient_row(
         &self,
         batch: usize,
         query: usize,
-        probabilities: &[Interval],
+        probabilities: &[Option<Interval>],
         seed: &[f32],
-    ) -> Vec<Interval> {
+    ) -> Row {
         let geometry = &self.geometry;
 
-        let upstream: Vec<_> = (0..geometry.keys)
-            .map(|key| {
-                dot((0..geometry.values).map(|column| {
-                    (
-                        Interval::point(f64::from(
-                            seed[(batch * geometry.queries + query) * geometry.values + column],
-                        )),
-                        self.matrix(2, (batch, key, column)),
-                    )
-                }))
+        let upstream: Vec<_> = probabilities
+            .iter()
+            .enumerate()
+            .map(|(key, probability)| {
+                probability.map(|_| {
+                    dot((0..geometry.values).map(|column| {
+                        (
+                            Interval::point(f64::from(
+                                seed[(batch * geometry.queries + query) * geometry.values + column],
+                            )),
+                            self.matrix(2, (batch, key, column)),
+                        )
+                    }))
+                })
             })
             .collect();
 
         let products: Vec<_> = probabilities
             .iter()
             .zip(&upstream)
-            .map(|(&probability, &upstream)| probability.mul(upstream).f32())
+            .map(|pair| match pair {
+                (Some(probability), Some(upstream)) => probability.mul(*upstream).f32(),
+                _ => Interval::point(0.0),
+            })
             .collect();
         let delta = sum_f32(&products);
 
-        (0..geometry.keys)
-            .map(|key| probabilities[key].mul(upstream[key].sub(delta).f32()).f32())
+        probabilities
+            .iter()
+            .zip(&upstream)
+            .map(|pair| match pair {
+                (Some(probability), Some(upstream)) => {
+                    Some(probability.mul(upstream.sub(delta).f32()).f32())
+                }
+                _ => None,
+            })
             .collect()
     }
 
     /// Per-element gradient terms of one batch for the query, key, value and mask inputs.
+    /// The query gradient is the key chain times the scale; the key gradient chains the
+    /// scaled queries.
     fn collect_contributions(
         &self,
         batch: usize,
-        (probabilities, score_gradients): (&[Vec<Interval>], &[Vec<Interval>]),
+        (probabilities, score_gradients): (&[Row], &[Row]),
         seed: &[f32],
         contributions: &mut [Vec<Vec<Interval>>],
     ) {
         let geometry = &self.geometry;
-        let (root, qroot) = (self.root, self.qroot);
 
         for query in 0..geometry.queries {
             for depth in 0..geometry.depth {
-                let value = dot((0..geometry.keys).map(|key| {
-                    (
-                        score_gradients[query][key],
-                        self.matrix(1, (batch, key, depth)).mul(root).f32(),
-                    )
+                let value = dot((0..geometry.keys).filter_map(|key| {
+                    score_gradients[query][key]
+                        .map(|gradient| (gradient, self.matrix(1, (batch, key, depth))))
                 }))
-                .mul(qroot)
+                .mul(self.scale)
                 .f32();
                 contributions[0][geometry.index(0, (batch, query, depth))].push(value);
             }
@@ -382,25 +387,23 @@ impl Case<'_> {
 
         for key in 0..geometry.keys {
             for depth in 0..geometry.depth {
-                let value = dot((0..geometry.queries).map(|query| {
-                    (
-                        score_gradients[query][key],
-                        self.matrix(0, (batch, query, depth)).mul(qroot).f32(),
-                    )
-                }))
-                .mul(root)
-                .f32();
+                let value = dot((0..geometry.queries).filter_map(|query| {
+                    score_gradients[query][key]
+                        .map(|gradient| (gradient, self.scaled_query((batch, query, depth))))
+                }));
                 contributions[1][geometry.index(1, (batch, key, depth))].push(value);
             }
 
             for column in 0..geometry.values {
-                let value = dot((0..geometry.queries).map(|query| {
-                    (
-                        probabilities[query][key],
-                        Interval::point(f64::from(
-                            seed[(batch * geometry.queries + query) * geometry.values + column],
-                        )),
-                    )
+                let value = dot((0..geometry.queries).filter_map(|query| {
+                    probabilities[query][key].map(|probability| {
+                        (
+                            probability,
+                            Interval::point(f64::from(
+                                seed[(batch * geometry.queries + query) * geometry.values + column],
+                            )),
+                        )
+                    })
                 }));
                 contributions[2][geometry.index(2, (batch, key, column))].push(value);
             }
@@ -410,7 +413,7 @@ impl Case<'_> {
             for query in 0..geometry.queries {
                 for key in 0..geometry.keys {
                     contributions[3][geometry.mask((batch, query, key))]
-                        .push(score_gradients[query][key]);
+                        .push(score_gradients[query][key].unwrap_or(Interval::point(0.0)));
                 }
             }
         }

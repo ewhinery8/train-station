@@ -1,4 +1,5 @@
-//! Independent full-row mathematical attention oracle, bounded to validation fixtures.
+//! Independent full-row mathematical attention oracle under the F32 exclusion contract,
+//! bounded to validation fixtures.
 use crate::contract::AttentionWords;
 use crate::correctness::oracle::ddouble::{DoubleDouble, sum_dd};
 use crate::correctness::oracle::eval::OracleValues;
@@ -102,6 +103,73 @@ pub(super) fn empty(shapes: &[Vec<usize>]) -> bool {
     shapes[2].iter().product::<usize>() == 0 || shapes[0][shapes[0].len() - 2] == 0
 }
 
+/// Whether a query-key pair takes no part in its row under the F32 exclusion contract of
+/// `Tensor::scaled_dot_product_attention_with`: a clear Boolean mask element, a float mask
+/// element of exactly negative infinity, or a key after the query under causal attention.
+/// `mask` is the pair's mask element when the case has a mask.
+pub(super) fn excluded(words: [u64; 3], mask: Option<f64>, (query, key): (usize, usize)) -> bool {
+    let masked = match (words[1], mask) {
+        (1, Some(element)) => element == 0.0,
+        (2, Some(element)) => element == f64::NEG_INFINITY,
+        _ => false,
+    };
+
+    masked || (words[0] & 1 != 0 && key > query)
+}
+
+/// The elements the exclusion contract fixes at `+0.0` because no pair that takes part
+/// reaches them: output rows and query-gradient rows without a participating pair, key and
+/// value gradient rows no participating pair reads, and float-mask gradient elements of
+/// excluded pairs only. Returns the output flags, then one flag vector per input.
+pub(crate) fn exclusion_zeros(
+    (inputs, shapes): (&[Vec<f32>], &[Vec<usize>]),
+    attributes: &[u8],
+) -> Option<(Vec<bool>, Vec<Vec<bool>>)> {
+    let words = AttentionWords::decode(attributes).ok()?.0;
+    if empty(shapes) {
+        return None;
+    }
+
+    let geometry = Geometry::new(shapes, words[0] & 4 != 0)?;
+    let mut output = vec![true; geometry.batches * geometry.queries * geometry.values];
+    let mut reached: Vec<_> = inputs
+        .iter()
+        .map(|input| vec![false; input.len()])
+        .collect();
+
+    for batch in 0..geometry.batches {
+        for query in 0..geometry.queries {
+            for key in 0..geometry.keys {
+                let mask = (words[1] != 0)
+                    .then(|| f64::from(inputs[3][geometry.mask((batch, query, key))]));
+                if excluded(words, mask, (query, key)) {
+                    continue;
+                }
+
+                let row = (batch * geometry.queries + query) * geometry.values;
+                output[row..row + geometry.values].fill(false);
+                for depth in 0..geometry.depth {
+                    reached[0][geometry.index(0, (batch, query, depth))] = true;
+                    reached[1][geometry.index(1, (batch, key, depth))] = true;
+                }
+                for column in 0..geometry.values {
+                    reached[2][geometry.index(2, (batch, key, column))] = true;
+                }
+                if words[1] == 2 {
+                    reached[3][geometry.mask((batch, query, key))] = true;
+                }
+            }
+        }
+    }
+
+    let zeros = reached
+        .into_iter()
+        .map(|slot| slot.into_iter().map(|reached| !reached).collect())
+        .collect();
+
+    Some((output, zeros))
+}
+
 /// Inputs, geometry, mask mode, causal flag and scale of one full-row attention case.
 struct Case<'a> {
     inputs: &'a [Vec<f64>],
@@ -157,7 +225,14 @@ fn evaluate(
 
     for batch in 0..geometry.batches {
         for query in 0..geometry.queries {
-            let probabilities = softmax(&case.logits(batch, query));
+            let logits = case.logits(batch, query);
+
+            // A row with no maximum above negative infinity is +0 forward and backward.
+            if logits.iter().copied().fold(f64::NEG_INFINITY, f64::max) == f64::NEG_INFINITY {
+                continue;
+            }
+
+            let probabilities = softmax(&logits);
             case.write_output(&mut output, (batch, query), &probabilities);
             if let Some(seed) = seed {
                 case.accumulate_gradients(&mut gradients, seed, (batch, query), &probabilities);
@@ -196,11 +271,24 @@ fn softmax(logits: &[f64]) -> Vec<f64> {
 }
 
 impl Case<'_> {
-    /// Scaled, masked and causal-masked scores of one query row.
+    /// Whether the pair `(query, key)` of batch matrix `batch` takes no part in its row.
+    fn excluded(&self, (batch, query, key): (usize, usize, usize)) -> bool {
+        let mask =
+            (self.words[1] != 0).then(|| self.inputs[3][self.geometry.mask((batch, query, key))]);
+
+        excluded(self.words, mask, (query, key))
+    }
+
+    /// Scaled scores of one query row with float-mask biases added; an excluded pair's
+    /// score is negative infinity.
     fn logits(&self, batch: usize, query: usize) -> Vec<f64> {
         let (geometry, words, inputs) = (&self.geometry, self.words, self.inputs);
         (0..geometry.keys)
             .map(|key| {
+                if self.excluded((batch, query, key)) {
+                    return f64::NEG_INFINITY;
+                }
+
                 let mut dot = DoubleDouble::zero();
 
                 for depth in 0..geometry.depth {
@@ -216,30 +304,16 @@ impl Case<'_> {
                     dot.value() * self.scale
                 };
 
-                let mask = if words[1] == 1 {
-                    if inputs[3][geometry.mask((batch, query, key))] == 0.0 {
-                        f64::NEG_INFINITY
-                    } else {
-                        0.0
-                    }
-                } else if words[1] == 2 {
-                    inputs[3][geometry.mask((batch, query, key))]
+                if words[1] == 2 {
+                    score + inputs[3][geometry.mask((batch, query, key))]
                 } else {
-                    0.0
-                };
-
-                score
-                    + mask
-                    + if words[0] & 1 != 0 && key > query {
-                        f64::NEG_INFINITY
-                    } else {
-                        0.0
-                    }
+                    score
+                }
             })
             .collect()
     }
 
-    /// Probability-weighted values of one query row into `output`.
+    /// Probability-weighted values of the pairs that take part in one query row.
     fn write_output(
         &self,
         output: &mut [f64],
@@ -252,6 +326,10 @@ impl Case<'_> {
             let mut sum = DoubleDouble::zero();
 
             for (key, &probability) in probabilities.iter().enumerate() {
+                if self.excluded((batch, query, key)) {
+                    continue;
+                }
+
                 sum = sum.add_product(
                     probability,
                     self.inputs[2][geometry.index(2, (batch, key, column))],
@@ -262,7 +340,8 @@ impl Case<'_> {
         }
     }
 
-    /// Adds the VJP contribution of one query row to the four input gradients.
+    /// Adds the VJP contribution of the pairs that take part in one query row to the four
+    /// input gradients.
     fn accumulate_gradients(
         &self,
         gradients: &mut [Vec<f64>],
@@ -272,9 +351,16 @@ impl Case<'_> {
     ) {
         let (geometry, inputs) = (&self.geometry, self.inputs);
         let scale = self.scale;
+        let taking_part: Vec<_> = (0..geometry.keys)
+            .map(|key| !self.excluded((batch, query, key)))
+            .collect();
 
         let upstream: Vec<_> = (0..geometry.keys)
             .map(|key| {
+                if !taking_part[key] {
+                    return 0.0;
+                }
+
                 let mut sum = DoubleDouble::zero();
                 for column in 0..geometry.values {
                     sum = sum.add_product(
@@ -287,14 +373,13 @@ impl Case<'_> {
             })
             .collect();
 
-        let products: Vec<_> = probabilities
-            .iter()
-            .zip(&upstream)
-            .map(|(probability, upstream)| probability * upstream)
+        let products: Vec<_> = (0..geometry.keys)
+            .filter(|&key| taking_part[key])
+            .map(|key| probabilities[key] * upstream[key])
             .collect();
         let delta = sum_dd(&products).value();
 
-        for key in 0..geometry.keys {
+        for key in (0..geometry.keys).filter(|&key| taking_part[key]) {
             let score_gradient = probabilities[key] * (upstream[key] - delta);
 
             for depth in 0..geometry.depth {

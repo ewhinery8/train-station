@@ -8,7 +8,7 @@ use train_station::HardwareProfile;
 use super::census::Census;
 use super::comparison::{Collector, ComparisonRequest};
 use super::matrix::Matrix;
-use super::{PreflightRequest, invalid, io_error, resolve, write};
+use super::{PreflightRequest, create_output, invalid, io_error, path_error, resolve, write};
 use crate::ValidationError;
 use crate::worker::{CaseRequest, TimingScope, TimingTicket};
 
@@ -116,11 +116,12 @@ pub(super) fn compare_exact(mut request: ComparisonRequest) -> Result<(), Valida
     request.verify_reference()?;
 
     let output = request.preflight.output.clone();
-    std::fs::create_dir(&output).map_err(io_error)?;
+    create_output(&output)?;
     let mut checked = request.clone();
     checked.check = true;
     checked.preflight.output = output.join("dispatch");
-    std::fs::create_dir(&checked.preflight.output).map_err(io_error)?;
+    std::fs::create_dir(&checked.preflight.output)
+        .map_err(|error| path_error(&checked.preflight.output, error))?;
     let mut admission = Collector::new(checked.clone(), &hardware)?;
     admission.record(&original)?;
     census.admit_exact(&checked.preflight, &original)?;
@@ -130,7 +131,8 @@ pub(super) fn compare_exact(mut request: ComparisonRequest) -> Result<(), Valida
         checked.preflight.output.join("comparison.tsv")
     } else {
         request.preflight.output = output.join("timings");
-        std::fs::create_dir(&request.preflight.output).map_err(io_error)?;
+        std::fs::create_dir(&request.preflight.output)
+            .map_err(|error| path_error(&request.preflight.output, error))?;
         let report = request.preflight.output.join("comparison.tsv");
         let mut collector = Collector::new(request, &hardware)?;
         collector.record(&original)?;

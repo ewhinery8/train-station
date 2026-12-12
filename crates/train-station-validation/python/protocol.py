@@ -322,7 +322,8 @@ def parse_request(encoded: bytes) -> OperationRequest:
             not attributes or next(iter(dtypes)) in ("f16", "bf16", "f32", "f64", "c64", "c128")
         ):
             output_dtype = next(iter(dtypes))
-    if run_kind == 1 and seed is None:
+    # A staged lifecycle carries one cotangent per stage instead of an outer seed.
+    if run_kind == 1 and seed is None and not stages:
         raise ValueError("VJP request requires explicit seed")
     if run_kind == 0 and seed is not None:
         raise ValueError("forward request cannot carry a backward seed")
