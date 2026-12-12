@@ -12,7 +12,7 @@ Everything you need to use, tune and verify Train Station. API details live in t
 | <img src="assets/icons/tensor.png" width="48" alt=""> | [Getting started](getting-started.md) | Install, choose features, work with tensors and gradients, map PyTorch code |
 | <img src="assets/icons/model.png" width="48" alt=""> | [Training](training.md) | Build models, pick losses and optimizers, write a training loop, save and load |
 | <img src="assets/icons/yard.png" width="48" alt=""> | [Reinforcement learning](reinforcement-learning.md) | Run and adapt the DQN, PPO, SAC and TD3 programs |
-| <img src="assets/icons/benchmark.png" width="48" alt=""> | [Performance](performance.md) | Use threads, tune the runtime, fuse GPU work, compare timings with PyTorch |
+| <img src="assets/icons/benchmark.png" width="48" alt=""> | [Performance](performance.md) | Use threads, tune the runtime, fuse GPU work, compare timings with PyTorch and LibTorch |
 | <img src="assets/icons/op.png" width="48" alt=""> | [Numerics](numerics.md) | Understand NaN and precision rules, masks, state and mixed precision |
 | <img src="assets/icons/kernels.png" width="48" alt=""> | [CUDA](cuda.md) | Set up and use the optional GPU providers |
 | <img src="assets/icons/memory.png" width="48" alt=""> | [File formats](file-formats.md) | Read or write the JSON v1 and binary v1 persistence formats |

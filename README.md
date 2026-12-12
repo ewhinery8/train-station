@@ -1,131 +1,194 @@
-# Train Station
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="Train Station: the fundamental ML toolkit. Ultimate performance, zero dependencies, maximum control." width="100%">
+</p>
 
-[![CI](https://github.com/ewhinery8/train-station/actions/workflows/ci.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci.yml)
-[![Linux](https://github.com/ewhinery8/train-station/actions/workflows/ci-linux.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-linux.yml)
-[![Windows](https://github.com/ewhinery8/train-station/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-windows.yml)
-[![macOS](https://github.com/ewhinery8/train-station/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-macos.yml)
-[![Cross-Compile](https://github.com/ewhinery8/train-station/actions/workflows/cross-compile.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/cross-compile.yml)
-[![Release](https://github.com/ewhinery8/train-station/actions/workflows/release.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/release.yml)
-[![Crates.io](https://img.shields.io/crates/v/train-station.svg)](https://crates.io/crates/train-station)
-[![Documentation](https://docs.rs/train-station/badge.svg)](https://docs.rs/train-station)
-[![License](https://img.shields.io/crates/l/train-station.svg)](https://github.com/ewhinery8/train-station#license)
-[![Rust Version](https://img.shields.io/badge/rustc-1.98.1+-blue.svg)](https://github.com/ewhinery8/train-station/blob/master/rust-toolchain.toml)
+<p align="center">
+  <a href="https://github.com/ewhinery8/train-station/actions/workflows/ci.yml"><img src="https://github.com/ewhinery8/train-station/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://crates.io/crates/train-station"><img src="https://img.shields.io/crates/v/train-station.svg" alt="Crates.io"></a>
+  <a href="https://docs.rs/train-station"><img src="https://docs.rs/train-station/badge.svg" alt="Documentation"></a>
+  <a href="#license"><img src="https://img.shields.io/crates/l/train-station.svg" alt="License"></a>
+  <img src="https://img.shields.io/badge/dependencies-0-brightgreen.svg" alt="Zero dependencies">
+</p>
 
-A high-performance, PyTorch-inspired, zero-dependency Rust machine learning library for research:
-low-level control and simple composable primitives so people can build novel layers, architectures,
-training procedures and systems.
+**Train Station is the fundamental machine learning toolkit for Rust**: PyTorch-style tensors,
+automatic differentiation and a fast CPU runtime in pure Rust, with zero dependencies. It gives
+researchers and engineers small, verified primitives to build new layers, architectures and
+training methods on, then ships them as one self-contained binary.
 
-> Pre-1.0 notice: the public API is still evolving. Until 1.0, breaking changes may occur in minor
-> releases (0.x to 0.(x+1)). Pin versions if you need stability.
 
-Version 0.4 is a ground-up rewrite. No code or API is carried over from 0.3; applications must port
-to the new Tensor API. See the [changelog](CHANGELOG.md) for release and migration notes.
+## Faster than PyTorch
 
-## Install
+<p align="center">
+  <img src="docs/assets/charts/headline.png" width="820" alt="Speedup over PyTorch on the same CPU, log scale. Core operations, forward and backward: linear layer 3.2 times and batched matmul 2.7 times on a batch of 4 by 17 rows of 33 features, attention 1.2 times on 128 queries and 1024 keys. Supervised training per epoch: MLP 14.6 times, one-block transformer 3.9 times. Full reinforcement-learning runs: TD3 2.5 times, DQN 1.3 times, SAC 1.3 times.">
+</p>
+
+**1.2× to 14.6× faster than PyTorch** where research and reinforcement-learning code spends its
+time: per-step layers, training epochs and full training runs. Against LibTorch, PyTorch's C++
+core, the same linear and matmul calls run 1.8–2.2× faster and attention 1.8×. Large
+compute-bound matrix multiplies and convolutions are faster in PyTorch's vendor-tuned kernels
+today; new CPU kernels are on the roadmap.
+
+- **Starts instantly.** A Train Station program is running in under a millisecond; `import torch`
+  alone takes 0.85 s.
+- **Memory that stays put.** The pool serves 99.9% of a training step's buffers from reuse: 9 new
+  system allocations in 50 steps instead of 7,000, and a 1.1–1.3× faster step.
+
+Every number, its source program or benchmark case, the hardware and the build profile are in
+[Performance](docs/performance.md#results), including the operations that are slower today and
+on the roadmap.
+
+## Secure by construction
+
+Every dependency is code you ship without reading. A typical ML framework brings a Python
+interpreter, C++ libraries and dozens of packages with it; Train Station brings none.
+
+- **No dependencies to attack.** Nothing but the Rust standard library, so every attack vector a
+  dependency would add is gone: no transitive crates to audit, pin or patch. `cargo tree` prints
+  one line.
+- **Nothing to load at run time.** No Python interpreter and no shared libraries; with musl, one
+  fully static binary. The optional CUDA driver loads only when you ask for a GPU.
+
+Report vulnerabilities privately: [SECURITY.md](SECURITY.md).
+
+## Train Station and PyTorch
+
+| | Train Station | PyTorch |
+|---|:---:|:---:|
+| **Familiar from day one** | | |
+| PyTorch-style API: `Tensor`, `a + b`, `backward()`, `no_grad()`, `requires_grad` | ✅ | ✅ |
+| 17 dtypes: `f16`, `bf16`, `f32`, `f64`, complex, signed and unsigned integers, `bool` | ✅ | ✅ |
+| Linear, convolution, attention, layer and RMS norm, softmax, cross-entropy | ✅ | ✅ |
+| Save and load, `requires_grad` included, safetensors-compatible | ✅ | ✅ |
+| **Built for research** | | |
+| Bit-identical CPU results on every SIMD level and at every thread count | ✅ | |
+| Every operation and gradient verified against LibTorch on every dtype | ✅ | |
+| Automatic fusion with no compile step; switch to immediate execution to debug | ✅ | |
+| Thread control per runtime: worker ceilings, core pinning, allowed CPUs, caller-only mode | ✅ | one global thread count |
+| Memory control: hard CPU budgets, cache size and retention, `trim_memory()`, pools shared across runtimes | ✅ | |
+| Extend in plain Rust: your own operations, kernels, dtypes and devices | ✅ | C++ extensions |
+| **Built for deployment** | | |
+| Zero dependencies: pure Rust, no Python, no C++ runtime, no build scripts | ✅ | |
+| One static binary that starts in under a millisecond (`import torch`: 0.9 s) | ✅ | |
+| Compile-time thread safety, with zero-copy transfers between threads | ✅ | |
+
+Switching from PyTorch? [Coming from PyTorch](docs/getting-started.md#coming-from-pytorch) maps each
+habit to its Train Station form, and every example program has a PyTorch twin.
+
+## Quick start
 
 ```toml
 [dependencies]
 train-station = "0.4"
 ```
 
-The library is imported as `train_station`. Features are additive:
+Fit `y = 2x` by gradient descent. No setup is needed on the CPU:
 
-| Feature | Default | Effect |
-|---|---|---|
-| `parallel` | On | Library-owned CPU helper threads. `CpuThreading::CallerOnly` still forbids helpers for a client. |
-| `io` | Off | Persistence through `train_station::io`: typed JSON documents and indexed binary archives. |
-| `cuda` | Off | Optional CUDA providers and PTX generation through `train_station::cuda`. Builds without a toolkit; the driver and NVRTC load at run time. |
+```rust
+use train_station::{Tensor, TensorError, no_grad};
 
-See the package's [feature guide](crates/train-station/README.md#features) for dependency lines and
-the [build contract](crates/train-station/README.md#build-hardware-and-numerics) for the recommended
-release profile.
+fn main() -> Result<(), TensorError> {
+    let x = Tensor::from_slice(&[1.0_f32, 2.0, 3.0])?;
+    let y = Tensor::from_slice(&[2.0_f32, 4.0, 6.0])?;
+    let mut w = Tensor::scalar(0.5_f32)?.requires_grad(true)?;
 
-## Quick start
-
-Start with the package's [quick start](crates/train-station/README.md#quick-start): construct a
-parameter, run forward and backward, update under `no_grad`, and read the loss with `item`. It uses
-the default CPU runtime without setup and runs as a doctest.
-
-The [configuration section](crates/train-station/README.md#configure) shows live worker, memory and
-deferral controls, a dedicated runtime with `enter`, and runtime diagnostics.
-
-## What is included
-
-- **Tensors.** Views, broadcasting, in-place `foo_` operations and 17 built-in dtypes (`F32`, `F64`,
-  `F16`, `BF16`, `Bool`, `I8` to `I128`, `U8` to `U128`, `C64`, `C128`). The generated
-  [support ledger](docs/support-ledger/README.md#counts) records the registered operations, kernels
-  and supported cells per dtype.
-- **GradTrack.** Reverse-mode automatic differentiation through `backward()` and `grad()`.
-- **Runtime.** A CPU runtime with a provider catalog, SIMD kernels selected at run time, deferred
-  execution, bounded memory pools and compiled functions.
-- **Persistence** (`io`). See the [persistence guide](crates/train-station/README.md#persistence-io-feature)
-  and the [JSON](crates/train-station/docs/json-v1.md) and [binary](crates/train-station/docs/binary-v1.md)
-  format specifications.
-- **CUDA** (`cuda`). See the [CUDA guide](crates/train-station/README.md#cuda-cuda-feature).
-
-The package README describes the [distinctive ideas](crates/train-station/README.md#distinctive-ideas):
-iterator-first tensors, copy-on-write views, capacity-aware views, owner-local GradTrack and
-SIMD-first allocation. Tensor and Runtime are `!Send + !Sync`; transfers carry values between
-thread owners.
-
-## Tutorials and examples
-
-The [tutorial index](docs/tutorials/README.md) lists 19 guided programs in four tracks: basics,
-models and training, reinforcement learning, and runtime and performance. Each has a PyTorch twin
-for side-by-side comparison and a [timing comparison](docs/tutorials/timing_comparison.md) against
-it. Programs run in release mode:
-
-```sh
-cargo run --release -p train-station-examples --bin tensors
+    for _ in 0..50 {
+        let loss = (&x * &w - &y).square()?.mean()?;
+        loss.backward()?;
+        let _guard = no_grad();
+        let step = w.grad().expect("backward sets the gradient") * 0.1;
+        w -= step;
+        w.zero_grad()?;
+    }
+    println!("w = {:.4}", w.item::<f32>()?); // w = 2.0000
+    Ok(())
+}
 ```
 
-## Platform support
+### Operators or methods: your choice
 
-The package's [verified target scope](crates/train-station/README.md#verified-target-scope) separates
-native execution from cross-compilation. CPU and `io` execute on x86-64 Linux; Windows MSVC and
-ARM64 Linux and macOS are cross-checked; other targets are deployment candidates. Native CUDA
-execution supports x86-64 Linux GNU only.
+Every operator calls the method of the same name, so both forms run the same kernels and both are
+deferred and fused by the planner.
 
-## Dependencies
-
-Every workspace crate, published or unpublished, has zero third-party crates. Normal, dev, build and
-target-specific dependencies may only use paths to workspace members; the Rust standard library is
-allowed. `Cargo.lock` contains only workspace packages.
-
-System and driver libraries accessed through FFI, and separate reference-oracle processes (the
-LibTorch C++ shim and the Python `safetensors` check), are outside this rule.
-
-## Repository layout
-
-The root is a virtual Cargo workspace. Bare root Cargo commands select only the core package; run
-development commands from the repository root.
-
-| Path | Package | Published |
+| Operator | Method | On error |
 |---|---|---|
-| [`crates/train-station/`](crates/train-station/) | `train-station`, the library (`train_station`) | Yes |
-| [`crates/train-station-examples/`](crates/train-station-examples/) | Tutorial programs, building blocks and their PyTorch twins | No |
-| [`crates/train-station-validation/`](crates/train-station-validation/README.md) | Correctness validation and benchmarks against LibTorch and PyTorch | No |
-| [`docs/`](docs/) | Tutorials, the support ledger and numerics notes | |
+| `&a + &b`, `&a * 0.5`, `-&a` | `a.add(&b)?`, `a.mul_scalar(0.5)?`, `a.neg()?` | the operator panics with the error; the method returns it |
+| `a += &b`, `a *= 0.5` | `a.add_(&b)?`, `a.mul_scalar_(0.5)?` | the same |
 
-The toolchain is pinned in `rust-toolchain.toml` (Rust 1.98.1, edition 2024). Formatting is
-`rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]` in `Cargo.toml`. The package
-README lists the [test commands](crates/train-station/README.md#tests), and
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow and the checks CI runs.
+Use operators for readable math, and methods where you want to handle errors with `?` or need an
+operation that has no operator, such as `matmul`, `square` or `sum`.
+
+## Under the hood
+
+What makes it fast, and what it lets you control. Methods, hardware and every result are in
+[Performance](docs/performance.md).
+
+| | |
+|---|---|
+| **Fused by default** | Operations are queued and planned in batches, so elementwise chains run as one kernel with no setup. Compile a `Fusion` to reuse a plan on a hot path. |
+| **Pooled memory** | Tensors come from a size-class pool with an adaptive ready cache: a training step reuses 99.9% of its buffers instead of asking the system allocator. `MemoryPolicy` sets hard budgets. |
+| **One CPU budget** | Every runtime in the process shares one worker pool, so training, inference and data threads never oversubscribe the cores. |
+| **Copy-on-write views** | Slices, transposes and reshapes are zero-copy and differentiable; data is copied only when written. |
+| **Iterator-first** | `for step in x.iter_axis(1)?` walks samples or time steps as zero-copy views that still differentiate; `collect_tensor(axis)` stacks results back into a Tensor. |
+| **Same bits everywhere** | CPU results depend only on the inputs, never on the SIMD level or thread count. |
+| **Zero-copy threads** | `Transfer` moves tensors and gradients between your own threads without serializing. |
+
+## Documentation
+
+| | Guide | Read it to |
+|---|---|---|
+| <img src="docs/assets/icons/tensor.png" width="48" alt=""> | [Getting started](docs/getting-started.md) | install, pick features, use tensors and gradients, map PyTorch code |
+| <img src="docs/assets/icons/model.png" width="48" alt=""> | [Training](docs/training.md) | build models, losses, optimizers and training loops; save and load |
+| <img src="docs/assets/icons/yard.png" width="48" alt=""> | [Reinforcement learning](docs/reinforcement-learning.md) | run and adapt the DQN, PPO, SAC and TD3 programs |
+| <img src="docs/assets/icons/benchmark.png" width="48" alt=""> | [Performance](docs/performance.md) | use threads, fuse hot steps, compare timings with PyTorch and LibTorch |
+| <img src="docs/assets/icons/op.png" width="48" alt=""> | [Numerics](docs/numerics.md) | understand NaN, precision, masks and mixed precision |
+| <img src="docs/assets/icons/kernels.png" width="48" alt=""> | [CUDA](docs/cuda.md) | set up the optional GPU provider |
+| <img src="docs/assets/icons/memory.png" width="48" alt=""> | [File formats](docs/file-formats.md) | read or write the JSON and binary formats |
+| <img src="docs/assets/icons/scheduler.png" width="48" alt=""> | [Validation](docs/validation.md) | check correctness and speed against LibTorch and PyTorch |
+
+The [API reference](https://docs.rs/train-station) covers every type and function. Runnable
+example programs, each with a PyTorch twin, are in
+[`crates/train-station-examples`](crates/train-station-examples/src/bin).
+
+## Features and platforms
+
+| Cargo feature | Default | Adds |
+|---|---|---|
+| `parallel` | yes | library-owned CPU helper threads |
+| `io` | no | JSON and safetensors-compatible binary persistence |
+| `cuda` | no | GPU providers; the driver loads at run time, so no CUDA toolkit is needed to build |
+
+Features never change a result. Tested natively in CI on Linux x86-64 and ARM64, macOS ARM64 and
+Windows x86-64; compiled for macOS x86-64. With no C dependencies, the Linux musl targets
+(`--target x86_64-unknown-linux-musl`) build a fully static executable that needs no shared
+libraries, not even glibc: copy it to any Linux machine or an empty container and run it.
+
+## Project
+
+**Roadmap.** Train Station is pre-1.0 and growing: upcoming releases add operations and dtype
+coverage, new and faster CPU and GPU kernels, and broader functionality. The API may change between
+minor releases; the [changelog](CHANGELOG.md) covers each migration.
+
+**Issues and requests.** Found a bug, a missing operation or a slow path?
+[Open an issue](https://github.com/ewhinery8/train-station/issues/new/choose) with the bug report
+or feature request form. Report security issues privately ([SECURITY.md](SECURITY.md)).
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT)
-at your option.
+Dual-licensed under [Apache 2.0](LICENSE-APACHE)
+or [MIT](LICENSE-MIT), at your option.
 
-Some numerical routines in `train-station` adapt permissively licensed upstream code (fdlibm,
-FreeBSD msun, musl, PyTorch c10/ATen and LLVM compiler-rt). Their notices ship with the crate in
-[THIRD-PARTY-NOTICES.md](crates/train-station/THIRD-PARTY-NOTICES.md).
+- Some math routines are Rust ports of permissively licensed C/C++ code (fdlibm, FreeBSD msun,
+  musl, PyTorch, LLVM compiler-rt). No third-party code is linked; the notices ship in
+  [THIRD-PARTY-NOTICES.md](crates/train-station/THIRD-PARTY-NOTICES.md).
+- The unpublished validation and example crates compare against LibTorch and PyTorch, which each
+  developer downloads under their own licenses. This repository does not redistribute them.
+- PyTorch is a trademark of The Linux Foundation. Train Station is an independent project, not
+  affiliated with or endorsed by the PyTorch project, Meta or The Linux Foundation.
 
-The unpublished `train-station-validation` and `train-station-examples` crates compare against
-LibTorch and PyTorch, which developers download and install themselves (see the
-[validation README](crates/train-station-validation/README.md#reference-setup)). This repository does
-not include or redistribute either; they remain under their own licences (BSD-3 for PyTorch and
-LibTorch, plus the NVIDIA terms of the CUDA libraries bundled in their CUDA builds).
+---
 
-PyTorch is a trademark of The Linux Foundation. Train Station is an independent project, not
-affiliated with or endorsed by the PyTorch project, Meta or The Linux Foundation.
+<p align="center">
+  <img src="docs/assets/logo.png" width="40" alt=""><br>
+  <sub>All downhill from here. Ideally.</sub>
+</p>
