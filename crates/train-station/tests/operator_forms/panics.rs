@@ -1,6 +1,6 @@
 //! Caller locations and diagnostic contents for every tensor operator form.
 
-use train_station::{Tensor, TensorError};
+use train_station::{C64_DTYPE, Tensor, TensorError};
 
 use super::{OPERATOR_FILE, PANIC_LOCATION, all_forms, panic_message, unary_forms};
 
@@ -94,4 +94,39 @@ fn scalar_assignments_report_the_call_site_kind_and_message() {
     check_assignments!(2i32);
     check_assignments!(2i64);
     check_assignments!(true);
+}
+
+#[test]
+fn scalar_operators_report_the_call_site_kind_and_message() {
+    let flags = Tensor::from_bool_slice(&[true, false]).unwrap();
+    let complex = Tensor::from_slice(&[1.0f32, 2.0])
+        .unwrap()
+        .cast(&C64_DTYPE)
+        .unwrap();
+
+    // Sub refuses Bool and Rem refuses complex for every scalar type; Add, Mul and Div accept
+    // every built-in dtype on the CPU.
+    macro_rules! check_refusals {
+        ($scalar:expr) => {{
+            let error = flags.sub_scalar($scalar).unwrap_err();
+            assert_operator_panic(|| drop(&flags - $scalar), &error, file!());
+            assert_operator_panic(|| drop(flags.clone() - $scalar), &error, file!());
+
+            let error = complex.remainder_scalar($scalar).unwrap_err();
+            assert_operator_panic(|| drop(&complex % $scalar), &error, file!());
+            assert_operator_panic(|| drop(complex.clone() % $scalar), &error, file!());
+        }};
+    }
+
+    check_refusals!(2.0);
+    check_refusals!(2);
+    check_refusals!(true);
+
+    let error = complex.remainder_scalar(0.5).unwrap_err();
+    let caller_line = line!() + 1;
+    assert_operator_panic(|| drop(&complex % 0.5), &error, file!());
+
+    PANIC_LOCATION.with(|location| {
+        assert_eq!(location.borrow().as_ref().unwrap().1, caller_line);
+    });
 }

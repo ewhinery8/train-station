@@ -1,12 +1,11 @@
-//! Wrapped-number scalar operand.
+//! Wrapped-number scalar operand and its `std::ops` forms.
 //!
-//! An integer or Bool scalar keeps an integer tensor's dtype. An integer scalar on Bool
-//! yields I64; a Bool scalar keeps Bool. A float scalar on an integer or Bool tensor
-//! yields F32. A complex scalar on a real float tensor yields the matching complex width
-//! (F64 to C128, every other real float to C64; F16 and BF16 have no complex16 storage).
-//! A complex tensor keeps its dtype and a real scalar is imaginary zero. Conversion happens
-//! here, before any kernel sees the value, so the broadcast-splat path does not allocate a
-//! rank-0 tensor.
+//! - `tensor ⊕ scalar` for `+`, `-`, `*`, `/` and `%`, and `scalar + tensor` and
+//!   `scalar * tensor`, take an `f64`, `i64` or `bool` scalar. One impl per literal kind lets an
+//!   unsuffixed literal infer before the result is used (`(&x * 0.5).sum()`); convert an `f32` or
+//!   `i32` value with `f64::from(v)` or `i64::from(v)`. The scalar is weak, so the tensor's dtype
+//!   is kept.
+//! - `tensor ⊕= scalar` takes `f32`, `f64`, `i32`, `i64` or `bool`.
 
 use crate::dtype::{
     BF16_DTYPE, BOOL_DTYPE, Bf16, C64_DTYPE, C128_DTYPE, Dtype, DtypeIdentity, F16, F16_DTYPE,
@@ -16,10 +15,21 @@ use crate::error::{ErrorKind, TensorError};
 
 use super::Tensor;
 
-/// Typed scalar. Bits are the source value, not yet converted to the result dtype.
+/// Wrapped-number scalar operand of the `*_scalar` tensor methods.
 ///
-/// An `f32` assignment widens with [`f64::from`] before this enum. That conversion is exact,
-/// and the result encoding narrows it back when the computation dtype is F32 or C64.
+/// Holds the source value; it is converted to the result dtype when the operation runs.
+/// Built with [`From`] from `f32`, `f64`, `i32`, `i64`, `bool`, [`Bool`](crate::Bool),
+/// [`C64`](crate::C64) and [`C128`](crate::C128). An `f32` widens exactly to `f64` and narrows
+/// back when the computation dtype is F32 or C64.
+///
+/// The scalar does not allocate a rank-0 tensor. Result dtypes follow the wrapped-number rules:
+///
+/// - An integer or Bool scalar keeps an integer tensor's dtype. An integer scalar on a Bool
+///   tensor yields I64; a Bool scalar keeps Bool.
+/// - A float scalar on an integer or Bool tensor yields F32.
+/// - A complex scalar on a real float tensor yields the matching complex width: F64 gives
+///   C128, every other real float gives C64 (F16 and BF16 have no 16-bit complex storage).
+/// - A complex tensor keeps its dtype, and a real scalar is imaginary zero.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum ScalarRhs {
     /// Signed integer source value.
@@ -294,15 +304,21 @@ fn encode_c128(rhs: ScalarRhs) -> (u64, u64) {
 macro_rules! scalar_assign {
     ($trait:ident, $method:ident, $inplace:ident, $($scalar:ty),+) => {$(
         impl std::ops::$trait<$scalar> for Tensor {
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($inplace), "`](crate::Tensor::",
+                stringify!($inplace), ")."
+            )]
+            ///
             /// # Panics
             ///
-            /// Panics at the caller with the `TensorError` kind and message when the operation fails.
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
             #[inline]
             #[track_caller]
             fn $method(&mut self, rhs: $scalar) {
                 match Tensor::$inplace(self, rhs) {
                     Ok(()) => (),
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -324,3 +340,147 @@ scalar_assign!(
     i64,
     bool
 );
+
+/// `Trait<$scalar> for &Tensor|Tensor` delegating to the out-of-place `$call`. `$example` doc
+/// attributes go on the by-reference method only.
+///
+/// The calls are written `Tensor::$call(..)` so a by-value receiver cannot resolve to the
+/// operator trait method of the same name.
+macro_rules! scalar_binary {
+    ($trait:ident::$method:ident, $call:ident, $($scalar:ty),+) => {$(
+        scalar_binary!(@pair $trait::$method, $call, $scalar);
+    )+};
+    (@pair $(#[$example:meta])* $trait:ident::$method:ident, $call:ident, $scalar:ty) => {
+        impl std::ops::$trait<$scalar> for &Tensor {
+            type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
+            /// The scalar is `f64`, `i64` or `bool`; convert an `f32` or `i32` value with
+            /// `f64::from(v)` or `i64::from(v)`.
+            ///
+            /// # Panics
+            ///
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
+            $(#[$example])*
+            #[inline]
+            #[track_caller]
+            fn $method(self, rhs: $scalar) -> Tensor {
+                match Tensor::$call(self, rhs) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
+                }
+            }
+        }
+
+        impl std::ops::$trait<$scalar> for Tensor {
+            type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call), ")."
+            )]
+            ///
+            /// The scalar is `f64`, `i64` or `bool`; convert an `f32` or `i32` value with
+            /// `f64::from(v)` or `i64::from(v)`.
+            ///
+            /// # Panics
+            ///
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, rhs: $scalar) -> Tensor {
+                match Tensor::$call(&self, rhs) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
+                }
+            }
+        }
+    };
+}
+
+/// `Trait<&Tensor|Tensor> for $scalar` delegating to `$call` with the tensor as receiver. Only
+/// for commutative operators: `scalar ⊕ tensor` is `tensor ⊕ scalar`, as in PyTorch's `__radd__`
+/// and `__rmul__`.
+macro_rules! scalar_commuted {
+    ($trait:ident::$method:ident, $call:ident, $($scalar:ty),+) => {$(
+        impl std::ops::$trait<&Tensor> for $scalar {
+            type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call),
+                ") on the tensor with `self` as the scalar."
+            )]
+            ///
+            /// The scalar is `f64`, `i64` or `bool`; convert an `f32` or `i32` value with
+            /// `f64::from(v)` or `i64::from(v)`.
+            ///
+            /// # Panics
+            ///
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, tensor: &Tensor) -> Tensor {
+                match Tensor::$call(tensor, self) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
+                }
+            }
+        }
+
+        impl std::ops::$trait<Tensor> for $scalar {
+            type Output = Tensor;
+            #[doc = concat!(
+                "Calls [`Tensor::", stringify!($call), "`](crate::Tensor::", stringify!($call),
+                ") on the tensor with `self` as the scalar."
+            )]
+            ///
+            /// The scalar is `f64`, `i64` or `bool`; convert an `f32` or `i32` value with
+            /// `f64::from(v)` or `i64::from(v)`.
+            ///
+            /// # Panics
+            ///
+            /// Panics at the caller with the error's [`ErrorKind`](crate::ErrorKind) and message if
+            /// the call fails.
+            #[inline]
+            #[track_caller]
+            fn $method(self, tensor: Tensor) -> Tensor {
+                match Tensor::$call(&tensor, self) {
+                    Ok(result) => result,
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
+                }
+            }
+        }
+    )+};
+}
+
+scalar_binary!(Add::add, add_scalar, f64, i64, bool);
+scalar_binary!(Sub::sub, sub_scalar, f64, i64, bool);
+scalar_binary!(Mul::mul, mul_scalar, i64, bool);
+scalar_binary!(
+    @pair
+    ///
+    /// # Examples
+    ///
+    /// An unsuffixed float literal is an `f64` scalar and keeps the tensor's dtype; `0.5 * &x` is
+    /// the same call.
+    ///
+    /// ```
+    /// use train_station::Tensor;
+    ///
+    /// let x = Tensor::from_slice(&[1.0f32, -4.0, 3.0]).unwrap();
+    ///
+    /// assert_eq!((&x * 0.5).to_vec::<f32>().unwrap(), [0.5, -2.0, 1.5]);
+    /// assert_eq!((0.5 * &x).to_vec::<f32>().unwrap(), [0.5, -2.0, 1.5]);
+    /// assert_eq!((&x * 0.5).dtype().identity(), x.dtype().identity());
+    /// ```
+    Mul::mul,
+    mul_scalar,
+    f64
+);
+scalar_binary!(Div::div, div_scalar, f64, i64, bool);
+scalar_binary!(Rem::rem, remainder_scalar, f64, i64, bool);
+
+scalar_commuted!(Add::add, add_scalar, f64, i64, bool);
+scalar_commuted!(Mul::mul, mul_scalar, f64, i64, bool);

@@ -1,8 +1,10 @@
 //! Every `std::ops` form on `Tensor` reaches its method. The 30 arithmetic
 //! forms (`Add`, `Sub`, `Mul`, `Div`, `Rem`: four binary and two assignment forms each), the
-//! 30 integer-operator forms (`BitAnd`, `BitOr`, `BitXor`, `Shl`, `Shr`) and the four `Neg` and
-//! `Not` forms give the method's values and dtype on every dtype, or panic with the method's
-//! error kind and message, and a failed assignment leaves its target unchanged.
+//! 30 integer-operator forms (`BitAnd`, `BitOr`, `BitXor`, `Shl`, `Shr`), the four `Neg` and
+//! `Not` forms and the 42 scalar forms (`tensor ⊕ scalar` by reference and by value for the five
+//! arithmetic traits, and `scalar + tensor` and `scalar * tensor` both ways, each for `f64`, `i64`
+//! and `bool`) give the method's values and dtype on every dtype, or panic with the method's error
+//! kind and message, and a failed assignment leaves its target unchanged.
 #![allow(clippy::min_ident_chars)]
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -78,6 +80,52 @@ fn unary_forms() -> [Unary; 2] {
         ("Neg", Tensor::neg, [|a| -a, |a| -a.clone()]),
         ("Not", Tensor::bitwise_not, [|a| !a, |a| !a.clone()]),
     ]
+}
+
+/// One arithmetic trait with a scalar operand: the out-of-place method and the operator forms that
+/// call it, with the tensor on the left and, for `Add` and `Mul`, with the scalar on the left.
+struct ScalarForms<S> {
+    name: &'static str,
+    method: fn(&Tensor, S) -> Result<Tensor, TensorError>,
+    tensor_left: [fn(&Tensor, S) -> Tensor; 2],
+    scalar_left: Vec<fn(&Tensor, S) -> Tensor>,
+}
+
+macro_rules! scalar_forms {
+    ($scalar:ty) => {
+        [
+            ScalarForms::<$scalar> {
+                name: "Add",
+                method: Tensor::add_scalar,
+                tensor_left: [|a, s| a + s, |a, s| a.clone() + s],
+                scalar_left: vec![|a, s| s + a, |a, s| s + a.clone()],
+            },
+            ScalarForms::<$scalar> {
+                name: "Sub",
+                method: Tensor::sub_scalar,
+                tensor_left: [|a, s| a - s, |a, s| a.clone() - s],
+                scalar_left: Vec::new(),
+            },
+            ScalarForms::<$scalar> {
+                name: "Mul",
+                method: Tensor::mul_scalar,
+                tensor_left: [|a, s| a * s, |a, s| a.clone() * s],
+                scalar_left: vec![|a, s| s * a, |a, s| s * a.clone()],
+            },
+            ScalarForms::<$scalar> {
+                name: "Div",
+                method: Tensor::div_scalar,
+                tensor_left: [|a, s| a / s, |a, s| a.clone() / s],
+                scalar_left: Vec::new(),
+            },
+            ScalarForms::<$scalar> {
+                name: "Rem",
+                method: Tensor::remainder_scalar,
+                tensor_left: [|a, s| a % s, |a, s| a.clone() % s],
+                scalar_left: Vec::new(),
+            },
+        ]
+    };
 }
 
 fn dtypes() -> [&'static Dtype; 15] {
@@ -189,7 +237,7 @@ fn binary_forms_reach_their_methods_on_every_dtype() {
                         Err(error) => {
                             assert_eq!(
                                 message,
-                                Some(format!("{:?}: {error}", error.kind())),
+                                Some(format!("{:?}: {}", error.kind(), error.message())),
                                 "{label}"
                             );
                             refused += 1;
@@ -211,7 +259,7 @@ fn binary_forms_reach_their_methods_on_every_dtype() {
                         Err(error) => {
                             assert_eq!(
                                 message,
-                                Some(format!("{:?}: {error}", error.kind())),
+                                Some(format!("{:?}: {}", error.kind(), error.message())),
                                 "{label}"
                             );
                             // A failed update leaves the target as it was.
@@ -257,7 +305,7 @@ fn mixed_dtype_and_shape_failures_panic_with_the_method_message() {
                 if let Err(error) = &method {
                     assert_eq!(
                         message,
-                        Some(format!("{:?}: {error}", error.kind())),
+                        Some(format!("{:?}: {}", error.kind(), error.message())),
                         "{}",
                         forms.name
                     );
@@ -273,7 +321,7 @@ fn mixed_dtype_and_shape_failures_panic_with_the_method_message() {
                 if let Err(error) = &inplace {
                     assert_eq!(
                         message,
-                        Some(format!("{:?}: {error}", error.kind())),
+                        Some(format!("{:?}: {}", error.kind(), error.message())),
                         "{}",
                         forms.name
                     );
@@ -305,7 +353,7 @@ fn negation_and_not_forms_reach_their_methods() {
                     Err(error) => {
                         assert_eq!(
                             message,
-                            Some(format!("{:?}: {error}", error.kind())),
+                            Some(format!("{:?}: {}", error.kind(), error.message())),
                             "{name}"
                         );
                         refused += 1;
@@ -332,6 +380,111 @@ fn negation_and_not_forms_reach_their_methods() {
     assert!(panic_message(|| drop(-&bools)).is_some());
     assert_eq!((-&ints).to_vec::<i32>().unwrap(), [0, -5]);
     assert_eq!((-bytes).to_vec::<u8>().unwrap(), [0, 1]);
+}
+
+/// Runs every form in `families` with `scalar` and compares it with the method. Returns the
+/// accepted and refused counts.
+fn check_scalar_forms<S: Copy + std::fmt::Debug>(
+    left: &Tensor,
+    scalar: S,
+    families: &[ScalarForms<S>],
+) -> (usize, usize) {
+    let (mut accepted, mut refused) = (0, 0);
+
+    for family in families {
+        let label = format!("{} {:?} {scalar:?}", family.name, left.dtype().identity());
+        let method = (family.method)(left, scalar);
+        for form in family.tensor_left.iter().chain(&family.scalar_left) {
+            let mut got = None;
+            let message = panic_message(|| got = Some(form(left, scalar)));
+            match &method {
+                Ok(expected) => {
+                    assert!(message.is_none(), "{label}: panicked");
+                    assert_eq!(signature(&got.unwrap()), signature(expected), "{label}");
+                    accepted += 1;
+                }
+                Err(error) => {
+                    assert_eq!(
+                        message,
+                        Some(format!("{:?}: {}", error.kind(), error.message())),
+                        "{label}"
+                    );
+                    refused += 1;
+                }
+            }
+        }
+    }
+
+    (accepted, refused)
+}
+
+#[test]
+fn scalar_forms_reach_their_methods_on_every_dtype() {
+    let (mut accepted, mut refused) = (0usize, 0usize);
+    let mut count = |(more_accepted, more_refused): (usize, usize)| {
+        accepted += more_accepted;
+        refused += more_refused;
+    };
+
+    for dtype in dtypes() {
+        let left = operand(&[1.0, 2.0, 3.0, 0.0], &[2, 2], dtype);
+        count(check_scalar_forms(&left, -1.5f64, &scalar_forms!(f64)));
+        count(check_scalar_forms(&left, 0.1f64, &scalar_forms!(f64)));
+        count(check_scalar_forms(&left, 3i64, &scalar_forms!(i64)));
+        count(check_scalar_forms(&left, -2i64, &scalar_forms!(i64)));
+        count(check_scalar_forms(&left, true, &scalar_forms!(bool)));
+    }
+
+    // 15 dtypes x 5 scalars x 14 forms. Sub with Bool and Rem on complex are refused.
+    assert_eq!(accepted + refused, 15 * 5 * 14);
+    assert!(accepted > 900 && refused > 50, "{accepted} {refused}");
+}
+
+#[test]
+fn literal_scalars_infer_their_types() {
+    let x = Tensor::from_slice(&[1.0f64, -3.0]).unwrap();
+    let signature_of = |result: Result<Tensor, TensorError>| signature(&result.unwrap());
+
+    // One impl per literal kind: an unsuffixed float is f64 and an unsuffixed integer is i64, so
+    // the result's type is known in a method call. 0.1 differs from 0.1f32 widened.
+    assert_eq!(signature(&(&x * 0.1)), signature_of(x.mul_scalar(0.1f64)));
+    assert_ne!(signature(&(&x * 0.1)), signature_of(x.mul_scalar(0.1f32)));
+    assert_eq!((&x * 0.5).to_vec::<f64>().unwrap(), [0.5, -1.5]);
+    assert_eq!((0.5 * &x).to_vec::<f64>().unwrap(), [0.5, -1.5]);
+    assert_eq!((0.5 + &x).to_vec::<f64>().unwrap(), [1.5, -2.5]);
+    assert_eq!((&x / 0.5).to_vec::<f64>().unwrap(), [2.0, -6.0]);
+    let sum = (&x + 2).sum().unwrap();
+    assert_eq!(sum.to_vec::<f64>().unwrap(), [2.0]);
+    let scaled = &x * 0.5;
+    assert_eq!(scaled.dtype().identity(), x.dtype().identity());
+
+    // Integer literals keep an integer dtype.
+    let counts = Tensor::from_slice(&[4i16, -7]).unwrap();
+    assert_eq!((&counts + 1).to_vec::<i16>().unwrap(), [5, -6]);
+    assert_eq!((2 * &counts).to_vec::<i16>().unwrap(), [8, -14]);
+    assert_eq!((&counts % 3).to_vec::<i16>().unwrap(), [1, 2]);
+
+    // f32 and i32 values widen exactly; by-value receivers and a nested optimizer-style step.
+    let (single, int) = (2.0f32, 1i32);
+    assert_eq!(
+        (x.clone() * f64::from(single)).to_vec::<f64>().unwrap(),
+        [2.0, -6.0]
+    );
+    assert_eq!(
+        (counts.clone() - i64::from(int)).to_vec::<i16>().unwrap(),
+        [3, -8]
+    );
+    let (parameter, gradient, learning_rate) = (x.clone(), x.clone(), 0.5);
+    let stepped = &parameter - &(&gradient * learning_rate);
+    assert_eq!(stepped.to_vec::<f64>().unwrap(), [0.5, -1.5]);
+
+    // `x - true` compiles and panics with the method's refusal of a Bool operand.
+    let error = x.sub_scalar(true).unwrap_err();
+    let message = panic_message(|| drop(x.clone() - true));
+    assert_eq!(
+        message,
+        Some(format!("{:?}: {}", error.kind(), error.message()))
+    );
 }
 
 /// The gradient of `mean(form(leaf, other))` with respect to `leaf` and `other`.
@@ -389,7 +542,10 @@ fn assignment_on_a_gradient_leaf_panics_and_keeps_the_leaf() {
     let error = staged.add_(&other).unwrap_err();
 
     let message = panic_message(|| leaf += &other);
-    assert_eq!(message, Some(format!("{:?}: {error}", error.kind())));
+    assert_eq!(
+        message,
+        Some(format!("{:?}: {}", error.kind(), error.message()))
+    );
     let message = panic_message(|| leaf *= other.clone());
     assert!(message.is_some());
     assert_eq!(leaf.to_vec::<f32>().unwrap(), [1.0, 2.0]);
