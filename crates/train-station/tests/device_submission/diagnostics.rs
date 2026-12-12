@@ -69,8 +69,9 @@ fn assert_error(error: TensorError, expected: (ErrorKind, &str), requested: &str
         .expect("requested devices in diagnostic");
 
     assert!(requested_devices.contains(requested), "{error}");
-    assert!(available.contains("name: \"cpu\""), "{error}");
-    assert!(available.contains("context: \"host\""), "{error}");
+    // The CPU has a unique name and prints short; the two controlled devices share a name, so
+    // each prints every field.
+    assert!(available.starts_with("[cpu, "), "{error}");
 
     for context in ["first", "second"] {
         assert!(
@@ -203,7 +204,7 @@ fn cpu_selection_failure_keeps_classification_and_successful_work_still_executes
         assert_error(
             unsupported.eval().err().unwrap(),
             (ErrorKind::Catalog, "operation controlled-pair@1.0.0"),
-            "host",
+            "cpu",
         );
 
         assert_eq!(

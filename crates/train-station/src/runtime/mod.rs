@@ -31,11 +31,11 @@ pub(crate) use admission::in_cpu_worker;
 pub(crate) use builder::catalog_index;
 pub use builder::{BuiltinCpuProvider, Provider, RuntimeBuilder};
 pub use catalog::Catalog;
-pub(crate) use device::DeviceReleaseObservation;
 pub use device::{
     AllocationHandle, CPU_DEVICE, CatalogDeviceId, CpuDevice, Device, DeviceIdentity,
     DeviceInstance, DeviceMemory, MemoryDomain, MemoryKind, ReleaseConfirmation,
 };
+pub(crate) use device::{DeviceLabel, DeviceReleaseObservation};
 pub use executor::{
     AdmissionPriority, AdmissionRequest, ClientId, CpuExecutor, ExecutionGrant, ScopedNumeric,
     TeamGrant,

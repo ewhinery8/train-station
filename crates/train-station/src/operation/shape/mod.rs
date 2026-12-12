@@ -219,7 +219,10 @@ pub(crate) fn fill_broadcast_shapes(
             *axis = broadcast_dim(*axis, extent).map_err(|error| {
                 TensorError::new(
                     error.kind(),
-                    format!("broadcast_shapes(): shapes {shapes:?} are not broadcastable; {error}"),
+                    format!(
+                        "broadcast_shapes(): shapes {shapes:?} are not broadcastable; {}",
+                        error.message()
+                    ),
                 )
             })?;
         }

@@ -11,7 +11,8 @@ use crate::runtime::DeviceInstance;
 /// Handle to an n-dimensional array with a dtype, a device and optional gradient history.
 ///
 /// Cloning is cheap and shares the underlying value. Constructors place the tensor on the
-/// runtime's default device; value constructors default to F32, and
+/// runtime's default device. Fill constructors such as [`Self::zeros`] default to F32; slice
+/// and scalar constructors take the element type of their values, and
 /// [`Self::from_bool_slice`] builds a Boolean tensor.
 ///
 /// # Deferred execution
@@ -47,12 +48,13 @@ use crate::runtime::DeviceInstance;
 ///
 /// # Formatting
 ///
-/// `Debug` and `Display` show metadata and up to twelve logical host values; larger tensors
-/// show the first and last three. Formatting never evaluates pending work, initializes empty
-/// storage, transfers device data or allocates an element buffer from the pool. Pending
-/// values, device values and encodings other than the built-in dtypes are shown as metadata
-/// only. Call [`Self::eval`] first to see a deferred host result's values, or [`Self::item`]
-/// to read a one-element result with error propagation.
+/// `Display` prints `tensor([[1.0, 2.0], [3.0, 4.0]], dtype=f32)` like PyTorch: values nested
+/// by shape, summarized above 1000 elements, then `device=` off the CPU and
+/// `requires_grad=true` when tracking gradients. `Debug` adds the shape, device and gradient
+/// state. Printing a deferred host result realizes it, as any first observation may; a
+/// realization failure prints `<error: kind>` and is still returned by the next observation.
+/// Device values are not copied back and print as a placeholder. The `Display` impl documents
+/// the full format.
 ///
 /// # Panics
 ///

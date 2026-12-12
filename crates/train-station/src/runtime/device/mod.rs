@@ -7,6 +7,8 @@ pub use cpu::CpuDevice;
 pub(crate) use memory::DeviceReleaseObservation;
 pub use memory::{AllocationHandle, Device, DeviceMemory, MemoryKind, ReleaseConfirmation};
 
+use std::fmt;
+
 use crate::dtype::{CatalogToken, same_text};
 use crate::runtime::Catalog;
 use crate::{Layout, OperationIdentity, TensorError, TensorSpec};
@@ -27,11 +29,15 @@ impl Catalog {
             operation.version,
         );
 
+        let mut shown: Vec<DeviceIdentity> = inputs.iter().map(|input| input.device).collect();
+        shown.extend(self.devices().iter().map(|device| device.identity()));
+
         for (index, input) in inputs.iter().enumerate() {
             if index != 0 {
                 message.push_str(", ");
             }
-            write!(message, "{:?}", input.device).expect("String formatting is infallible");
+            write!(message, "{}", DeviceLabel::new(input.device, &shown))
+                .expect("String formatting is infallible");
         }
 
         message.push_str("]; available devices (registered): [");
@@ -39,7 +45,8 @@ impl Catalog {
             if index != 0 {
                 message.push_str(", ");
             }
-            write!(message, "{:?}", device.identity()).expect("String formatting is infallible");
+            write!(message, "{}", DeviceLabel::new(device.identity(), &shown))
+                .expect("String formatting is infallible");
         }
 
         message.push(']');
@@ -177,6 +184,49 @@ impl DeviceIdentity {
     }
 }
 
+/// Prints the short device name: the backend name, followed by `:<context instance>` when the
+/// instance is nonzero (`cpu`, `cuda:1`). `{:?}` prints every field.
+impl fmt::Display for DeviceIdentity {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name)?;
+        if self.context_instance != 0 {
+            write!(formatter, ":{}", self.context_instance)?;
+        }
+
+        Ok(())
+    }
+}
+
+/// A device for an error message: its short name, or every field when another device in the
+/// same message has the same short name but a different identity.
+pub(crate) struct DeviceLabel<'a> {
+    identity: DeviceIdentity,
+    shown: &'a [DeviceIdentity],
+}
+
+impl<'a> DeviceLabel<'a> {
+    /// Labels `identity` among the devices `shown` in the same message.
+    #[inline]
+    pub(crate) const fn new(identity: DeviceIdentity, shown: &'a [DeviceIdentity]) -> Self {
+        Self { identity, shown }
+    }
+}
+
+impl fmt::Display for DeviceLabel<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let is_ambiguous = self.shown.iter().any(|other| {
+            *other != self.identity
+                && other.name == self.identity.name
+                && other.context_instance == self.identity.context_instance
+        });
+        if is_ambiguous {
+            return write!(formatter, "{:?}", self.identity);
+        }
+
+        write!(formatter, "{}", self.identity)
+    }
+}
+
 /// Index of a device within one catalog; it is only meaningful together with the issuing
 /// catalog.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -273,6 +323,13 @@ impl DeviceInstance {
     #[inline]
     pub const fn memory_domain(self) -> MemoryDomain {
         self.identity.memory_domain
+    }
+}
+
+/// Prints the identity's short name, as [`DeviceIdentity`]'s `Display` does.
+impl fmt::Display for DeviceInstance {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.identity, formatter)
     }
 }
 

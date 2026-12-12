@@ -76,8 +76,10 @@ an `io` round trip, a CUDA probe and build-time versus detected CPU features. Ru
 ## Tensors
 
 - **Create:** `Tensor::scalar`, `from_slice`, `from_iter(values, &shape)`, `arange`, `linspace`,
-  `zeros`, `ones`, `full`. Floats default to F32 on the CPU; an integer slice gives an integer
-  dtype. `shape()`, `rank()`, `numel()` and `dtype()` are free.
+  `zeros`, `ones`, `full`. `zeros`, `ones`, `full` and `linspace` give F32; the others take
+  the element type of their values. An unsuffixed float literal is `f64` in Rust, so
+  `from_slice(&[1.0, 2.0])` and `scalar(2.0)` are F64: write `1.0f32` for F32. An integer slice
+  gives an integer dtype. `shape()`, `rank()`, `numel()` and `dtype()` are free.
 - **Views share data; updates do not write through.** `transpose`, `select`, `narrow`, `reshape`
   read the same storage. An in-place method such as `view.add_scalar_(100.0)` rebinds only that
   handle, so the base is unchanged. A Tensor value is an immutable snapshot.

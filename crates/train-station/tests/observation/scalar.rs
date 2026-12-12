@@ -20,70 +20,74 @@ fn rank_zero_formats_values_metadata_and_gradient_state() {
         loss: Tensor::scalar(2.5f32).unwrap().requires_grad(true).unwrap(),
     };
     let debug = format!("{model:?}");
-    for expected in [
-        "shape: []",
-        "dtype: f32",
-        "name: \"cpu\"",
-        "tracks_grad: true",
-        "is_leaf: true",
-        "values: 2.5",
-    ] {
-        assert!(debug.contains(expected), "{debug}");
-    }
+    assert_eq!(
+        debug,
+        "Model { loss: tensor(2.5, shape=[], dtype=f32, device=cpu, requires_grad=true, \
+         is_leaf=true) }"
+    );
 
-    let display = model.loss.to_string();
-    assert!(display.starts_with("2.5 (shape: []"), "{display}");
-    assert!(!display.contains('\n'));
-    assert!(format!("{:#}", model.loss).starts_with("2.5 (shape: []"));
+    assert_eq!(
+        model.loss.to_string(),
+        "tensor(2.5, dtype=f32, requires_grad=true)"
+    );
+    assert_eq!(format!("{:#}", model.loss), model.loss.to_string());
 
     let error = Tensor::from_iter([1.0f32], &[2]).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Shape);
 }
 
 #[test]
-fn empty_values_and_large_previews_are_bounded() {
+fn values_nest_by_shape_and_large_tensors_are_summarized() {
+    let matrix = Tensor::from_iter(0i32..6, &[2, 3]).unwrap();
+    assert_eq!(
+        matrix.to_string(),
+        "tensor([[0, 1, 2], [3, 4, 5]], dtype=i32)"
+    );
+
     let empty = Tensor::from_iter(std::iter::empty::<f32>(), &[0, 3]).unwrap();
-    assert!(format!("{empty:?}").contains("values: []"));
-    assert!(empty.to_string().starts_with("[] (shape: [0, 3]"));
+    assert_eq!(empty.to_string(), "tensor([], shape=[0, 3], dtype=f32)");
+    assert!(format!("{empty:?}").starts_with("tensor([], shape=[0, 3], dtype=f32"));
 
-    let boundary = Tensor::from_iter(0i32..12, &[12]).unwrap();
-    assert!(
-        boundary
-            .to_string()
-            .starts_with("[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] (")
-    );
+    let boundary = Tensor::from_iter(0i32..1000, &[1000]).unwrap();
+    assert!(boundary.to_string().contains("997, 998, 999], dtype=i32)"));
 
-    let large = Tensor::from_iter(0i32..100, &[100]).unwrap();
-    let display = large.to_string();
-    assert!(
-        display.starts_with("[0, 1, 2, ..., 97, 98, 99] ("),
-        "{display}"
+    let large = Tensor::from_iter(0i32..1001, &[1001]).unwrap();
+    assert_eq!(
+        large.to_string(),
+        "tensor([0, 1, 2, ..., 998, 999, 1000], dtype=i32)"
     );
-    assert!(format!("{large:?}").contains("values: [0, 1, 2, ..., 97, 98, 99]"));
-    assert!(display.len() < 512);
 
     // Logical size need not fit a native result Vec; formatting reads only six values.
     let length = isize::MAX as usize / size_of::<f32>() + 1;
     let expanded = Tensor::scalar(7.0f32).unwrap().expand(&[length]).unwrap();
-    assert!(
-        expanded
-            .to_string()
-            .starts_with("[7.0, 7.0, 7.0, ..., 7.0, 7.0, 7.0] (")
+    assert_eq!(
+        expanded.to_string(),
+        "tensor([7.0, 7.0, 7.0, ..., 7.0, 7.0, 7.0], dtype=f32)"
     );
 }
 
 #[test]
-fn strided_values_and_truncated_tails_follow_logical_order() {
+fn strided_values_and_summaries_follow_logical_order() {
     let matrix = Tensor::from_iter(0i32..6, &[2, 3]).unwrap();
     let transpose = matrix.transpose(0, 1).unwrap();
-    assert!(transpose.to_string().starts_with("[0, 3, 1, 4, 2, 5] ("));
+    assert_eq!(
+        transpose.to_string(),
+        "tensor([[0, 3], [1, 4], [2, 5]], dtype=i32)"
+    );
 
-    let large = Tensor::from_iter(0i32..100, &[10, 10]).unwrap();
-    let transpose = large.transpose(0, 1).unwrap();
+    let large = Tensor::from_iter(0i32..2000, &[40, 50]).unwrap();
+    let display = large.transpose(0, 1).unwrap().to_string();
     assert!(
-        transpose
-            .to_string()
-            .starts_with("[0, 10, 20, ..., 79, 89, 99] (")
+        display.starts_with("tensor([[0, 50, 100, ..., 1850, 1900, 1950], [1, 51, 101, "),
+        "{display}"
+    );
+    assert!(
+        display.contains("[2, 52, 102, ..., 1852, 1902, 1952], ..., [47, 97, 147, "),
+        "{display}"
+    );
+    assert!(
+        display.ends_with("[49, 99, 149, ..., 1899, 1949, 1999]], dtype=i32)"),
+        "{display}"
     );
 }
 
@@ -91,8 +95,14 @@ fn assert_native_observation<T: Element + PartialEq + std::fmt::Debug>(value: T,
     let tensor = Tensor::scalar(value).unwrap();
     assert_eq!(tensor.item::<T>().unwrap(), value);
     let debug = format!("{tensor:?}");
-    assert!(debug.contains(&format!("values: {expected}")), "{debug}");
-    assert!(tensor.to_string().starts_with(&format!("{expected} (")));
+    assert!(
+        debug.starts_with(&format!("tensor({expected}, shape=[]")),
+        "{debug}"
+    );
+    assert_eq!(
+        tensor.to_string(),
+        format!("tensor({expected}, dtype={})", tensor.dtype().name())
+    );
 }
 
 #[test]
@@ -100,9 +110,13 @@ fn every_builtin_dtype_has_readable_values_and_exact_items() {
     assert_native_observation(Bool::from_bool(true), "true");
     assert_native_observation(Bool::from_bool(false), "false");
     assert_native_observation(F16::from_f32(1.5), "1.5");
+    assert_native_observation(F16::from_f32(0.1), "0.1");
     assert_native_observation(Bf16::from_f32(-2.5), "-2.5");
+    assert_native_observation(Bf16::from_f32(0.3), "0.3");
     assert_native_observation(3.25f32, "3.25");
+    assert_native_observation(1.0f32, "1.0");
     assert_native_observation(-4.5f64, "-4.5");
+    assert_native_observation(0.1f64, "0.1");
     assert_native_observation(-8i8, "-8");
     assert_native_observation(-16i16, "-16");
     assert_native_observation(-32i32, "-32");
@@ -113,12 +127,15 @@ fn every_builtin_dtype_has_readable_values_and_exact_items() {
     assert_native_observation(32u32, "32");
     assert_native_observation(u64::MAX, "18446744073709551615");
     assert_native_observation(u128::MAX, "340282366920938463463374607431768211455");
-    assert_native_observation(C64::new(1.0, -2.0), "C64 { re: 1.0, im: -2.0 }");
-    assert_native_observation(C128::new(3.0, -4.0), "C128 { re: 3.0, im: -4.0 }");
+    assert_native_observation(C64::new(1.0, -2.0), "1.0-2.0j");
+    assert_native_observation(C128::new(3.0, 4.0), "3.0+4.0j");
+
+    let precise = Tensor::from_slice(&[1.0f32, 2.0 / 3.0]).unwrap();
+    assert_eq!(format!("{precise:.3}"), "tensor([1.000, 0.667], dtype=f32)");
 }
 
 #[test]
-fn formatting_does_not_realize_pending_or_uninitialized_values_or_use_the_pool() {
+fn formatting_realizes_pending_host_values_like_an_observation() {
     let runtime = Runtime::builder()
         .install(BuiltinCpuProvider)
         .unwrap()
@@ -127,18 +144,24 @@ fn formatting_does_not_realize_pending_or_uninitialized_values_or_use_the_pool()
     runtime.enter(|| {
         let pending = Tensor::scalar(3.0f32).unwrap().square().unwrap();
         let uninitialized = Tensor::empty(&[4]).unwrap();
-        let before = runtime.memory_stats();
-        assert!(format!("{pending:?}").contains("values: pending"));
-        assert!(pending.to_string().starts_with("pending ("));
-        assert!(format!("{uninitialized:?}").contains("values: pending"));
-        assert!(uninitialized.to_string().starts_with("pending ("));
-        assert_eq!(runtime.memory_stats(), before);
-
+        assert_eq!(pending.to_string(), "tensor(9.0, dtype=f32)");
+        assert_eq!(
+            format!("{uninitialized:?}"),
+            "tensor([0.0, 0.0, 0.0, 0.0], shape=[4], dtype=f32, device=cpu, \
+             requires_grad=false, is_leaf=true)"
+        );
         assert_eq!(pending.item::<f32>().unwrap(), 9.0);
-        let before = runtime.memory_stats();
-        assert!(format!("{pending:?}").contains("values: 9.0"));
-        assert!(pending.to_string().starts_with("9.0 ("));
-        assert_eq!(runtime.memory_stats(), before);
+
+        // A content failure prints its kind and is still returned to the next observation.
+        let dividend = Tensor::from_slice(&[1i32]).unwrap();
+        let failed = dividend
+            .div_floor(&Tensor::from_slice(&[0i32]).unwrap())
+            .expect("content failure is deferred");
+        assert_eq!(failed.to_string(), "tensor(<error: execution>, dtype=i32)");
+        assert_eq!(
+            failed.to_vec::<i32>().unwrap_err().kind(),
+            ErrorKind::Execution
+        );
     });
 }
 
@@ -172,9 +195,11 @@ fn item_rejects_non_singletons_and_wrong_dtypes_before_realization() {
         assert_eq!(tensor.item::<f32>().unwrap_err().kind(), ErrorKind::Shape);
     }
 
+    let runtime = train_station::default_runtime().unwrap();
     let pending = Tensor::scalar(2.0f32).unwrap().square().unwrap();
+    let before = runtime.memory_stats();
     assert_eq!(pending.item::<f64>().unwrap_err().kind(), ErrorKind::Dtype);
-    assert!(pending.to_string().starts_with("pending ("));
+    assert_eq!(runtime.memory_stats(), before, "no realization");
     assert_eq!(pending.item::<f32>().unwrap(), 4.0);
 }
 
@@ -291,15 +316,16 @@ fn device_formatting_is_metadata_only_and_never_reads_back() {
         let pending = Tensor::empty_with(&[1], options).unwrap();
         let before = runtime.memory_stats();
 
-        for text in [
-            format!("{tensor:?}"),
-            tensor.to_string(),
-            format!("{pending:?}"),
-            pending.to_string(),
-        ] {
-            assert!(text.contains("<device values>"), "{text}");
-            assert!(text.contains("observation-device"), "{text}");
-            assert!(text.contains("shape: [1]"), "{text}");
+        for text in [tensor.to_string(), pending.to_string()] {
+            assert_eq!(
+                text,
+                "tensor(<device values: copy to the CPU to print>, dtype=f32, \
+                 device=observation-device)"
+            );
+        }
+        for text in [format!("{tensor:?}"), format!("{pending:?}")] {
+            assert!(text.contains("shape=[1]"), "{text}");
+            assert!(text.contains("device=observation-device"), "{text}");
         }
 
         assert_eq!(runtime.memory_stats(), before);

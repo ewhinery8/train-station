@@ -208,7 +208,7 @@ fn configuration_construction_rejects_an_injected_lane_width() {
 
     let error = KernelConfiguration::try_new(parts).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::Catalog);
-    assert_eq!(error.to_string(), "lane width does not match the isa");
+    assert_eq!(error.message(), "lane width does not match the isa");
 
     let runtime = Runtime::builder()
         .install(BuiltinCpuProvider)

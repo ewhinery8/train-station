@@ -6,8 +6,9 @@ use std::fmt::{Display, Formatter};
 /// Error returned by fallible tensor operations, with an [`ErrorKind`] and a diagnostic message.
 ///
 /// It owns its message and keeps no tensor or runtime alive, so it is `Send + Sync` and can
-/// be returned across threads. [`Display`] prints the message; match on [`Self::kind`] to
-/// handle a class of failures.
+/// be returned across threads. [`Display`] prints `<kind> error: <message>`, for example
+/// `shape error: add(): ...`; [`Self::message`] is the message alone. Match on [`Self::kind`]
+/// to handle a class of failures.
 #[derive(Clone, Debug)]
 pub struct TensorError {
     kind: ErrorKind,
@@ -78,7 +79,7 @@ impl TensorError {
 
 impl Display for TensorError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str(&self.message)
+        write!(formatter, "{} error: {}", self.kind, self.message)
     }
 }
 
@@ -143,6 +144,31 @@ pub enum ErrorKind {
     /// A [`Transfer`](crate::Transfer) was refused: the tensor tracks gradients, or the
     /// destination runtime lacks its dtype or device.
     Transfer,
+}
+
+impl ErrorKind {
+    /// Lowercase name of the classification, as [`Display`] prints it (for example `"shape"`).
+    #[inline]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Shape => "shape",
+            Self::Dtype => "dtype",
+            Self::Device => "device",
+            Self::Layout => "layout",
+            Self::Allocation => "allocation",
+            Self::Execution => "execution",
+            Self::Gradient => "gradient",
+            Self::Catalog => "catalog",
+            Self::Index => "index",
+            Self::Transfer => "transfer",
+        }
+    }
+}
+
+impl Display for ErrorKind {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
 }
 
 const fn assert_send_sync<T: Send + Sync>() {}

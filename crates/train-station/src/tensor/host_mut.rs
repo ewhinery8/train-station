@@ -149,10 +149,15 @@ fn prepare_host_native<T: Element>(tensor: &Tensor) -> Result<(), TensorError> {
     }
 
     let dtype = tensor.dtype();
-    if dtype != T::descriptor() {
+    let requested = T::descriptor();
+    if dtype != requested {
         return Err(TensorError::new(
             ErrorKind::Dtype,
-            "element type does not match tensor dtype",
+            format!(
+                "tensor is {}, requested {}; write it with the matching element type",
+                dtype.name(),
+                requested.name()
+            ),
         ));
     }
     if !dtype.caps().host_native {

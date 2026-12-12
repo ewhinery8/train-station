@@ -111,8 +111,13 @@ pub struct BuiltinCpuProvider;
 
 impl Runtime {
     /// Starts a builder with an empty catalog and default execution, memory and numerical
-    /// policies. Install at least [`BuiltinCpuProvider`] before [`RuntimeBuilder::build`] to
-    /// get the standard CPU operations.
+    /// policies.
+    ///
+    /// Install at least one provider, normally [`BuiltinCpuProvider`] for the CPU dtypes,
+    /// device and operations, before [`RuntimeBuilder::build`]: `build` refuses a catalog
+    /// with nothing installed. Without a builder, tensor constructors use
+    /// [`default_runtime`](crate::default_runtime), a [`BuiltinCpuProvider`] runtime with
+    /// default policies.
     pub fn builder() -> RuntimeBuilder {
         RuntimeBuilder {
             token: CatalogToken::next(),
@@ -418,15 +423,17 @@ impl RuntimeBuilder {
     ///
     /// # Errors
     ///
-    /// - [`ErrorKind::Catalog`] if an installed provider needs library helpers that the CPU
-    ///   client forbids, the tuning policy is inconsistent, the dependency, promotion, cast or
-    ///   kernel tables are invalid, or the CPU client cannot be registered.
+    /// - [`ErrorKind::Catalog`] if nothing was installed (call
+    ///   `.install(BuiltinCpuProvider)` first), an installed provider needs library helpers that
+    ///   the CPU client forbids, the tuning policy is inconsistent, the dependency, promotion,
+    ///   cast or kernel tables are invalid, or the CPU client cannot be registered.
     /// - [`ErrorKind::Device`] if the default device is not an installed backend.
     /// - [`ErrorKind::Allocation`] if the requested host allocator is unsupported on this target.
     pub fn build(mut self) -> Result<Runtime, TensorError> {
         let host_allocator = self.validate()?;
         let tuning = self.tuning_state();
         self.validate_tables()?;
+        self.validate_nonempty()?;
         let catalog = Arc::new(self.freeze_catalog(CpuFeatures::detect())?);
         let registration = register_client(self.cpu_executor, self.cpu_execution)?;
 
@@ -476,6 +483,24 @@ impl RuntimeBuilder {
     fn validate_tables(&self) -> Result<(), TensorError> {
         validate_dependencies(self)?;
         validate_promotions(&self.promotions, &self.casts, &self.dtypes)
+    }
+
+    /// Refuses a catalog with nothing installed, whose every tensor call would fail.
+    fn validate_nonempty(&self) -> Result<(), TensorError> {
+        let is_empty = self.dtypes.is_empty()
+            && self.devices.is_empty()
+            && self.operations.is_empty()
+            && self.kernels.is_empty()
+            && self.lowerings.is_empty()
+            && self.generators.is_empty();
+        if is_empty {
+            return Err(TensorError::catalog(
+                "runtime catalog is empty: no dtype or device is installed; \
+                 call `.install(BuiltinCpuProvider)` before `.build()`",
+            ));
+        }
+
+        Ok(())
     }
 
     /// Freezes the installed descriptors into the immutable catalog, leaving the runtime-wide

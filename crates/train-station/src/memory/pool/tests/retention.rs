@@ -5,7 +5,7 @@ use super::super::siding::{READY_SLOTS, SLOTS_PER_OPPORTUNITY, retention_floor};
 use super::super::{AllocationRequest, MAINTENANCE_STRIDE, Pool};
 use crate::memory::pool::tests::support::*;
 use crate::memory::{Allocation, MemoryPolicy, MemoryStats};
-use crate::runtime::Runtime;
+use crate::runtime::{BuiltinCpuProvider, Runtime};
 
 #[test]
 fn retention_floor_saturates_and_slot_table_is_finite() {
@@ -141,6 +141,8 @@ fn idle_trim_returns_retired_charge_and_forks_share_it() {
 
     let runtime = Runtime::builder()
         .memory_policy(MemoryPolicy::bounded(charge * 8, charge * 4).expect("policy"))
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
         .build()
         .expect("runtime");
 

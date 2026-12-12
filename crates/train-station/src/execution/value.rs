@@ -347,6 +347,20 @@ impl Value {
         matches!(*self.storage.borrow(), StorageState::InTheClear(_))
     }
 
+    /// Whether this value's own initialization or execution is running, so observing it now
+    /// would reenter its realization (which poisons the value).
+    pub(crate) fn is_realizing(&self) -> bool {
+        let is_initializing = self.storage.try_borrow().map_or(true, |storage| {
+            matches!(*storage, StorageState::Initializing)
+        });
+
+        is_initializing
+            || self
+                .execution
+                .as_ref()
+                .is_some_and(|execution| execution.state.get() == ExecState::Working)
+    }
+
     pub(super) fn ready_lease(&self) -> Option<StorageLease> {
         let mut storage = self.storage.borrow_mut();
         match &mut *storage {

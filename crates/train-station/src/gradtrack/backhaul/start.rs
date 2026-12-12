@@ -6,7 +6,7 @@ use crate::gradtrack::backhaul::{AirBrake, Backhaul, check_leaf};
 use crate::gradtrack::graph::TrackRef;
 use crate::gradtrack::sparse::sum_existing;
 use crate::gradtrack::{BackwardOptions, dark_territory};
-use crate::runtime::Runtime;
+use crate::runtime::{DeviceLabel, Runtime};
 use crate::tensor::Tensor;
 
 pub(crate) fn run(output: &Tensor, options: BackwardOptions) -> Result<(), TensorError> {
@@ -120,12 +120,13 @@ pub(super) fn prepare_seed(output: &Tensor, seed: Option<&Tensor>) -> Result<Ten
             }
 
             if seed.device().identity() != output.device().identity() {
+                let devices = [seed.device().identity(), output.device().identity()];
                 return Err(TensorError::new(
                     ErrorKind::Device,
                     format!(
-                        "backward(): seed device {:?} does not match output device {:?}; devices must match",
-                        seed.device().identity(),
-                        output.device().identity()
+                        "backward(): seed device {} does not match output device {}; devices must match",
+                        DeviceLabel::new(devices[0], &devices),
+                        DeviceLabel::new(devices[1], &devices)
                     ),
                 ));
             }

@@ -3,7 +3,7 @@ use std::thread;
 use crate::error::ErrorKind;
 use crate::memory::pool::tests::support::*;
 use crate::memory::{Allocation, MemoryPolicy, MemoryStats};
-use crate::runtime::Runtime;
+use crate::runtime::{BuiltinCpuProvider, Runtime};
 
 #[test]
 fn eviction_frees_incompatible_cache_before_rejecting() {
@@ -368,7 +368,11 @@ fn touch_pages(allocation: &mut Allocation, bytes: usize) {
 
 #[test]
 fn runtime_installs_policy_and_forks_share_stats() {
-    let runtime = Runtime::builder().build().expect("default runtime");
+    let runtime = Runtime::builder()
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
+        .build()
+        .expect("default runtime");
     assert_eq!(
         runtime.pool().backing_limit(),
         MemoryPolicy::DEFAULT.backing_limit()
@@ -387,6 +391,8 @@ fn runtime_installs_policy_and_forks_share_stats() {
 
     let tight = Runtime::builder()
         .memory_policy(MemoryPolicy::bounded(64, 0).expect("override"))
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
         .build()
         .expect("tight runtime");
     assert_eq!(tight.pool().cache_limit(), 0);
@@ -436,6 +442,8 @@ fn live_policy_change_drains_ready_and_reports_live_excess() {
     let charge = 4096;
     let runtime = Runtime::builder()
         .memory_policy(MemoryPolicy::bounded(charge * 8, charge * 8).expect("policy"))
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
         .build()
         .expect("runtime");
     let fork = runtime.fork();
@@ -487,7 +495,11 @@ fn live_policy_change_drains_ready_and_reports_live_excess() {
 
 #[test]
 fn live_policy_change_refuses_cache_above_backing_before_any_effect() {
-    let runtime = Runtime::builder().build().expect("runtime");
+    let runtime = Runtime::builder()
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
+        .build()
+        .expect("runtime");
     assert_eq!(
         MemoryPolicy::bounded(1024, 2048)
             .expect_err("cache above backing")

@@ -160,7 +160,7 @@ impl OperationContract {
 }
 
 pub(crate) fn operation_error(error: train_station::TensorError) -> crate::ValidationError {
-    crate::ValidationError::operation(error.kind(), error.to_string())
+    crate::ValidationError::operation(error.kind(), error.message())
 }
 
 /// The setup error for an operation called with the wrong number of inputs.

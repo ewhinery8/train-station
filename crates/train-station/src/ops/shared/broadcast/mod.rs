@@ -6,7 +6,7 @@ use crate::layout::Layout;
 pub(crate) use crate::operation::shape::broadcast_dim;
 use crate::operation::shape::fill_broadcast_shapes;
 use crate::operation::{InferredOutputs, TensorSpec};
-use crate::runtime::CPU_DEVICE;
+use crate::runtime::{CPU_DEVICE, DeviceIdentity, DeviceLabel};
 
 use super::INLINE_RANK;
 use super::int::dispatch::IntLane;
@@ -113,15 +113,14 @@ fn infer_binary<const TRUE_DIVIDE: bool, const SAME_DEVICE: bool, const DIFFEREN
         return Err(TensorError::new(
             ErrorKind::Device,
             if SAME_DEVICE {
+                let shown = [left.device, right.device];
                 format!(
-                    "{name}(): devices {:?} and {:?} require operands in the same device context",
-                    left.device, right.device
+                    "{name}(): devices {} and {} require operands in the same device context",
+                    DeviceLabel::new(left.device, &shown),
+                    DeviceLabel::new(right.device, &shown)
                 )
             } else {
-                format!(
-                    "{name}(): devices {:?} and {:?} require cpu device {CPU_DEVICE:?}",
-                    left.device, right.device
-                )
+                cpu_only_message(name, &[left.device, right.device])
             },
         ));
     }
@@ -175,10 +174,7 @@ fn infer_integer_binary(
     if left.device != CPU_DEVICE || right.device != CPU_DEVICE {
         return Err(TensorError::new(
             ErrorKind::Device,
-            format!(
-                "{name}(): devices {:?} and {:?} require cpu device {CPU_DEVICE:?}",
-                left.device, right.device
-            ),
+            cpu_only_message(name, &[left.device, right.device]),
         ));
     }
 
@@ -242,10 +238,7 @@ pub(crate) fn infer_float_unary(
     if input.device != CPU_DEVICE {
         return Err(TensorError::new(
             ErrorKind::Device,
-            format!(
-                "{name}(): device {:?} requires cpu device {CPU_DEVICE:?}",
-                input.device
-            ),
+            cpu_only_message(name, &[input.device]),
         ));
     }
 
@@ -255,6 +248,23 @@ pub(crate) fn infer_float_unary(
         layout,
         CPU_DEVICE,
     )))
+}
+
+/// Refusal of operands outside the built-in CPU device, naming each operand's device.
+#[cold]
+fn cpu_only_message(name: &str, devices: &[DeviceIdentity]) -> String {
+    let mut shown = devices.to_vec();
+    shown.push(CPU_DEVICE);
+    let labels: Vec<String> = devices
+        .iter()
+        .map(|device| DeviceLabel::new(*device, &shown).to_string())
+        .collect();
+
+    format!(
+        "{name}(): operands on {}; this operation runs only on {}",
+        labels.join(" and "),
+        DeviceLabel::new(CPU_DEVICE, &shown),
+    )
 }
 
 /// Packed output layout for two numpy-style broadcastable shapes.

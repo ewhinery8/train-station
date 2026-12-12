@@ -101,7 +101,10 @@ fn every_builtin_kernel_rejects_foreign_input_and_output_specs() {
 
 #[test]
 fn missing_kernel_classifies_foreign_inputs_and_outputs_as_device_errors() {
-    let runtime = Runtime::builder().build().unwrap();
+    // A catalog without kernels: only the CPU device is registered.
+    let mut builder = Runtime::builder();
+    builder.register_device(CPU_DEVICE).unwrap();
+    let runtime = builder.build().unwrap();
     let layout = Layout::from_shape(&[1], 4).unwrap();
     let cpu = TensorSpec::new(F32_DTYPE.identity(), &layout, CPU_DEVICE);
     let foreign = TensorSpec {

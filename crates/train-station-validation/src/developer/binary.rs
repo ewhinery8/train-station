@@ -117,7 +117,7 @@ fn run(input: &Tensor, operation: u32) -> Result<Option<Tensor>, ValidationError
 
 fn import(input: &Tensor, operation: u32) -> Result<Tensor, ValidationError> {
     let runtime = default_runtime()
-        .map_err(|error| ValidationError::operation(error.kind(), error.to_string()))?;
+        .map_err(|error| ValidationError::operation(error.kind(), error.message()))?;
     let context = LoadContext::new(&runtime);
     prepared(input, |prepared| match operation {
         3 => Tensor::from_json(&prepared.json, &context),

@@ -14,9 +14,11 @@ mod empty;
 pub(crate) use empty::initialize_empty_fallback;
 
 impl Tensor {
-    /// Creates a rank-0 tensor holding `value`.
+    /// Creates a rank-0 tensor holding `value` (`torch.tensor(value)`).
     ///
-    /// The value is uploaded when the default runtime's default device is not the CPU.
+    /// The dtype is `T`'s. An unsuffixed float literal is `f64` in Rust, so `scalar(2.0)` is
+    /// F64; write `2.0_f32` for F32. The value is uploaded when the default runtime's default
+    /// device is not the CPU.
     ///
     /// # Errors
     ///
@@ -37,9 +39,12 @@ impl Tensor {
         Self::from_iter([value], &[])
     }
 
-    /// Creates a rank-1 tensor of shape `[values.len()]` copied from `values`.
+    /// Creates a rank-1 tensor of shape `[values.len()]` copied from `values`
+    /// (`torch.tensor(values)`).
     ///
-    /// The values are uploaded when the default runtime's default device is not the CPU.
+    /// The dtype is `T`'s. An unsuffixed float literal is `f64` in Rust, so
+    /// `from_slice(&[1.0, 2.0])` is F64; suffix one element (`1.0_f32`) for F32. The values are
+    /// uploaded when the default runtime's default device is not the CPU.
     ///
     /// # Errors
     ///

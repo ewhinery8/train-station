@@ -77,7 +77,7 @@ impl std::ops::Not for &Tensor {
     fn not(self) -> Tensor {
         match self.bitwise_not() {
             Ok(result) => result,
-            Err(error) => panic!("{:?}: {error}", error.kind()),
+            Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
         }
     }
 }
@@ -95,7 +95,7 @@ impl std::ops::Not for Tensor {
     fn not(self) -> Tensor {
         match self.bitwise_not() {
             Ok(result) => result,
-            Err(error) => panic!("{:?}: {error}", error.kind()),
+            Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
         }
     }
 }

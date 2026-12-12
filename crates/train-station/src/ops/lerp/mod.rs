@@ -252,10 +252,11 @@ fn prepare_inplace(
         TensorError::new(
             error.kind(),
             format!(
-                "{operation}(): target shape {:?}; end shape {:?}; weight shape {:?}; {error}",
+                "{operation}(): target shape {:?}; end shape {:?}; weight shape {:?}; {}",
                 target.shape(),
                 end.shape(),
-                weight_tensor.map(Tensor::shape)
+                weight_tensor.map(Tensor::shape),
+                error.message()
             ),
         )
     })?;

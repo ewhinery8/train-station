@@ -14,7 +14,9 @@ use crate::operation::{
     FromTensors, InferredOutputs, InvocationAttributes, Operation, OperationDescriptor,
     OutputAlias, Promotion, RankConstraint, TensorSpec,
 };
-use crate::runtime::{Catalog, DeferralPolicy, DeviceInstance, Runtime};
+use crate::runtime::{
+    Catalog, DeferralPolicy, DeviceIdentity, DeviceInstance, DeviceLabel, Runtime,
+};
 use crate::tensor::Tensor;
 
 pub(crate) fn apply_operation<O: Operation>(
@@ -73,17 +75,29 @@ pub(crate) fn describe_input_error<'a>(
     inputs: impl IntoIterator<Item = TensorSpec<&'a Layout>>,
     error: TensorError,
 ) -> TensorError {
-    let mut message = format!("{name}(): {error}");
+    let mut message = format!("{name}(): {}", error.message());
+    let inputs: Vec<TensorSpec<&Layout>> = inputs.into_iter().collect();
+    let devices: Vec<DeviceIdentity> = inputs.iter().map(|spec| spec.device).collect();
+    // Devices are named only when they can explain the failure.
+    let shows_devices =
+        error.kind() == ErrorKind::Device || devices.windows(2).any(|pair| pair[0] != pair[1]);
 
-    for (ordinal, spec) in inputs.into_iter().enumerate() {
+    for (ordinal, spec) in inputs.iter().enumerate() {
         write!(
             message,
-            "; input {ordinal}: shape {:?}, dtype {}, device {:?}",
+            "; input {ordinal}: shape {:?}, dtype {}",
             spec.shape(),
             spec.dtype.name,
-            spec.device,
         )
         .expect("writing to a String is infallible");
+        if shows_devices {
+            write!(
+                message,
+                ", device {}",
+                DeviceLabel::new(spec.device, &devices)
+            )
+            .expect("writing to a String is infallible");
+        }
     }
 
     TensorError::new(error.kind(), message)
@@ -198,7 +212,7 @@ fn mixed_runtime(runtime: &Runtime, tensors: &[&Tensor]) -> Result<(), TensorErr
         return Err(TensorError::new(
             ErrorKind::Execution,
             format!(
-                "input {ordinal} and the invocation use different runtimes; operands must share one runtime owner"
+                "input {ordinal} and the invocation use different runtimes; operands must share one runtime, so create them inside the same `runtime.enter(|| ...)` call"
             ),
         ));
     }

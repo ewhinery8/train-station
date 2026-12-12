@@ -162,7 +162,7 @@ fn a_failed_in_place_remainder_leaves_the_handle_aliases_and_gradients_unchanged
             assert_eq!(target.dtype().identity(), dtype.identity());
 
             let text = panic_text(|| target %= divisor);
-            assert_eq!(text, format!("{:?}: {message}", message.kind()));
+            assert_eq!(text, format!("{:?}: {}", message.kind(), message.message()));
             assert_eq!(bits(&target), before);
             assert_eq!(bits(&alias), before);
         }
@@ -179,7 +179,7 @@ fn a_failed_in_place_remainder_leaves_the_handle_aliases_and_gradients_unchanged
         assert_eq!(error.kind(), ErrorKind::Dtype);
         assert_eq!(
             panic_text(|| drop(&alias % &complex_divisor)),
-            format!("{:?}: {error}", error.kind())
+            format!("{:?}: {}", error.kind(), error.message())
         );
 
         // A requires-grad leaf refuses the update with its value and an empty gradient intact,

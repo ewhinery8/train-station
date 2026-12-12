@@ -64,7 +64,7 @@ fn the_builtin_catalog_rejects_an_injected_duplicate_default() {
 
     let error = super::freeze_kernels(builder.operations, builder.kernels).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::Catalog);
-    assert_eq!(error.to_string(), "ambiguous equal-priority defaults");
+    assert_eq!(error.message(), "ambiguous equal-priority defaults");
 }
 
 #[test]

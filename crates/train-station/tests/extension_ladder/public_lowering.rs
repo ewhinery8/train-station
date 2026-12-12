@@ -450,9 +450,7 @@ fn check_unreturned_effects(fusion: bool, failure: Option<&'static str>) {
                 assert_eq!(error.kind(), ErrorKind::Execution);
                 assert_eq!(
                     error.message(),
-                    format!(
-                        "ladder_effect(): {message}; input 0: shape [4], dtype f32, device {CPU_DEVICE:?}"
-                    )
+                    format!("ladder_effect(): {message}; input 0: shape [4], dtype f32")
                 );
             } else {
                 assert_eq!(values(result), [2.0, 4.0, 6.0, 8.0]);

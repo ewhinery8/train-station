@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::super::{MAINTENANCE_STRIDE, Pool};
 use crate::memory::pool::tests::support::*;
 use crate::memory::{MemoryPolicy, RetentionMode};
-use crate::runtime::Runtime;
+use crate::runtime::{BuiltinCpuProvider, Runtime};
 
 const CACHE: usize = 4096;
 
@@ -62,6 +62,8 @@ fn fixed_retention_is_still_bounded_by_the_cache_limit() {
 fn live_mode_switch_applies_to_the_shared_pool() {
     let runtime = Runtime::builder()
         .memory_policy(MemoryPolicy::bounded(1 << 20, CACHE).expect("policy"))
+        .install(BuiltinCpuProvider)
+        .expect("builtin")
         .build()
         .expect("runtime");
 

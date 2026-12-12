@@ -256,8 +256,8 @@ fn prepare_inplace(
 
     let layout = infer::output_layout((target.shape(), t1.shape(), t2.shape()), kind)
         .map_err(|error| TensorError::new(error.kind(), format!(
-            "addcmul_scaled_(): target shape {:?}; first input shape {:?}; second input shape {:?}; {error}",
-            target.shape(), t1.shape(), t2.shape()
+            "addcmul_scaled_(): target shape {:?}; first input shape {:?}; second input shape {:?}; {}",
+            target.shape(), t1.shape(), t2.shape(), error.message()
         )))?;
 
     if layout.shape() != target.shape() {

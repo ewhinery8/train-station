@@ -31,7 +31,7 @@ use super::digest::Fnv1a;
 use super::{CatalogRevision, Rigor, TuningMode, TuningPolicy};
 use crate::error::ErrorKind;
 use crate::runtime::tests::support::builtin_runtime;
-use crate::runtime::{BuiltinCpuProvider, CpuFeatures, Runtime};
+use crate::runtime::{BuiltinCpuProvider, CPU_DEVICE, CpuFeatures, Runtime};
 
 fn rejected(policy: TuningPolicy) {
     let error = policy.validate().expect_err("inconsistent policy");
@@ -176,8 +176,11 @@ fn the_catalog_revision_is_stable_and_tracks_installed_identities() {
     assert_eq!(first.fork().catalog().revision(), revision);
     assert_eq!(CatalogRevision::from_digest(revision.digest()), revision);
     assert_eq!(revision.to_string().len(), 16);
-    let empty = Runtime::builder().build().expect("empty catalog");
-    assert_ne!(empty.catalog().revision(), revision);
+    // A catalog without kernels: only the CPU device is registered.
+    let mut builder = Runtime::builder();
+    builder.register_device(CPU_DEVICE).expect("cpu device");
+    let kernelless = builder.build().expect("kernelless catalog");
+    assert_ne!(kernelless.catalog().revision(), revision);
 
     let narrow = Runtime::builder()
         .cpu_features(CpuFeatures::NONE)

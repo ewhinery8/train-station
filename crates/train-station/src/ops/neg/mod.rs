@@ -22,7 +22,7 @@ crate::unary_math! {
 fn neg_or_panic(tensor: &crate::tensor::Tensor) -> crate::tensor::Tensor {
     match tensor.neg() {
         Ok(result) => result,
-        Err(error) => panic!("{:?}: {error}", error.kind()),
+        Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
     }
 }
 

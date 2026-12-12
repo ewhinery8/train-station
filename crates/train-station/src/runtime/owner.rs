@@ -265,7 +265,9 @@ impl Runtime {
     ///
     /// Return or unwind restores the prior owner, including in nested scopes.
     /// Existing and returned tensors retain their owners and remain usable outside.
-    /// Operations mixing owners return an error; see the [configuration example](crate#configure).
+    /// Operations mixing owners return an error, so create every operand of a call inside the
+    /// same `enter`. [`Runtime::builder`] and [`RuntimeBuilder`](crate::RuntimeBuilder) show how
+    /// to configure a runtime.
     pub fn enter<T>(&self, body: impl FnOnce() -> T) -> T {
         struct Restore(Option<Runtime>);
         impl Drop for Restore {

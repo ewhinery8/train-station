@@ -5,8 +5,8 @@ use std::sync::atomic::Ordering;
 
 use crate::tensor::construct::tests::device::Backend;
 use crate::{
-    BF16_DTYPE, BOOL_DTYPE, Bool, C64_DTYPE, C128_DTYPE, ErrorKind, F16_DTYPE, F32_DTYPE,
-    F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Runtime, Tensor,
+    BF16_DTYPE, BOOL_DTYPE, Bool, BuiltinCpuProvider, C64_DTYPE, C128_DTYPE, ErrorKind, F16_DTYPE,
+    F32_DTYPE, F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Runtime, Tensor,
     TensorBuilder, TensorError, TensorOptions, U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE,
     U128_DTYPE,
 };
@@ -190,6 +190,8 @@ fn data_constructors_upload_once_without_native_fill() {
 
         // Publication uses the builder's owner even when a different runtime is current.
         let built = Runtime::builder()
+            .install(BuiltinCpuProvider)
+            .unwrap()
             .build()
             .unwrap()
             .enter(|| builder.finish())

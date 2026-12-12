@@ -113,7 +113,7 @@ impl Executable {
             if !runtime.same_owner(input.value().runtime()) {
                 return Err(TensorError::new(
                     ErrorKind::Execution,
-                    "executable operands use a different runtime",
+                    "executable operands use a different runtime; create them inside the runtime's `enter(|| ...)` call",
                 ));
             }
 

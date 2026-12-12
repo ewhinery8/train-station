@@ -158,6 +158,17 @@ pub fn fixture(name: &str) -> Vec<u8> {
     .unwrap()
 }
 
+/// A permanent `requires_grad` fixture. These live beside `binary/v1/`, whose file set the
+/// frozen serde-era golden corpus pins by digest.
+pub fn requires_grad_fixture(name: &str) -> Vec<u8> {
+    fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/binary/v1-requires-grad")
+            .join(name),
+    )
+    .unwrap()
+}
+
 pub fn open(bytes: Vec<u8>) -> Archive<Cursor<Vec<u8>>> {
     Archive::open(Cursor::new(bytes), Limits::default()).unwrap()
 }

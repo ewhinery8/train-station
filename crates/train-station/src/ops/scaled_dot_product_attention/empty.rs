@@ -44,7 +44,7 @@ pub(super) fn validate_boundary(
     {
         return Err(TensorError::new(
             ErrorKind::Execution,
-            "attention operands use different runtimes",
+            "attention operands use different runtimes; create them inside the same `runtime.enter(|| ...)` call",
         ));
     }
 

@@ -64,7 +64,7 @@ fn import(input: &Tensor, format: JsonFormat) -> Result<Tensor, ValidationError>
     })?;
 
     let runtime = default_runtime()
-        .map_err(|error| ValidationError::operation(error.kind(), error.to_string()))?;
+        .map_err(|error| ValidationError::operation(error.kind(), error.message()))?;
     Tensor::read_json(Cursor::new(document), &LoadContext::new(&runtime)).map_err(codec)
 }
 

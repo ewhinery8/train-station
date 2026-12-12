@@ -2,6 +2,7 @@
 
 use crate::error::{ErrorKind, TensorError};
 use crate::operation::{FromTensors, Operation, Promotion};
+use crate::runtime::DeviceLabel;
 use crate::tensor::{Tensor, rebind};
 
 impl Tensor {
@@ -292,16 +293,27 @@ impl Tensor {
         operation: &str,
         (source, error): (&Tensor, TensorError),
     ) -> TensorError {
+        let devices = [self.device().identity(), source.device().identity()];
+        // Devices are named only when they can explain the failure.
+        let device = |identity| {
+            if error.kind() == ErrorKind::Device || devices[0] != devices[1] {
+                format!(", device {}", DeviceLabel::new(identity, &devices))
+            } else {
+                String::new()
+            }
+        };
+
         TensorError::new(
             error.kind(),
             format!(
-                "{operation}(): target shape {:?}, dtype {}, device {:?}; source/result shape {:?}, dtype {}, device {:?}; {error}",
+                "{operation}(): target shape {:?}, dtype {}{}; source/result shape {:?}, dtype {}{}; {}",
                 self.shape(),
                 self.dtype().name(),
-                self.device().identity(),
+                device(devices[0]),
                 source.shape(),
                 source.dtype().name(),
-                source.device().identity()
+                device(devices[1]),
+                error.message()
             ),
         )
     }

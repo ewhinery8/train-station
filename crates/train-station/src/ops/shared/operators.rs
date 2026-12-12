@@ -23,7 +23,7 @@ macro_rules! binary_operators {
             fn $method(self, other: &Tensor) -> Tensor {
                 match Tensor::$call(self, other) {
                     Ok(result) => result,
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -43,7 +43,7 @@ macro_rules! binary_operators {
             fn $method(self, other: &Tensor) -> Tensor {
                 match Tensor::$call(&self, other) {
                     Ok(result) => result,
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -63,7 +63,7 @@ macro_rules! binary_operators {
             fn $method(self, other: Tensor) -> Tensor {
                 match Tensor::$call(self, &other) {
                     Ok(result) => result,
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -83,7 +83,7 @@ macro_rules! binary_operators {
             fn $method(self, other: Tensor) -> Tensor {
                 match Tensor::$call(&self, &other) {
                     Ok(result) => result,
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -103,7 +103,7 @@ macro_rules! binary_operators {
             fn $assign_method(&mut self, other: &Tensor) {
                 match Tensor::$inplace(self, other) {
                     Ok(()) => (),
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }
@@ -123,7 +123,7 @@ macro_rules! binary_operators {
             fn $assign_method(&mut self, other: Tensor) {
                 match Tensor::$inplace(self, &other) {
                     Ok(()) => (),
-                    Err(error) => panic!("{:?}: {error}", error.kind()),
+                    Err(error) => panic!("{:?}: {}", error.kind(), error.message()),
                 }
             }
         }

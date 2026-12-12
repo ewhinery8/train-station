@@ -124,10 +124,15 @@ impl Tensor {
 
     fn validate_native<T: Element>(&self) -> Result<(), TensorError> {
         let dtype = self.dtype();
-        if dtype != T::descriptor() {
+        let requested = T::descriptor();
+        if dtype != requested {
             return Err(TensorError::new(
                 ErrorKind::Dtype,
-                "element type does not match tensor dtype",
+                format!(
+                    "tensor is {}, requested {}; read it with the matching element type or cast() it first",
+                    dtype.name(),
+                    requested.name()
+                ),
             ));
         }
         if !dtype.caps().host_native {

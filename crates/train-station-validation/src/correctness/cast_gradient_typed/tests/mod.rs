@@ -44,7 +44,7 @@ fn failure(error: &ValidationError) -> WorkerOutcome {
 }
 
 fn refusal(error: train_station::TensorError) -> WorkerOutcome {
-    failure(&ValidationError::operation(error.kind(), error.to_string()))
+    failure(&ValidationError::operation(error.kind(), error.message()))
 }
 
 /// The cotangent tensor a candidate worker builds from the request's wire bytes.

@@ -484,6 +484,8 @@ fn explicit_runtime_builder_uploads_to_default_device_and_preserves_owner() {
     // The builder requires an explicit upload on finish, using its owner even
     // when another runtime is current. A rejected upload cannot publish host data.
     let failure = Runtime::builder()
+        .install(BuiltinCpuProvider)
+        .unwrap()
         .build()
         .unwrap()
         .enter(|| output.finish())

@@ -191,7 +191,12 @@ fn device_mul_declined_domains_keep_the_call_naming_diagnostic_without_host_acce
             .unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Device);
         assert!(error.message().contains("operation mul@1.0.0"), "{error}");
-        assert!(error.message().contains("first"), "{error}");
+        assert!(
+            error
+                .message()
+                .contains("requested devices: [controlled-device, controlled-device]"),
+            "{error}"
+        );
 
         // A broadcast the kernel does not implement is declined the same way.
         let other = Tensor::ones(&[2, 1]).unwrap().to_device(&device).unwrap();

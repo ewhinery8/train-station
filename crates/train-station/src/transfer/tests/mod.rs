@@ -290,7 +290,9 @@ fn checked_shared_owners_keep_resources_and_join_the_default_scheduler() {
 
 #[test]
 fn shared_owner_requires_a_registered_host_domain() {
-    let source = Runtime::builder().build().unwrap();
+    let mut builder = Runtime::builder();
+    builder.register_dtype(F32_DTYPE).unwrap();
+    let source = builder.build().unwrap();
     assert_eq!(
         Runtime::from_shared(
             Arc::clone(source.catalog()),
