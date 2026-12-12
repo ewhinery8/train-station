@@ -1,8 +1,11 @@
 """Serve one step of a transformer-style block, `(x + update) * gate` after a normalization and a
 feed forward, written three ways and compared on time: (a) ease, plain eager calls with the
 composed normalization; (b) fast, the fused `F.layer_norm` and a `torch.compile`d tail; (c) tuned,
-variant (b) with half of the default intra-op threads. The block is `[64, 256]` rows through a
-256 -> 512 -> 256 feed forward.
+variant (b) with half of the default intra-op threads. Step 6 times a training step of the same
+block (forward, mean squared error, backward, one AdamW update): the Rust guide runs it with and
+without the pool's ready cache, and PyTorch has no CPU pool to switch off, so the twin times the
+step once on the default allocator. The block is `[64, 256]` rows through a 256 -> 512 -> 256 feed
+forward.
 
 PyTorch twin of `crates/train-station-examples/src/bin/runtime_and_performance/ease_vs_speed.rs`
 (guide: `docs/performance.md#ease-versus-speed`).
@@ -31,7 +34,7 @@ Train Station vs PyTorch in this example:
   Fallback behavior and is what step 2 uses for the 5-row batch.
 - Counters (kernel dispatches, plan-cache hits, pool misses and size) and the runtime builder
   (`with_max_workers`, `MemoryPolicy`) have no PyTorch equivalent. Closest: `torch.set_num_threads`
-  for the worker ceiling; the CPU allocator has no ready cache to size.
+  for the worker ceiling; the CPU allocator has no ready cache to size or, in step 6, to disable.
 """
 
 import argparse
@@ -57,6 +60,9 @@ REPETITIONS = 50
 # The fused and the composed normalization round in two different orders.
 TOLERANCE = 1e-4
 EPSILON = 1e-5
+# AdamW settings of the training step, as in the Rust guide.
+LEARNING_RATE = 1e-3
+WEIGHT_DECAY = 0.01
 
 HEADER = "name     median      min      std"
 
@@ -132,6 +138,39 @@ class Block:
         """(b) Fast: the fused normalization and the compiled tail."""
         normalized = F.layer_norm(self.input, (FEATURES,), *self.norm, EPSILON)
         return tail(self.input, self.update(normalized), self.gate)
+
+
+class Training:
+    """One training step of the block: the fused normalization and the same feed forward and tail,
+    mean squared error against a fixed target, backward, then one AdamW update."""
+
+    def __init__(self) -> None:
+        block = Block()
+        self._input = block.input
+        self._gate = block.gate
+        self._target = torch.randn(ROWS, FEATURES, generator=torch.Generator().manual_seed(9))
+        # Normalization gain and shift, then the weight and bias of each linear layer.
+        self._parameters = [
+            tensor.clone().requires_grad_(True)
+            for tensor in (*block.norm, *block.first, *block.second)
+        ]
+        self._optimizer = torch.optim.AdamW(
+            self._parameters, lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY
+        )
+
+    def step(self) -> torch.Tensor:
+        """One step; returns the loss before the update."""
+        gain, shift, first, first_bias, second, second_bias = self._parameters
+        normalized = F.layer_norm(self._input, (FEATURES,), gain, shift, EPSILON)
+        hidden = F.relu(F.linear(normalized, first, first_bias))
+        update = F.linear(hidden, second, second_bias)
+        output = (self._input + update) * self._gate
+        loss = F.mse_loss(output, self._target)
+        loss.backward()
+
+        self._optimizer.step()
+        self._optimizer.zero_grad()
+        return loss.detach()
 
 
 def compile_tail() -> Callable[..., torch.Tensor]:
@@ -256,6 +295,15 @@ def main() -> None:
     report.say(f"host: {HEADER}")
     for row in rows:
         report.say(f"host: {row}")
+
+    report.say(
+        "step 6: a training step (forward, loss, backward, AdamW); PyTorch: no CPU pool to "
+        "switch off, one run on the default allocator"
+    )
+    training = Training()
+    _, row = measure("train", training.step)
+    report.say(f"host: {HEADER}")
+    report.say(f"host: {row}")
 
     report.say("artifacts: summary.txt")
     report.finish(arguments.output)

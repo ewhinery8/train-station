@@ -2,9 +2,12 @@
 //! the input and gate it, `(x + update) * gate`. The same step is written three ways and compared
 //! on counters and on time: (a) ease, plain Tensor calls with the defaults; (b) fast, the fused
 //! library normalization and a `Fusion` compiled for the serving shape; (c) tuned, variant (b) on a
-//! runtime configured as `runtime_configuration` describes. Timing depends on the machine and the
-//! build profile, and nothing asserts on it. The block is `[64, 256]` rows through a 256 -> 512 -> 256
-//! feed forward.
+//! runtime configured as `runtime_configuration` describes. Step 6 then trains the same block
+//! (forward, mean squared error, backward, one AdamW update) on the default pooled runtime and on
+//! one whose ready cache is 0 bytes, so every buffer comes from and returns to the system: the time
+//! and pool counters of the two show what buffer reuse saves. Timing depends on the machine and
+//! the build profile, and nothing asserts on it. The block is `[64, 256]` rows through a
+//! 256 -> 512 -> 256 feed forward.
 //! See `docs/performance.md#ease-versus-speed`.
 use std::sync::Arc;
 use std::time::Instant;
@@ -16,6 +19,8 @@ use train_station::{
 };
 use train_station_examples::data::{Stream, bits};
 use train_station_examples::layers::norm::layer_norm_composed;
+use train_station_examples::losses::mse_loss;
+use train_station_examples::optimizers::{AdamW, AdamWSettings, gradients_of, zero_gradients};
 use train_station_examples::{Arguments, ExampleError, Report, ensure, say};
 
 const ROWS: usize = 64;
@@ -26,6 +31,14 @@ const WARMUP: usize = if cfg!(debug_assertions) { 1 } else { 10 };
 const REPETITIONS: usize = if cfg!(debug_assertions) { 3 } else { 50 };
 /// The fused and the composed normalization round in two different orders.
 const TOLERANCE: f32 = 1e-4;
+const ADAMW: AdamWSettings = AdamWSettings {
+    learning_rate: 1e-3,
+    beta1: 0.9,
+    beta2: 0.999,
+    epsilon: 1e-8,
+    weight_decay: 0.01,
+    amsgrad: false,
+};
 
 /// The tensors of one serving step, built inside the runtime that runs it.
 struct Block {
@@ -82,10 +95,94 @@ impl Block {
     }
 }
 
-/// The output of one variant and its row of the results table.
+/// One training step of the block: the fused normalization and the same feed forward and tail,
+/// mean squared error against a fixed target, backward, then one AdamW update.
+struct Training {
+    input: Tensor,
+    gate: Tensor,
+    target: Tensor,
+    /// Normalization gain and shift, then the weight and bias of each linear layer.
+    parameters: [Tensor; 6],
+    optimizer: AdamW,
+}
+
+impl Training {
+    fn new() -> Result<Self, ExampleError> {
+        let Block {
+            input,
+            gate,
+            norm,
+            first,
+            second,
+        } = Block::new()?;
+        let target = Stream::new(9).normal(&[ROWS, FEATURES], 1.0)?;
+        target.eval()?;
+
+        let trainable = |parameter: Tensor| parameter.requires_grad(true);
+        let parameters = [
+            trainable(norm.0)?,
+            trainable(norm.1)?,
+            trainable(first.0)?,
+            trainable(first.1)?,
+            trainable(second.0)?,
+            trainable(second.1)?,
+        ];
+        let optimizer = AdamW::new(ADAMW, &parameters)?;
+        Ok(Self {
+            input,
+            gate,
+            target,
+            parameters,
+            optimizer,
+        })
+    }
+
+    /// One step; returns the loss before the update. The updated parameters are realized, so a
+    /// timed step includes the whole update.
+    fn step(&mut self) -> Result<Tensor, ExampleError> {
+        let [gain, shift, first, first_bias, second, second_bias] = &self.parameters;
+        let normalized = self
+            .input
+            .layer_norm(&[FEATURES], Some(gain), Some(shift))?;
+        let hidden = normalized.linear(first, Some(first_bias))?.relu()?;
+        let update = hidden.linear(second, Some(second_bias))?;
+        let output = self.input.add(&update)?.mul(&self.gate)?;
+        let loss = mse_loss(&output, &self.target)?;
+        loss.backward()?;
+
+        let gradients = gradients_of(&self.parameters);
+        self.optimizer.step(&mut self.parameters, &gradients)?;
+        zero_gradients(&self.parameters)?;
+        for parameter in &self.parameters {
+            parameter.eval()?;
+        }
+        Ok(loss.detach())
+    }
+}
+
+/// The output of one variant, its row of the results table and its pool traffic over the timed
+/// runs.
 struct Outcome {
     output: Vec<f32>,
     row: String,
+    median: f64,
+    /// Buffer requests served from the ready cache.
+    hits: u64,
+    /// Buffer requests served by a new system allocation.
+    upstream: u64,
+}
+
+impl Outcome {
+    /// `"<label>: after warm-up, N% of buffer requests reuse pooled memory; M new system
+    /// allocations in K steps"`. Every request is either a hit or an upstream allocation.
+    fn reuse(&self, label: &str) -> String {
+        let requests = (self.hits + self.upstream).max(1);
+        let percent = 100.0 * self.hits as f64 / requests as f64;
+        format!(
+            "{label}: after warm-up, {percent:.1}% of buffer requests reuse pooled memory; {} new system allocations in {REPETITIONS} steps",
+            self.upstream
+        )
+    }
 }
 
 const HEADER: &str = "name     median      min      std  kernels plan hits pool miss pool MiB";
@@ -129,20 +226,24 @@ fn measure(
     times.sort_by(f64::total_cmp);
     let mean = times.iter().sum::<f64>() / times.len() as f64;
     let variance = times.iter().map(|time| (time - mean).powi(2)).sum::<f64>() / times.len() as f64;
-    let (hits, misses) = (
+    let (hits, after) = (
         runtime.plan_cache_stats().hits - plans.hits,
-        runtime.memory_diagnostics().misses - pool.misses,
+        runtime.memory_diagnostics(),
     );
     let row = format!(
-        "{name:<6} {:>8.3} {:>8.3} {:>8.3} {kernels:>8} {hits:>9} {misses:>9} {:>8}",
+        "{name:<6} {:>8.3} {:>8.3} {:>8.3} {kernels:>8} {hits:>9} {:>9} {:>8}",
         times[times.len() / 2],
         times[0],
         variance.sqrt(),
+        after.misses - pool.misses,
         runtime.memory_stats().backing_charge() >> 20
     );
     Ok(Outcome {
         output: output.to_vec::<f32>()?,
         row,
+        median: times[times.len() / 2],
+        hits: after.hits - pool.hits,
+        upstream: after.upstream - pool.upstream,
     })
 }
 
@@ -187,6 +288,54 @@ fn check_the_fallback(report: &mut Report, tail: &Arc<Executable>) -> Result<(),
         equal && explanation.choice() == Choice::Fallback,
         "a guard miss falls back to the plain result",
     )
+}
+
+/// Trains the block on the default runtime, whose ready cache reuses buffers, and on a runtime
+/// whose ready cache is 0 bytes, so every buffer comes from and returns to the system.
+fn compare_the_pool(report: &mut Report) -> Result<(), ExampleError> {
+    say!(
+        report,
+        "step 6: a training step (forward, loss, backward, AdamW) with and without the ready cache"
+    );
+    let pooled_runtime = runtime_with(Runtime::builder())?;
+    let pooled = pooled_runtime.enter(|| -> Result<Outcome, ExampleError> {
+        let mut training = Training::new()?;
+        measure(&pooled_runtime, "pooled", || training.step())
+    })?;
+
+    let unpooled_runtime =
+        runtime_with(Runtime::builder().memory_policy(MemoryPolicy::bounded(usize::MAX, 0)?))?;
+    let unpooled = unpooled_runtime.enter(|| -> Result<Outcome, ExampleError> {
+        let mut training = Training::new()?;
+        measure(&unpooled_runtime, "system", || training.step())
+    })?;
+
+    let difference = largest_difference(&pooled.output, &unpooled.output);
+    say!(
+        report,
+        "both runtimes train to the same loss: relative difference {difference:.1e}"
+    );
+    ensure(
+        difference <= TOLERANCE,
+        "the pool does not change the result",
+    )?;
+
+    say!(report, "host: {HEADER}");
+    for outcome in [&pooled, &unpooled] {
+        say!(report, "host: {}", outcome.row);
+    }
+    say!(report, "host: {}", pooled.reuse("pooled"));
+    say!(
+        report,
+        "host: {}",
+        unpooled.reuse("system (ready cache 0 bytes)")
+    );
+    say!(
+        report,
+        "host: median step without the ready cache / with it: {:.2}x",
+        unpooled.median / pooled.median
+    );
+    Ok(())
 }
 
 /// The profile is the directory the executable runs from, such as `debug` or `release`.
@@ -280,6 +429,7 @@ fn main() -> Result<(), ExampleError> {
         report,
         "kernels: dispatches of one run; plan hits and pool misses: counted over the timed runs"
     );
+    compare_the_pool(&mut report)?;
 
     say!(report, "artifacts: summary.txt");
     report.finish(&arguments.output)
