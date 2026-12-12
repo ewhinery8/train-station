@@ -2,7 +2,7 @@
 //! U64 words, integer endpoints as two's complement, floating parameters as low F32 bits.
 //! Uniform, normal and linspace use word 5 for the output dtype (0 keeps legacy F32). Randint
 //! and randperm use it too (0 keeps legacy I64); randperm leaves words 3 and 4 zero.
-use train_station::{Arange, Distribution, GeneratorState, IntegerRange, Tensor};
+use train_station::{Distribution, GeneratorState, IntegerRange, Tensor};
 
 use crate::contract::CPU;
 use crate::contract::{OperationContract, ValidationOperation, single_output};
@@ -133,7 +133,7 @@ construction_adapter!(
     "1.0.0",
     "torch.arange@2.14.0",
     "i64",
-    |w: [u64; 6]| Tensor::arange(Arange::new(w[3] as i64, w[4] as i64, w[5] as i64))
+    |w: [u64; 6]| Tensor::arange(w[3] as i64, w[4] as i64, w[5] as i64)
 );
 construction_adapter!(
     LinspaceValidation,

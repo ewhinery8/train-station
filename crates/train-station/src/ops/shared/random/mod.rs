@@ -12,10 +12,25 @@ use crate::operation::OperationKey;
 /// Counters are logical samples, assigned in row-major order: sample `i` of a call uses
 /// counter `counter + i`. A sampling call reserves one counter per output element, except
 /// [`randperm`](crate::Tensor::randperm), which reserves `length - 1` (one per shuffle
-/// decision); an empty call reserves none. Use [`Self::advance`] to get the state for the
-/// next call. Keep separate seeds for parameter initialization, dropout and sampling, and
-/// persist the seeds and next counters with optimizer state. Counter exhaustion is an error;
-/// the counter never wraps or reseeds implicitly.
+/// decision); an empty call reserves none. [`Self::take`] returns the key for one draw and moves
+/// past the counters it reserves, so consecutive draws never overlap; [`Self::advance`] skips an
+/// explicit number of counters. Keep separate seeds for parameter initialization, dropout and
+/// sampling, and persist the seeds and next counters with optimizer state. Counter exhaustion
+/// is an error; the counter never wraps or reseeds implicitly.
+///
+/// ```
+/// use train_station::{Distribution, GeneratorState, Tensor};
+///
+/// let mut generator = GeneratorState::new(7);
+/// let init = Distribution::normal(0.0, 0.1);
+/// let weight = Tensor::normal(&[4, 3], generator.take(&[4, 3])?, init)?;
+/// let noise = Tensor::uniform(&[4], generator.take(&[4])?, Distribution::uniform(-1.0, 1.0))?;
+///
+/// // The two draws used counters 0..12 and 12..16.
+/// assert_eq!(generator.counter(), 16);
+/// # let _ = (weight, noise);
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 ///
 /// Word `r` of sample `i` is `mix(mix(seed) + (counter + i) * GOLDEN + r * SUBSTREAM)` with
 /// wrapping arithmetic, `GOLDEN = 0x9e3779b97f4a7c15`, `SUBSTREAM = 0xd1342543de82ef95` and
@@ -80,6 +95,29 @@ impl GeneratorState {
         })
     }
 
+    /// Returns the key for one elementwise draw of `shape` and advances `self` past it.
+    ///
+    /// The draw reserves one counter per element, as [`Tensor::normal`](crate::Tensor::normal),
+    /// [`Tensor::uniform`](crate::Tensor::uniform) and [`Tensor::randint`](crate::Tensor::randint)
+    /// do, so the next `take` continues where this draw ends. Equivalent to using `self` and then
+    /// replacing it with `self.advance(numel)`.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorKind::Shape`] if the element count overflows or the counter would exceed
+    /// `u64::MAX`; `self` is then unchanged.
+    pub fn take(&mut self, shape: &[usize]) -> Result<Self, TensorError> {
+        let samples = shape
+            .iter()
+            .try_fold(1u64, |count, &extent| count.checked_mul(extent as u64))
+            .ok_or_else(|| super::construction::invalid("random sample count overflow"))?;
+
+        let key = *self;
+        *self = self.advance(samples)?;
+
+        Ok(key)
+    }
+
     pub(crate) fn validate(self, samples: usize) -> Result<(), TensorError> {
         self.advance(
             u64::try_from(samples)
@@ -92,10 +130,11 @@ impl GeneratorState {
 /// Location and scale of the distribution sampled by [`uniform`](crate::Tensor::uniform) and
 /// [`normal`](crate::Tensor::normal).
 ///
-/// For uniform draws `loc` is the lower endpoint and `scale` the interval width; for normal
-/// draws they are the mean and standard deviation. Both are F64, must be finite, and `scale`
-/// must be nonnegative; sampling checks this. A zero scale rounds `loc` to the output dtype,
-/// keeping its sign of zero.
+/// Build it with [`Self::uniform`] (`low`, `high`) or [`Self::normal`] (`mean`, `std`). Stored
+/// as `loc` and `scale`: for uniform draws `loc` is the lower endpoint and `scale` the interval
+/// width; for normal draws they are the mean and standard deviation. Both are F64, must be
+/// finite, and `scale` must be nonnegative; sampling checks this. A zero scale rounds `loc` to
+/// the output dtype, keeping its sign of zero.
 #[derive(Clone, Copy, Debug)]
 pub struct Distribution {
     /// Mean for normal draws, lower endpoint for uniform draws.
@@ -122,7 +161,22 @@ impl std::hash::Hash for Distribution {
 
 impl Distribution {
     #[inline]
-    /// A distribution with the given `loc` and `scale`; sampling validates them.
+    /// Uniform draws in `[low, high)` (`torch.Tensor.uniform_(low, high)`): `loc` is `low` and
+    /// `scale` is `high - low`. Sampling refuses `high < low`.
+    pub const fn uniform(low: f64, high: f64) -> Self {
+        Self::new(low, high - low)
+    }
+
+    #[inline]
+    /// Normal draws with mean `mean` and standard deviation `std` (`torch.normal(mean, std)`).
+    pub const fn normal(mean: f64, std: f64) -> Self {
+        Self::new(mean, std)
+    }
+
+    #[inline]
+    /// A distribution with the given `loc` and `scale`: the mean and standard deviation for
+    /// normal draws, the lower endpoint and interval width for uniform draws. Prefer
+    /// [`Self::uniform`] and [`Self::normal`]; this form states a uniform width exactly.
     pub const fn new(loc: f64, scale: f64) -> Self {
         Self { loc, scale }
     }

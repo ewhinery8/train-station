@@ -1,6 +1,6 @@
 //! Representable limits of every integer output and real-to-integer conversion.
 use train_station::{
-    Arange, Bf16, ErrorKind, F16, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor,
+    Bf16, ErrorKind, F16, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor,
     TensorError, TensorOptions, U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
 };
 
@@ -15,14 +15,14 @@ fn signed(
     (start, end, step): (i128, i128, i128),
     target: &'static train_station::Dtype,
 ) -> Result<Tensor, TensorError> {
-    Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+    Tensor::arange_with(start, end, step, TensorOptions::new(target))
 }
 
 fn unsigned_range(
     (start, end, step): (u128, u128, u128),
     target: &'static train_station::Dtype,
 ) -> Result<Tensor, TensorError> {
-    Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+    Tensor::arange_with(start, end, step, TensorOptions::new(target))
 }
 
 /// The three values at one edge are exact and the first value beyond the edge is refused,
@@ -209,7 +209,7 @@ fn real_sources_into_integer_outputs_need_integral_start_last_and_step() {
         &U128_DTYPE,
     ] {
         let build = |start: f64, end: f64, step: f64| {
-            Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+            Tensor::arange_with(start, end, step, TensorOptions::new(target))
         };
 
         assert_eq!(read(&build(0.0, 3.0, 1.0).unwrap()), [0.0, 1.0, 2.0]);
@@ -237,25 +237,27 @@ fn real_sources_into_integer_outputs_need_integral_start_last_and_step() {
 
         // The same bound for the integer-valued half sources.
         let halves = Tensor::arange_with(
-            Arange::new(F16::from_f32(0.0), F16::from_f32(2.5), F16::from_f32(1.0)),
+            F16::from_f32(0.0),
+            F16::from_f32(2.5),
+            F16::from_f32(1.0),
             TensorOptions::new(target),
         )
         .unwrap();
         assert_eq!(read(&halves), [0.0, 1.0, 2.0]);
         assert_eq!(
             kind(Tensor::arange_with(
-                Arange::new(F16::from_f32(0.0), F16::from_f32(2.0), F16::from_f32(0.5)),
+                F16::from_f32(0.0),
+                F16::from_f32(2.0),
+                F16::from_f32(0.5),
                 TensorOptions::new(target)
             )),
             ErrorKind::Shape
         );
         assert_eq!(
             kind(Tensor::arange_with(
-                Arange::new(
-                    Bf16::from_f32(0.25),
-                    Bf16::from_f32(2.0),
-                    Bf16::from_f32(1.0)
-                ),
+                Bf16::from_f32(0.25),
+                Bf16::from_f32(2.0),
+                Bf16::from_f32(1.0),
                 TensorOptions::new(target)
             )),
             ErrorKind::Shape
@@ -271,9 +273,8 @@ fn real_sources_into_integer_outputs_need_integral_start_last_and_step() {
         (&U16_DTYPE, 65535.0),
         (&U32_DTYPE, 4294967295.0),
     ] {
-        let build = |start: f64, end: f64| {
-            Tensor::arange_with(Arange::new(start, end, 1.0), TensorOptions::new(target))
-        };
+        let build =
+            |start: f64, end: f64| Tensor::arange_with(start, end, 1.0, TensorOptions::new(target));
 
         assert_eq!(
             read(&build(max - 1.0, max + 1.0).unwrap()),
@@ -283,7 +284,9 @@ fn real_sources_into_integer_outputs_need_integral_start_last_and_step() {
     }
     assert_eq!(
         kind(Tensor::arange_with(
-            Arange::new(-1.0f64, 1.0, 1.0),
+            -1.0f64,
+            1.0,
+            1.0,
             TensorOptions::new(&U8_DTYPE)
         )),
         ErrorKind::Shape
@@ -292,7 +295,7 @@ fn real_sources_into_integer_outputs_need_integral_start_last_and_step() {
     // 2^63 is one past the signed 64-bit maximum and 2^64 one past the unsigned one; the F64
     // spacing there is 2^11 and 2^12, so each probe steps by one spacing.
     let edge = |start: f64, end: f64, step: f64, target| {
-        Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+        Tensor::arange_with(start, end, step, TensorOptions::new(target))
     };
 
     let (p63, p64) = (9223372036854775808.0f64, 18446744073709551616.0f64);

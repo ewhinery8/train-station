@@ -152,8 +152,9 @@ let losses = picked.neg()?.where_cond(&kept, &Tensor::scalar(0.0f32)?)?;
   bit-identical, equal to a run that never saw the batch; `Error` fails with nothing modified.
   Clipping first would turn every gradient NaN and poison the optimizer moments.
 - **`backward` consumes its graph** unless `BackwardOptions::new().with_retain(true)`.
-- **Random keys are application state.** Pass the key of the next unreserved sample, advance it by
-  the samples drawn and store it in any checkpoint that must resume exactly. `Mode::Inference`
+- **Random keys are application state.** Draw each key with `GeneratorState::take(&shape)`, which
+  moves the state past the samples drawn, and store the state in any checkpoint that must resume
+  exactly. `Mode::Inference`
   reserves nothing; a compiled `Fusion` takes the mask as an ordinary input.
 
 ## Mixed precision

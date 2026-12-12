@@ -304,7 +304,7 @@ fn floating_scalar_promotes_integer_power_including_fractional_and_negative_expo
         [0.25, 1.0 / 9.0, 0.0625]
     );
     assert_eq!(
-        input.pow_scalar_class(2).unwrap().to_vec::<i32>().unwrap(),
+        input.pow_scalar(2).unwrap().to_vec::<i32>().unwrap(),
         [16, 81, 256]
     );
 }

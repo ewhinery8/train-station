@@ -7,7 +7,6 @@ use std::fs;
 use std::path::Path;
 use std::thread;
 
-use train_station::io::{LoadContext, TensorIo};
 use train_station::{
     Add, CPU_DEVICE, CompileOptions, Dimension, Distribution, F32_DTYPE, F64_DTYPE, Fusion,
     GeneratorState, Tensor, Transfer, default_runtime, no_grad,
@@ -64,8 +63,9 @@ fn step_3_random(report: &mut Report) -> Result<(), ExampleError> {
 
     say!(report, "torch: torch.manual_seed(0); torch.randn(2, 3)");
     let key = GeneratorState::new(0).with_counter(0);
-    let first = Tensor::normal(&[2, 3], key, Distribution::new(0.0, 1.0))?;
-    let again = Tensor::normal(&[2, 3], key, Distribution::new(0.0, 1.0))?;
+    let standard = Distribution::normal(0.0, 1.0);
+    let first = Tensor::normal(&[2, 3], key, standard)?;
+    let again = Tensor::normal(&[2, 3], key, standard)?;
     say!(
         report,
         "ours:  Tensor::normal(shape, key, distribution), same key -> same values: {}",
@@ -259,17 +259,18 @@ fn step_9_saving(report: &mut Report, directory: &Path) -> Result<(), ExampleErr
     say!(report, "step 9: saving and loading");
 
     say!(report, "torch: torch.save(x, path); torch.load(path)");
-    let runtime = default_runtime()?;
     let x = Tensor::from_slice(&[7.0f32, 8.0])?;
-    let reloaded = Tensor::from_json(&x.to_json()?, &LoadContext::new(&runtime))?;
+    let tensor_path = directory.join("x.safetensors");
+    x.save(&tensor_path)?;
+    let reloaded = Tensor::load(&tensor_path)?;
     say!(
         report,
-        "ours:  x.to_json() / Tensor::from_json(&text, &context) -> {:?}",
+        "ours:  x.save(path) / Tensor::load(path) -> {:?}",
         reloaded.to_vec::<f32>()?
     );
     ensure(
         reloaded.to_vec::<f32>()? == [7.0, 8.0],
-        "JSON reload is exact",
+        "the reload is exact",
     )?;
 
     say!(
@@ -316,6 +317,6 @@ fn main() -> Result<(), ExampleError> {
     step_8_threads_and_devices(&mut report)?;
     step_9_saving(&mut report, &arguments.output)?;
 
-    say!(report, "artifacts: summary.txt state.tsb");
+    say!(report, "artifacts: summary.txt x.safetensors state.tsb");
     report.finish(&arguments.output)
 }

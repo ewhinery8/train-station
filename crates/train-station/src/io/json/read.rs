@@ -2,7 +2,7 @@
 use std::io::{self, Read, Seek, SeekFrom};
 
 use crate::Tensor;
-use crate::io::limits::limit;
+use crate::io::limits::exceeded;
 use crate::io::{
     CodecRegistration, CodecRegistry, IoError, IoErrorKind, Limits, LimitsSpec, LoadContext,
     LoadSession,
@@ -319,7 +319,8 @@ pub(in crate::io) fn read<R: Read + Seek>(
     let extent = reader.seek(SeekFrom::End(0))?.saturating_sub(start);
     let limits = context.limits();
 
-    let admitted = usize::try_from(extent).map_err(|_| limit("document extent exceeds policy"))?;
+    let admitted = usize::try_from(extent)
+        .map_err(|_| exceeded("encoded_bytes", limits.spec().encoded_bytes, extent))?;
     limits.check_document(admitted, (0, 0))?;
 
     let mut state = State::new(limits);
@@ -335,7 +336,7 @@ pub(in crate::io) fn read<R: Read + Seek>(
         ..limits.spec()
     })?;
 
-    let mut session = context.session(reader_limits);
+    let mut session = context.session_within(reader_limits);
     let mut state = State::new(session.limits());
     let decode = Decode {
         session: &mut session,

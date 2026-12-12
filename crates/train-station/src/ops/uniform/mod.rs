@@ -80,9 +80,11 @@ impl SampleBody for Uniform {
 }
 
 impl Tensor {
-    /// F32 uniform samples on `[loc, loc + scale)` from an explicit random stream.
+    /// F32 uniform samples on `[low, high)` of a [`Distribution::uniform`] from an explicit random
+    /// stream (`torch.Tensor.uniform_`).
     ///
-    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// Sampling does not advance `generator`; [`GeneratorState::take`] returns a key and moves
+    /// past the counters the call reserves. See [`GeneratorState`] for counter allocation and
     /// replay. A positive width excludes the upper endpoint after F32 rounding, and a zero
     /// scale rounds `loc` to F32. Errors occur before any output is created.
     ///
@@ -98,7 +100,7 @@ impl Tensor {
     /// use train_station::{Distribution, GeneratorState, Tensor};
     ///
     /// let key = GeneratorState::new(7);
-    /// let unit = Distribution::new(0.0, 1.0);
+    /// let unit = Distribution::uniform(0.0, 1.0);
     /// let first = Tensor::uniform(&[4], key, unit)?;
     /// let replay = Tensor::uniform(&[4], key, unit)?;
     /// assert_eq!(first.to_vec::<f32>()?, replay.to_vec::<f32>()?);

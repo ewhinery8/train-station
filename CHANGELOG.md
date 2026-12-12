@@ -33,157 +33,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.4.0] - 2026-12-10
 
-0.4 is a rewrite from scratch. No code or API is carried over from 0.3; applications must port to
-the new Tensor API. These notes describe the 0.4 package, its behavior and its defaults.
+A ground-up rewrite. No 0.3 code or API carries over: applications port to the new Tensor API.
 
-### Breaking Changes
+### Highlights
+
+- **Zero dependencies.** Every workspace crate uses only the standard library and workspace paths.
+- **PyTorch-style API.** Tensors, broadcasting, views, in-place `foo_` methods and reverse-mode
+  autodiff (`backward`, `grad`, `no_grad`).
+- **17 dtypes.** `F32`, `F64`, `F16`, `BF16`, `Bool`, `I8`–`I128`, `U8`–`U128`, `C64`, `C128`.
+- **Fast, reproducible CPU runtime.** SIMD kernels selected at run time, deferred execution with
+  fusion, bounded memory pools and compiled functions; math kernels return the same bits on
+  every SIMD level.
+- **Validated against LibTorch 2.14** by the repository's unpublished validation crate, which
+  replaces `libtorch-validation`. The [support ledger](docs/support-ledger/README.md) records every
+  supported operation and dtype.
+- **Optional features:** `io` (JSON and binary persistence) and `cuda` (GPU providers loaded at run
+  time, no build-time toolkit).
+- **Persistence keeps `requires_grad`**, as `torch.save`/`torch.load` do: saved parameters load as
+  fresh trainable leaves; `LoadContext::with_restore_requires_grad(false)` loads plain data.
+- **One-call persistence.** `tensor.save(path)` / `Tensor::load(path)`, `save_json` / `load_json`
+  and `io::save_named` / `io::load_named` (a model's parameters as a `BTreeMap`) use the defaults
+  and the calling thread's runtime; the `_with` forms take options. Save and load are inherent
+  `Tensor` methods: the pre-release `TensorIo` trait and `ArchiveReadOptions` are gone, and
+  `LoadContext` is the one place for read limits (`Archive::open_file(path)` /
+  `open_file_with(path, &context)`).
+- **Operators or methods.** `&a + &b`, `&x * 0.5`, `0.5 * &x` and `a += &b` call the method of
+  the same name, so both forms are deferred and fused; operators panic with the error at the caller.
+- **Readable output.** Tensors print as `tensor([[1.0, 2.0], [3.0, 4.0]], dtype=f32)`, and errors
+  as `shape error: ...`, naming devices and dtypes briefly.
+- **Explicit random keys.** No global seed: `GeneratorState::take(&shape)` hands each draw its own
+  key, with `Distribution::uniform(low, high)` and `Distribution::normal(mean, std)`.
+- **19 example programs**, each with a PyTorch twin, from tensor basics to PPO, SAC and TD3.
+
+### Breaking changes
+
 - 0.4 replaces the 0.3 crate; no 0.3 API is carried forward.
+- Toolchain: Rust 1.98.1, edition 2024.
 
-### Package and toolchain
+### Behaviour to know when porting
 
-- The package is `train-station` and the library is `train_station`. It is the only published
-  package. See the [package manifest](crates/train-station/Cargo.toml).
-- The MSRV and pinned toolchain are Rust 1.98.1, with edition 2024. See the
-  [toolchain file](rust-toolchain.toml).
-- Every workspace crate has zero third-party crate dependencies, including normal, dev, build and
-  target-specific dependencies. Only workspace path dependencies and the standard library are
-  allowed. System and driver FFI and separate reference-oracle processes are outside this rule.
-  See the [dependency policy](README.md#dependencies).
-- The repository is a Cargo workspace of three crates: the library, the unpublished
-  `train-station-examples` tutorials and the unpublished `train-station-validation` harness, which
-  checks correctness and runs benchmarks against LibTorch and PyTorch. The harness replaces
-  `libtorch-validation`.
-- The examples are 19 tutorial programs in four tracks (`basics`, `models_and_training`,
-  `reinforcement_learning` and `runtime_and_performance`), each with a guide under
-  [`docs/tutorials`](docs/tutorials/README.md) and a PyTorch twin under
-  `crates/train-station-examples/pytorch/`. Programs run with `--release`; `gpu_fusion` needs the
-  `cuda` feature.
+| Area | 0.4 behaviour |
+|---|---|
+| Remainder | `%` and `remainder` use the floor quotient (divisor's sign); `fmod` truncates. `-5 % 3` is `1`; `fmod(-5, 3)` is `-2`. |
+| Leaf gradients | Gradients accumulate across updates until `zero_grad()` or `set_grad(None)`. |
+| Half reductions | F16/BF16 `sum`, `mean`, `product` accumulate in F32 and return the input dtype; request F32 with `ReduceOptions::all().with_dtype(&F32_DTYPE)`. |
+| Integer reductions | Bool and integer sums and products up to 64 bits return I64; I128 and U128 keep their dtype. |
+| Floating edges | Domain edges and division by zero give IEEE NaN or infinity; integer division or remainder by zero is an error. |
+| Errors | Named methods return `Result`; Rust operators (`+`, `*`, …) panic with the error. |
+| Reductions | `op()` all elements, `op_dim(dim, keepdim)` one axis, `op_dims(&options)` several. `var`/`std` use correction 1. |
+| Views | `narrow(dim, start, length)` takes a length; `flatten(start, end)` is inclusive. |
+| Constructors | Validating constructors are named `try_new`. |
+| Ranges | `Tensor::arange(start, end, step)`; the dtype follows the arguments, so write `0i64` or `0.0f32` (Rust's unsuffixed literals are `i32` and `f64`). |
+| Scalars | Scalar methods take any built-in scalar (`add_scalar(C64::new(..))` promotes to complex); operators take `f64`, `i64` or `bool`. |
+| Runtime | `Runtime::builder()` starts empty; `build()` refuses a runtime with nothing installed. |
+| Threads | `Tensor` and `Runtime` are `!Send + !Sync`; use `Tensor::transfer` to move values between threads. |
 
-| Feature | Default | Effect |
+### Defaults
+
+| Setting | Default | Change with |
 |---|---|---|
-| `parallel` | On | Library-owned CPU helpers; `CpuThreading::CallerOnly` still forbids helpers for that client. Disabling defaults omits helper startup and submission. |
-| `io` | Off | Persistence through `train_station::io`. |
-| `cuda` | Off | Optional providers and generation through `train_station::cuda`. |
-| `validation` | Off | Hidden, unstable harness controls outside the semver contract. |
+| CPU helper threads | On (`parallel` feature), unpinned | `CpuThreading`, `RuntimeBuilder` |
+| AVX-512 kernels | Off | `RuntimeBuilder::cpu_features` |
+| Deferred execution | Realizes after 64 pending calls or 16 MiB | `DeferralPolicy::bounded`, `immediate`, `unbounded` |
+| Memory | Unbounded, 64 MiB ready cache | `MemoryPolicy` |
+| Persistence formats | JSON v1 and binary v1, frozen | — |
+| Persistence limits | Header structures bounded (rank 64, 65,536 entries, 16 MiB metadata) for writes and reads alike; any payload the file holds is admitted | `LoadContext::with_limits`, `WriteOptions` |
 
-Features are additive; `io` and `cuda` do not enable each other. The modules are absent when their
-features are off. See the [feature declarations](crates/train-station/Cargo.toml) and
-[public exports](crates/train-station/src/lib.rs).
+Unstable surfaces outside the 0.x semver contract: `train_station::kernels`, the `validation`
+feature, and the preview planning types (`Plan`, `Region`, `Lowering`, `Generator`, `Explanation`).
 
-### Numerics and gradients
-
-- **Remainder.** Tensor `%`, `%=` and `remainder` use the floor quotient, with the divisor's sign.
-  Use `fmod` for a truncating quotient and the dividend's sign. For example, `-5 remainder 3` is
-  `1`, while `fmod(-5, 3)` is `-2`. See the [operator mapping](crates/train-station/src/ops/remainder/mod.rs)
-  and [fmod contract](crates/train-station/src/ops/fmod/mod.rs).
-- **Leaf gradients.** A leaf keeps its gradient across a legal update under `no_grad`; later
-  backward passes accumulate into it. Call `zero_grad()` or `set_grad(None)` to start a new
-  accumulation window. Leaf clones taken before an update become stale. See
-  [mutation ownership](crates/train-station/src/gradtrack/mutation.rs) and
-  [gradient-state controls](crates/train-station/tests/gradient_lifecycle/state.rs).
-- **Half results.** F16/BF16 `sum`, `mean` and `product` accumulate in F32 and return the input
-  half dtype. Use the `_dims` form with `ReduceOptions::all().with_dtype(&F32_DTYPE)` for an F32
-  result. Combining an integer or Bool tensor with a half tensor keeps the half dtype. See
-  [sum](crates/train-station/src/ops/sum/mod.rs), [mean](crates/train-station/src/ops/mean/mod.rs),
-  [product](crates/train-station/src/ops/product/mod.rs) and the
-  [half promotion cases](crates/train-station/tests/half_integer_promotion/promotion.rs).
-- **IEEE edges.** Floating domain edges, such as `log` of a negative value, produce IEEE
-  NaN/infinity rather than errors. True division by zero, including integer true division after
-  conversion to F32, returns IEEE results. Complex zero divisors produce component IEEE results.
-  Integer floor/truncating division and integer remainder/fmod by zero fail. Shape, dtype, device
-  and allocation errors are always reported. See [log](crates/train-station/src/ops/log/mod.rs),
-  [true division](crates/train-station/src/ops/div/mod.rs) and the
-  [remainder contracts](crates/train-station/src/ops/remainder/mod.rs).
-- **Bool and integer reductions.** Bool and integer sums and products through 64 bits return I64,
-  including U64; I128 and U128 keep their own dtype. Out-of-range shift counts follow PyTorch's
-  results instead of being rejected, and mixed integer shifts use the promoted dtype. See the
-  [reduction cases](crates/train-station/tests/integer_reductions.rs) and
-  [shift cases](crates/train-station/tests/bitwise_shift/main.rs).
-- **Integer scalar operands.** Named scalar methods and assignment operators accept integer and
-  Bool operands without converting them to a floating scalar. An integer or Bool scalar keeps an
-  integer tensor's dtype; an integer scalar on Bool yields I64, while a Bool scalar keeps Bool. See
-  [ScalarRhs](crates/train-station/src/tensor/scalar_rhs.rs).
-- **Gradient control.** Use `tracks_grad`, `is_leaf`, `set_grad`, `grad`, `zero_grad`,
-  `retain_grad` and `detach` for explicit gradient state; `is_grad_enabled`, `set_grad_enabled`,
-  `no_grad` and `enable_grad` control recording. See the
-  [Tensor methods](crates/train-station/src/gradtrack/tensor_api/mod.rs) and
-  [public exports](crates/train-station/src/lib.rs).
-- **F32 sigmoid and SiLU gradients.** The backward pass computes the slope from the saved input
-  with F64 lane exponentials; the gradient is within two ULP of that slope.
-
-### API conventions
-
-- **Fallible constructors.** Constructors that validate their input are named `try_new`, for
-  example on `CpuExecutor`, `Dtype`, `TensorBuilder`, `NativeAddMulProvider`, I/O `Limits`,
-  `CudaProvider` and `CudaFusedProvider`. See [I/O limits](crates/train-station/src/io/limits.rs).
-- **Reductions.** `op()` reduces all elements, `op_dim(dim, keepdim)` one axis and
-  `op_dims(&options)` an axis list. `logsumexp` has only the `_dim` and `_dims` forms. `all` and
-  `any` take no arguments. `argmin` and `argmax` take an `Option<isize>`. Bare and one-axis
-  `var`/`std` use correction 1, and `norm` uses Euclidean order 2. `min_dim` and `max_dim` return
-  values and indices; their `_dims` forms return values. Empty mask axis lists preserve shape. See
-  the [sum API](crates/train-station/src/ops/sum/mod.rs) and
-  [exported option types](crates/train-station/src/lib.rs).
-- **Views.** `narrow(dim, start, length)` takes a length. `flatten(start_dim, end_dim)` flattens
-  an inclusive axis range; use `flatten(0, -1)` for the whole tensor. See the
-  [view methods](crates/train-station/src/tensor/views/mod.rs).
-- **Samplers.** `Distribution::new(loc, scale)` takes F64 parameters for `uniform` and `normal`.
-  `linspace_with` takes F64 endpoints and explicit output options; `linspace` uses F32 endpoints
-  and output. See [Distribution](crates/train-station/src/ops/shared/random/mod.rs) and
-  [linspace](crates/train-station/src/ops/linspace/mod.rs).
-- **Formatting and scalar reads.** Tensor implements `Debug` and `Display` without forcing pending
-  work. `item::<T>()` realizes and reads exactly one logical element with matching dtype; the
-  tensor need not be rank zero. See [formatting](crates/train-station/src/tensor/format.rs) and
-  [observation](crates/train-station/src/tensor/observe/mod.rs).
-- **Errors.** Named methods return `Result`; Rust operators panic at the caller with the error
-  kind and message. With unwinding enabled, worker panics are rethrown on the calling thread.
-  Common errors name the operation and relevant values. See the
-  [public error policy](crates/train-station/README.md#scope).
-- **Extensible options.** Public enums that may grow are non-exhaustive, so downstream matches
-  need a wildcard arm; closed choices such as `CpuThreading` are exhaustive. `BackwardOptions`,
-  `GradientOptions`, `ConvOptions`, `TensorOptions`, `AllocationRequest`, `DeviceIdentity`,
-  sampler and range descriptors have private fields; use their constructors, `with_*` builders and
-  getters.
-- **Kernel and preview paths.** Concrete kernel types live in `train_station::kernels` and are
-  outside the 0.x semver contract; kernel authorship contracts such as `Kernel` are at the crate
-  root. `Plan`, `Region`, `Lowering`, `Generator` and the details exposed by `Explanation` are
-  preview APIs. `Fusion`, `FusionBuilder` and `Executable::explain` are supported. See the
-  [kernel module](crates/train-station/src/kernels.rs) and
-  [crate contract](crates/train-station/src/lib.rs).
-
-### Runtime defaults and persistence
-
-- **Memory.** Default backing is unbounded, with a 64 MiB ready cache and adaptive retention. Set
-  explicit `MemoryPolicy` limits for bounded applications; pending-work limits are a separate
-  control. See [configuration](crates/train-station/README.md#configure).
-- **CPU workers.** Default helpers are unpinned and use 8 MiB stacks. Set affinity explicitly when
-  required. See the [thread contract](crates/train-station/README.md#build-hardware-and-numerics).
-- **AVX-512.** Compiled AVX-512 bodies are not selected by default. Opt in with
-  `RuntimeBuilder::cpu_features`; requests are intersected with detected hardware. See the
-  [hardware contract](crates/train-station/README.md#build-hardware-and-numerics).
-- **Deferral.** Forward work is realized when pending history exceeds 64 invocations or 16 MiB by
-  default. Shape, dtype and device errors are returned at the call; content errors may surface at
-  observation, and automatic realization retains those failures. `DeferralPolicy::bounded`,
-  `immediate` and `unbounded` configure this through the runtime builder, the live setter or a
-  scoped override. Immediate mode reports content errors at the call and gives up deferred fusion
-  capture. Backward keeps its internal default bound under every forward policy. These are
-  pending-history estimates, not process-memory limits. See the
-  [deferral contract](crates/train-station/README.md#scope) and
-  [policy](crates/train-station/src/runtime/deferral/policy.rs).
-- **CUDA loader.** Enabling `cuda` needs no build-time toolkit or link-time CUDA libraries. Native
-  provider construction loads the driver and NVRTC at run time and returns a device error if they
-  are missing. The CUDA backend covers F32 add, mul and rank-2 matmul; it is not a general GPU
-  training backend. See the [CUDA guide](crates/train-station/README.md#cuda-cuda-feature).
-- **Persistence formats.** The [JSON v1](crates/train-station/docs/json-v1.md) and
-  [binary v1](crates/train-station/docs/binary-v1.md) formats are frozen; later versions keep
-  reading v1. Persistence restores tensor data, not graphs or device placement. JSON documents use
-  the owned `train_station::io::JsonValue`, `JsonNumber` and `JsonObject` types. Number equality
-  preserves the exact lexeme, so `1`, `1.0` and `1e0` are distinct. See the
-  [JSON value model](crates/train-station/src/io/json/value.rs).
-
-### Platform support
-
-The package's [verified target scope](crates/train-station/README.md#verified-target-scope) lists
-the targets that run natively and those that are only cross-checked.
+See the [documentation](docs/README.md) for guides and the [platform support](README.md#platform-support) table.
 
 ## [0.3.0] - 2025-09-29
 

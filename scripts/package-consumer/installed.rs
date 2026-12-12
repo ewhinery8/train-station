@@ -56,7 +56,7 @@ fn bounded_caller_only_observes_deferred_failure() -> Result<(), Box<dyn std::er
 #[cfg(feature = "io")]
 #[test]
 fn checkpoint_round_trip() -> Result<(), Box<dyn std::error::Error>> {
-    use train_station::io::{Archive, ArchiveOptions, Limits, LoadContext, save_archive};
+    use train_station::io::{Archive, ArchiveOptions, LoadContext, save_archive};
 
     let runtime = train_station::default_runtime()?;
     let weights = Tensor::from_slice(&[1.0_f32, 2.0, 3.0])?;
@@ -66,7 +66,7 @@ fn checkpoint_round_trip() -> Result<(), Box<dyn std::error::Error>> {
         &[("weights", &weights)],
         &ArchiveOptions::default().with_digests(true),
     )?;
-    let mut archive = Archive::open_file(&path, Limits::default())?;
+    let mut archive = Archive::open_file(&path)?;
     let restored = archive.load(&["weights"], &LoadContext::new(&runtime))?;
     assert_eq!(restored[0].0, "weights");
     assert_eq!(restored[0].1.to_vec::<f32>()?, weights.to_vec::<f32>()?);

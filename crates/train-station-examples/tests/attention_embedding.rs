@@ -2,7 +2,7 @@
 //! references, with finite-difference gradients and scatter-add accumulation.
 mod support;
 
-use train_station::{Arange, Tensor};
+use train_station::Tensor;
 use train_station_examples::layers::attention::{AttentionMask, MultiheadAttention, causal_mask};
 use train_station_examples::layers::embedding::Embedding;
 use train_station_examples::store::{Builder, Initializer, Parameters};
@@ -237,7 +237,7 @@ fn embedding_lookup_accumulates_repeated_indices_and_rejects_out_of_range() {
     assert!(embedding.forward(&store, &bad).unwrap().eval().is_err());
 
     // Positional rows by arange are the same operation.
-    let positions = Tensor::arange(Arange::new(0i64, 3, 1)).unwrap();
+    let positions = Tensor::arange(0i64, 3, 1).unwrap();
     assert_eq!(
         embedding.forward(&store, &positions).unwrap().shape(),
         &[3, 3]
@@ -375,7 +375,7 @@ fn unequal_lengths_with_per_sample_and_rectangular_masks_match_f64_values_and_gr
     let queries = leaf(&[2, 3, 4], 41);
     let context = leaf(&[2, 5, 4], 42);
 
-    let positions = Tensor::arange(Arange::new(0i64, 5, 1)).unwrap();
+    let positions = Tensor::arange(0i64, 5, 1).unwrap();
     let lengths_i64 = Tensor::from_slice(&[5i64, 3]).unwrap();
     let padding = positions
         .unsqueeze(0)
@@ -384,7 +384,7 @@ fn unequal_lengths_with_per_sample_and_rectangular_masks_match_f64_values_and_gr
         .unwrap()
         .reshape(&[2, 1, 1, 5])
         .unwrap();
-    let rows = Tensor::arange(Arange::new(0i64, 3, 1)).unwrap();
+    let rows = Tensor::arange(0i64, 3, 1).unwrap();
     let window = positions
         .unsqueeze(0)
         .unwrap()

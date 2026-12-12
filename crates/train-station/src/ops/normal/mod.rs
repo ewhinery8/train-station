@@ -79,9 +79,10 @@ impl SampleBody for Normal {
 
 impl Tensor {
     /// F32 normal samples with mean `loc` and standard deviation `scale` from an explicit
-    /// random stream.
+    /// random stream (`torch.normal`).
     ///
-    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// Sampling does not advance `generator`; [`GeneratorState::take`] returns a key and moves
+    /// past the counters the call reserves. See [`GeneratorState`] for counter allocation and
     /// replay. A zero scale rounds `loc` to F32, and overflow rounds to infinity. Replay is
     /// bitwise across shapes and worker teams within one target and libm build; it is not
     /// guaranteed across platforms. Errors occur before any output is created.
@@ -97,9 +98,9 @@ impl Tensor {
     /// ```
     /// use train_station::{Distribution, GeneratorState, Tensor};
     ///
-    /// let key = GeneratorState::new(7);
-    /// let standard = Distribution::new(0.0, 1.0);
-    /// let noise = Tensor::normal(&[2, 3], key, standard)?;
+    /// let mut generator = GeneratorState::new(7);
+    /// let standard = Distribution::normal(0.0, 1.0);
+    /// let noise = Tensor::normal(&[2, 3], generator.take(&[2, 3])?, standard)?;
     /// assert_eq!(noise.shape(), &[2, 3]);
     /// # Ok::<(), train_station::TensorError>(())
     /// ```

@@ -472,26 +472,23 @@ fn arange_explicit_device_places_like_zeros_with_and_values_are_checked_first() 
     let state = Arc::new(State::default());
     let (runtime, device) = self::runtime(&state);
     runtime.enter(|| {
-        let spec = train_station::Arange::new(1i64, 7, 2);
         let cpu = *runtime.cpu_device().unwrap();
         let options = train_station::TensorOptions::new(&train_station::I64_DTYPE);
-        let moved = Tensor::arange_with(spec, options.with_device(device)).unwrap();
+        let moved = Tensor::arange_with(1i64, 7, 2, options.with_device(device)).unwrap();
 
         assert_eq!(moved.device(), &device);
         assert_eq!(moved.shape(), [3]);
         assert_eq!(moved.to_vec::<i64>().unwrap(), [1, 3, 5]);
 
-        let local = Tensor::arange_with(spec, options.with_device(cpu)).unwrap();
+        let local = Tensor::arange_with(1i64, 7, 2, options.with_device(cpu)).unwrap();
         assert_eq!(local.device(), &cpu);
         assert_eq!(local.to_vec::<i64>().unwrap(), [1, 3, 5]);
 
         // An empty range is placed too, and invalid values are refused before placement.
-        let empty = train_station::Arange::new(7i64, 1, 2);
-        let empty = Tensor::arange_with(empty, options.with_device(device)).unwrap();
+        let empty = Tensor::arange_with(7i64, 1, 2, options.with_device(device)).unwrap();
         assert_eq!((empty.device(), empty.shape()), (&device, &[0][..]));
 
-        let zero_step = train_station::Arange::new(1i64, 7, 0);
-        let refused = Tensor::arange_with(zero_step, options.with_device(device));
+        let refused = Tensor::arange_with(1i64, 7, 0, options.with_device(device));
         assert_eq!(refused.err().unwrap().kind(), ErrorKind::Shape);
     });
 }

@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use std::hint::black_box;
 use std::io::Cursor;
 
-use train_station::io::{JsonFormat, JsonOptions, LoadContext, TensorIo};
+use train_station::io::{JsonFormat, JsonOptions, LoadContext};
 use train_station::{Tensor, default_runtime};
 
 use crate::developer::binary::{ObservedWriter, codec};

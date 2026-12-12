@@ -1,13 +1,18 @@
 //! Resource limits for reading and writing, and the checked extent of one tensor.
+use std::fmt;
+
 use crate::io::{IoError, IoErrorKind};
 use crate::{Dtype, Layout};
 
 /// The bounds of a [`Limits`] policy. Every boundary is inclusive.
 ///
-/// The defaults are conservative estimates, not format limits; applications that read untrusted
-/// data should set their own. Defaults: `rank` 64, `entries` 4096, `name_bytes` 4096,
-/// `metadata_bytes` 16 MiB, `tensor_bytes` 256 MiB, `selected_bytes` 256 MiB, `encoded_bytes`
-/// 1 GiB, `chunk_bytes` 64 KiB, `depth` 64.
+/// [`LimitsSpec::default`] is the read policy. It bounds what a file can make the reader
+/// allocate beyond its own bytes: `rank` 64, `entries` 65,536, `name_bytes` 4096,
+/// `metadata_bytes` 16 MiB, `depth` 64 and `chunk_bytes` 64 KiB of conversion staging. The data
+/// extents `tensor_bytes`, `selected_bytes` and `encoded_bytes` are unbounded, because a reader
+/// admits a payload only after checking that the file holds all of its bytes, so tensor
+/// allocation stays proportional to the file's length. Set them to cap the memory one load may
+/// use. Writes use the same policy by default, so a default write always reads back.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct LimitsSpec {
     /// Maximum axes per tensor.
@@ -36,24 +41,53 @@ pub struct LimitsSpec {
     pub depth: usize,
 }
 
+/// The largest byte limit [`Limits::try_new`] accepts; a byte limit at this value is unbounded.
+const UNBOUNDED_BYTES: usize = isize::MAX as usize;
+
+/// Conversion staging of the default policies.
+const DEFAULT_CHUNK_BYTES: usize = 64 << 10;
+
 impl Default for LimitsSpec {
     fn default() -> Self {
         Self {
             rank: 64,
-            entries: 4096,
+            entries: 1 << 16,
             name_bytes: 4096,
             metadata_bytes: 16 << 20,
-            tensor_bytes: 256 << 20,
-            selected_bytes: 256 << 20,
-            encoded_bytes: 1 << 30,
-            chunk_bytes: 64 << 10,
+            tensor_bytes: UNBOUNDED_BYTES,
+            selected_bytes: UNBOUNDED_BYTES,
+            encoded_bytes: UNBOUNDED_BYTES,
+            chunk_bytes: DEFAULT_CHUNK_BYTES,
             depth: 64,
         }
     }
 }
 
-/// A validated, immutable resource policy. [`Limits::intersection`] combines a reader's policy
-/// with a load context's, keeping the tighter bound of each.
+impl LimitsSpec {
+    /// Every bound at its maximum, with the default 64 KiB of conversion staging: a read policy
+    /// for files from a trusted source, and a write policy for headers beyond the read defaults.
+    #[inline]
+    pub const fn unbounded() -> Self {
+        Self {
+            rank: usize::MAX,
+            entries: usize::MAX,
+            name_bytes: UNBOUNDED_BYTES,
+            metadata_bytes: UNBOUNDED_BYTES,
+            tensor_bytes: UNBOUNDED_BYTES,
+            selected_bytes: UNBOUNDED_BYTES,
+            encoded_bytes: UNBOUNDED_BYTES,
+            chunk_bytes: DEFAULT_CHUNK_BYTES,
+            depth: usize::MAX,
+        }
+    }
+}
+
+/// A validated, immutable resource policy. The default is the read policy of
+/// [`LimitsSpec::default`].
+///
+/// A limit error names the limit and gives both values, for example
+/// `selected_bytes limit 268435456 exceeded: 335544320`. A streamed count that stops at the
+/// first excess reports the lower bound it reached, `at least ...`.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Limits {
     spec: LimitsSpec,
@@ -65,22 +99,38 @@ impl Limits {
     /// # Errors
     /// [`IoErrorKind::Limit`] if `chunk_bytes` is zero or any byte limit exceeds `isize::MAX`.
     pub fn try_new(spec: LimitsSpec) -> Result<Self, IoError> {
-        if spec.chunk_bytes == 0
-            || [
-                spec.metadata_bytes,
-                spec.tensor_bytes,
-                spec.selected_bytes,
-                spec.encoded_bytes,
-                spec.chunk_bytes,
-                spec.name_bytes,
-            ]
-            .into_iter()
-            .any(|value| value > isize::MAX as usize)
-        {
-            return Err(limit("invalid byte limit or zero conversion capacity"));
+        if spec.chunk_bytes == 0 {
+            return Err(IoError::new(
+                IoErrorKind::Limit,
+                "chunk_bytes limit must be at least 1",
+            ));
+        }
+
+        for (name, value) in [
+            ("metadata_bytes", spec.metadata_bytes),
+            ("tensor_bytes", spec.tensor_bytes),
+            ("selected_bytes", spec.selected_bytes),
+            ("encoded_bytes", spec.encoded_bytes),
+            ("chunk_bytes", spec.chunk_bytes),
+            ("name_bytes", spec.name_bytes),
+        ] {
+            if value > UNBOUNDED_BYTES {
+                return Err(IoError::new(
+                    IoErrorKind::Limit,
+                    format!("{name} limit {value} exceeds the maximum {UNBOUNDED_BYTES}"),
+                ));
+            }
         }
 
         Ok(Self { spec })
+    }
+
+    /// The policy of [`LimitsSpec::unbounded`], for files from a trusted source.
+    #[inline]
+    pub const fn unbounded() -> Self {
+        Self {
+            spec: LimitsSpec::unbounded(),
+        }
     }
 
     #[inline]
@@ -95,45 +145,20 @@ impl Limits {
         self.spec.chunk_bytes.min(64 << 10)
     }
 
-    /// Returns the policy that keeps the tighter bound of each field.
-    pub fn intersection(self, other: Self) -> Self {
-        let left = self.spec;
-        let right = other.spec;
-
-        Self {
-            spec: LimitsSpec {
-                rank: left.rank.min(right.rank),
-                entries: left.entries.min(right.entries),
-                name_bytes: left.name_bytes.min(right.name_bytes),
-                metadata_bytes: left.metadata_bytes.min(right.metadata_bytes),
-                tensor_bytes: left.tensor_bytes.min(right.tensor_bytes),
-                selected_bytes: left.selected_bytes.min(right.selected_bytes),
-                encoded_bytes: left.encoded_bytes.min(right.encoded_bytes),
-                chunk_bytes: left.chunk_bytes.min(right.chunk_bytes),
-                depth: left.depth.min(right.depth),
-            },
-        }
-    }
-
     /// Checks a document's encoded size, metadata size and entry count against the limits;
     /// `metadata` is `(metadata_bytes, entries)`.
     ///
     /// # Errors
-    /// [`IoErrorKind::Limit`] if any of them exceeds its limit.
+    /// [`IoErrorKind::Limit`] naming the first of `encoded_bytes`, `metadata_bytes` and
+    /// `entries` that is exceeded.
     pub fn check_document(
         &self,
         encoded_bytes: usize,
         (metadata_bytes, entries): (usize, usize),
     ) -> Result<(), IoError> {
-        if encoded_bytes > self.spec.encoded_bytes
-            || metadata_bytes > self.spec.metadata_bytes
-            || entries > self.spec.entries
-        {
-            return Err(limit(
-                "document extent, metadata or entry count exceeds policy",
-            ));
-        }
-        Ok(())
+        check("encoded_bytes", self.spec.encoded_bytes, encoded_bytes)?;
+        check("metadata_bytes", self.spec.metadata_bytes, metadata_bytes)?;
+        check("entries", self.spec.entries, entries)
     }
 
     /// Checks a decoded name against `name_bytes`.
@@ -141,10 +166,7 @@ impl Limits {
     /// # Errors
     /// [`IoErrorKind::Limit`] if the name is longer than `name_bytes`.
     pub fn check_name(&self, name: &str) -> Result<(), IoError> {
-        if name.len() > self.spec.name_bytes {
-            return Err(limit("decoded name exceeds policy"));
-        }
-        Ok(())
+        check("name_bytes", self.spec.name_bytes, name.len())
     }
 
     /// Checks a nesting depth against `depth`.
@@ -152,10 +174,7 @@ impl Limits {
     /// # Errors
     /// [`IoErrorKind::Limit`] if `depth` is above the limit.
     pub fn check_depth(&self, depth: usize) -> Result<(), IoError> {
-        if depth > self.spec.depth {
-            return Err(limit("document nesting exceeds policy"));
-        }
-        Ok(())
+        check("depth", self.spec.depth, depth)
     }
 
     /// Checks that the payload range `(offset, bytes)` lies within an archive of `extent` bytes.
@@ -180,15 +199,17 @@ impl Limits {
     ///
     /// # Errors
     /// - [`IoErrorKind::Limit`] if the rank exceeds `rank`, the wire width is zero, the native
-    ///   extent exceeds `tensor_bytes` or the wire extent exceeds `encoded_bytes`.
+    ///   extent exceeds `tensor_bytes` or the wire extent exceeds `encoded_bytes`; the error
+    ///   names the limit.
     /// - [`IoErrorKind::Tensor`] if the shape's extent overflows.
     pub fn tensor_extent(
         &self,
         shape: &[usize],
         (dtype, wire_width): (&Dtype, usize),
     ) -> Result<TensorExtent, IoError> {
-        if shape.len() > self.spec.rank || wire_width == 0 {
-            return Err(limit("rank exceeds policy or zero wire width"));
+        check("rank", self.spec.rank, shape.len())?;
+        if wire_width == 0 {
+            return Err(IoError::new(IoErrorKind::Limit, "codec wire width is zero"));
         }
 
         let layout = Layout::from_shape(shape, dtype.element_stride())?;
@@ -200,11 +221,10 @@ impl Limits {
 
         let wire_bytes = elements
             .checked_mul(wire_width)
-            .ok_or_else(|| limit("wire size overflow"))?;
+            .ok_or_else(|| exceeded("encoded_bytes", self.spec.encoded_bytes, OVERFLOW))?;
 
-        if native_bytes > self.spec.tensor_bytes || wire_bytes > self.spec.encoded_bytes {
-            return Err(limit("tensor native/wire extent exceeds policy"));
-        }
+        check("tensor_bytes", self.spec.tensor_bytes, native_bytes)?;
+        check("encoded_bytes", self.spec.encoded_bytes, wire_bytes)?;
 
         Ok(TensorExtent {
             elements,
@@ -243,6 +263,26 @@ impl TensorExtent {
     }
 }
 
-pub(in crate::io) fn limit(message: &'static str) -> IoError {
-    IoError::new(IoErrorKind::Limit, message)
+/// The observed value of a size whose computation overflowed.
+pub(in crate::io) const OVERFLOW: &str = "the size overflows the address space";
+
+/// The limit error for `name`: `{name} limit {limit} exceeded: {actual}`.
+pub(in crate::io) fn exceeded(name: &str, limit: usize, actual: impl fmt::Display) -> IoError {
+    IoError::new(
+        IoErrorKind::Limit,
+        format!("{name} limit {limit} exceeded: {actual}"),
+    )
+}
+
+/// Fails with [`exceeded`] when `actual` is above `limit`.
+pub(in crate::io) fn check(name: &str, limit: usize, actual: usize) -> Result<(), IoError> {
+    if actual > limit {
+        return Err(exceeded(name, limit, actual));
+    }
+    Ok(())
+}
+
+/// A streamed count stopped at its first excess: the actual value is at least `reached`.
+pub(in crate::io) fn at_least(reached: usize) -> String {
+    format!("at least {reached}")
 }

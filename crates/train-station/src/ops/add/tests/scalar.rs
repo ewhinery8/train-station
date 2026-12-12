@@ -139,34 +139,32 @@ fn div_zero_remainder_and_fmod_follow_their_signs() {
 #[test]
 fn complex_scalar_matches_width_and_real_scalar_stays_complex() {
     let mut real = Tensor::from_slice(&[1.0f32, 2.0]).unwrap();
-    let narrow = real.add_scalar_complex(C64::new(0.0, 1.0)).unwrap();
+    let narrow = real.add_scalar(C64::new(0.0, 1.0)).unwrap();
     assert_eq!(narrow.dtype(), &C64_DTYPE);
     assert_eq!(
         narrow.to_vec::<C64>().unwrap(),
         vec![C64::new(1.0, 1.0), C64::new(2.0, 1.0)]
     );
     assert_eq!(
-        real.add_scalar_complex_(C64::new(0.0, 1.0))
-            .unwrap_err()
-            .kind(),
+        real.add_scalar_(C64::new(0.0, 1.0)).unwrap_err().kind(),
         ErrorKind::Dtype
     );
 
     let wide = Tensor::from_slice(&[1.0f64]).unwrap();
-    let promoted = wide.add_scalar_complex(C64::new(0.0, 1.0)).unwrap();
+    let promoted = wide.add_scalar(C64::new(0.0, 1.0)).unwrap();
     assert_eq!(promoted.dtype(), &C128_DTYPE);
     assert_eq!(
         promoted.to_vec::<C128>().unwrap(),
         vec![C128::new(1.0, 1.0)]
     );
-    let direct = wide.add_scalar_complex128(C128::new(0.0, 2.0)).unwrap();
+    let direct = wide.add_scalar(C128::new(0.0, 2.0)).unwrap();
     assert_eq!(direct.to_vec::<C128>().unwrap(), vec![C128::new(1.0, 2.0)]);
 
     let mut complex = Tensor::from_slice(&[C64::new(1.0, 2.0)]).unwrap();
     complex += 1.0;
     assert_eq!(complex.dtype(), &C64_DTYPE);
     assert_eq!(complex.to_vec::<C64>().unwrap(), vec![C64::new(2.0, 2.0)]);
-    complex.sub_scalar_complex_(C64::new(0.0, 2.0)).unwrap();
+    complex.sub_scalar_(C64::new(0.0, 2.0)).unwrap();
     assert_eq!(complex.to_vec::<C64>().unwrap(), vec![C64::new(2.0, 0.0)]);
 
     let complex_base = Tensor::from_slice(&[C64::new(1.0, 2.0)]).unwrap();
@@ -235,7 +233,7 @@ fn scalar_is_a_constant_in_the_gradient() {
         .requires_grad(true)
         .unwrap();
     complex
-        .mul_scalar_complex(C64::new(0.0, 1.0))
+        .mul_scalar(C64::new(0.0, 1.0))
         .unwrap()
         .backward_with(crate::BackwardOptions {
             seed: Some(Tensor::from_slice(&[C64::new(1.0, 0.0)]).unwrap()),
@@ -256,14 +254,14 @@ fn pow_scalar_keeps_float_dtypes_and_promotes_integers_out_of_place() {
         .unwrap()
         .cast(&F16_DTYPE)
         .unwrap();
-    let squared = half.pow_scalar_class(2.0).unwrap();
+    let squared = half.pow_scalar(2.0).unwrap();
     assert_eq!(squared.dtype(), &F16_DTYPE);
     assert_eq!(squared.to_vec::<F16>().unwrap()[0].to_f32(), 9.0);
 
     let mut ints = Tensor::from_slice(&[2i32, 3]).unwrap();
     assert_eq!(ints.pow_scalar_(2.0).unwrap_err().kind(), ErrorKind::Dtype);
     assert_eq!(ints.to_vec::<i32>().unwrap(), vec![2, 3]);
-    let promoted = ints.pow_scalar_class(2.0).unwrap();
+    let promoted = ints.pow_scalar(2.0).unwrap();
     assert_eq!(promoted.dtype(), &F32_DTYPE);
     assert_eq!(promoted.to_vec::<f32>().unwrap(), vec![4.0, 9.0]);
     assert_eq!(
@@ -275,7 +273,7 @@ fn pow_scalar_keeps_float_dtypes_and_promotes_integers_out_of_place() {
 #[test]
 fn complex_scalar_division_zero_components_and_scalar_classes_match_native_literals() {
     macro_rules! check {
-        ($complex:ty, $real:ty, $complex_method:ident) => {{
+        ($complex:ty, $real:ty) => {{
             let infinity = <$real>::INFINITY;
             let nan = <$real>::NAN;
             let input = [
@@ -379,7 +377,7 @@ fn complex_scalar_division_zero_components_and_scalar_classes_match_native_liter
                     .requires_grad(true)
                     .unwrap();
                 let output = leaf
-                    .$complex_method(<$complex>::new(divisor as $real, 0.0))
+                    .div_scalar(<$complex>::new(divisor as $real, 0.0))
                     .unwrap();
                 compare(&output.to_vec::<$complex>().unwrap(), &expected);
                 output
@@ -395,8 +393,8 @@ fn complex_scalar_division_zero_components_and_scalar_classes_match_native_liter
             }
         }};
     }
-    check!(C64, f32, div_scalar_complex);
-    check!(C128, f64, div_scalar_complex128);
+    check!(C64, f32);
+    check!(C128, f64);
 }
 
 #[test]

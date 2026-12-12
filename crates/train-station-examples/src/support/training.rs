@@ -83,8 +83,8 @@ impl TrainingState {
             ));
         }
 
-        let (inputs, targets) = self.task.batch(self.generator, self.batch)?;
-        self.generator = self.generator.advance((self.batch * FEATURES) as u64)?;
+        let key = self.generator.take(&[self.batch, FEATURES])?;
+        let (inputs, targets) = self.task.batch(key, self.batch)?;
 
         let prediction = self.model.forward(&self.normalization.apply(&inputs)?)?;
         let loss = mse_loss(&prediction, &targets)?;

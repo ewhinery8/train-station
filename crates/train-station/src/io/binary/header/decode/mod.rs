@@ -3,7 +3,8 @@ use std::io::Read;
 
 use crate::io::binary::header::{METADATA_KEY, RawHeader, RawTensor};
 use crate::io::json::lexer::Lexer;
-use crate::io::limits::limit;
+use crate::io::json::retag;
+use crate::io::limits::check;
 use crate::io::{IoError, IoErrorKind, Limits};
 
 /// Parses only the admitted header, retaining no payload tokens.
@@ -50,9 +51,7 @@ fn root<R: Read>(lexer: &mut Lexer<R>, limits: &Limits) -> Result<RawHeader, IoE
             lexer.colon()?;
             header.metadata = Some(strings(lexer, limits)?);
         } else {
-            if header.tensors.len() >= limits.spec().entries {
-                return Err(limit("header entry count exceeds policy"));
-            }
+            check("entries", limits.spec().entries, header.tensors.len() + 1)?;
             limits.check_name(&key)?;
             lexer.colon()?;
             header.tensors.push(fields(lexer, key, limits)?);
@@ -81,14 +80,9 @@ fn strings<R: Read>(
 }
 
 fn name<R: Read>(lexer: &mut Lexer<R>, maximum: usize) -> Result<String, IoError> {
-    lexer.string(maximum).map_err(|error| {
-        if error.kind() == IoErrorKind::Limit && error.to_string() == "decoded token exceeds policy"
-        {
-            limit("decoded name exceeds policy")
-        } else {
-            error
-        }
-    })
+    lexer
+        .string(maximum)
+        .map_err(|error| retag(error, "name_bytes", 0))
 }
 
 fn text<R: Read>(lexer: &mut Lexer<R>, maximum: usize) -> Result<String, IoError> {
@@ -155,9 +149,7 @@ fn dimensions<R: Read>(lexer: &mut Lexer<R>, limits: &Limits) -> Result<Vec<u64>
     let mut first = true;
 
     while lexer.next(&mut first, b']')? {
-        if shape.len() >= limits.spec().rank {
-            return Err(limit("rank exceeds policy"));
-        }
+        check("rank", limits.spec().rank, shape.len() + 1)?;
         shape.push(lexer.unsigned_exact()?);
     }
 

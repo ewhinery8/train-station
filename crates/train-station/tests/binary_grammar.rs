@@ -7,8 +7,7 @@ use std::io::Cursor;
 
 use train_station::default_runtime;
 use train_station::io::{
-    Archive, ArchiveOptions, ArchiveReadOptions, Encoding, IoErrorKind, Limits, LimitsSpec,
-    LoadContext, write_archive,
+    Archive, ArchiveOptions, Encoding, IoErrorKind, Limits, LimitsSpec, LoadContext, write_archive,
 };
 
 use binary_support::recording::{Recording, bytes_read};
@@ -312,7 +311,7 @@ fn mixed_f32_and_fp8_inspection_and_selection_preserve_supported_entries() {
     let bytes = archive(header, &hex("0000803f 000000c0 387f"));
     let payload_start = bytes.len() - 10;
     let (reader, log) = Recording::new(bytes);
-    let mut archive = Archive::open(reader, Limits::default()).unwrap();
+    let mut archive = Archive::open(reader).unwrap();
 
     assert_eq!(archive.entries().len(), 2);
     assert_eq!(
@@ -357,10 +356,10 @@ fn mixed_f32_and_fp8_inspection_and_selection_preserve_supported_entries() {
         header,
         &hex("0000803f 000000c0 387f"),
     ));
-    let strict = ArchiveReadOptions::default().require_digests(true);
+    let strict = LoadContext::new(&runtime).with_required_digests(true);
     let mut archive = Archive::open_with(reader, &strict).unwrap();
     log.borrow_mut().clear();
-    let error = archive.load(&["quantized"], &context).err().unwrap();
+    let error = archive.load(&["quantized"], &strict).err().unwrap();
     assert_eq!(error.kind(), IoErrorKind::UnsupportedCodec);
     assert!(error.to_string().contains("quantized"));
     assert!(error.to_string().contains("F8_E4M3"));
@@ -399,8 +398,7 @@ fn invalid_bool_bytes_fail_at_load_and_roll_back_the_batch() {
 }
 
 #[test]
-fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_metadata_and_empty_headers()
- {
+fn load_context_bounds_metadata_and_empty_headers_before_any_payload_read() {
     let runtime = default_runtime().unwrap();
 
     let policy = |name_bytes, depth| {
@@ -436,13 +434,23 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_metad
     ] {
         let bytes = binary_support::archive(header, payload);
         let (reader, log) = Recording::new(bytes.clone());
-        let mut archive = Archive::open(reader, policy(128, 64)).unwrap();
+        let mut archive = Archive::open_with(
+            reader,
+            &LoadContext::new(&runtime).with_limits(policy(128, 64)),
+        )
+        .unwrap();
         log.borrow_mut().clear();
         let takes = runtime.memory_diagnostics().takes;
 
-        let mut rejected = vec![(policy(128, depth - 1), "document nesting exceeds policy")];
+        let mut rejected = vec![(
+            policy(128, depth - 1),
+            format!("depth limit {} exceeded: {depth}", depth - 1),
+        )];
         if name_bytes != 0 {
-            rejected.push((policy(name_bytes - 1, depth), "decoded name exceeds policy"));
+            rejected.push((
+                policy(name_bytes - 1, depth),
+                format!("name_bytes limit {} exceeded: {name_bytes}", name_bytes - 1),
+            ));
         }
 
         for (limits, message) in rejected {
@@ -455,10 +463,12 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_metad
                 assert_eq!(runtime.memory_diagnostics().takes, takes);
             }
 
+            // Opening streams the header, so a name reports the lower bound it reached.
             let (reader, open_log) = Recording::new(bytes.clone());
-            let error = Archive::open(reader, limits).err().unwrap();
+            let error = Archive::open_with(reader, &context).err().unwrap();
             assert_eq!(error.kind(), IoErrorKind::Limit);
-            assert_eq!(error.to_string(), message);
+            let limit = message.split(':').next().unwrap();
+            assert!(error.to_string().starts_with(limit), "{error}");
             assert!(
                 open_log.borrow().iter().all(|&(start, count)| {
                     start as usize + count <= bytes.len() - payload.len()
@@ -486,6 +496,6 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_metad
             );
         }
 
-        assert!(Archive::open(Cursor::new(bytes), exact).is_ok());
+        assert!(Archive::open_with(Cursor::new(bytes), &context).is_ok());
     }
 }

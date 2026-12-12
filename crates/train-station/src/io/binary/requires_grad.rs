@@ -1,6 +1,6 @@
 //! The `train_station.requires_grad` declaration: the entries saved while they required
 //! gradients. The format is specified in docs/file-formats.md in the repository.
-use crate::io::limits::limit;
+use crate::io::limits::check;
 use crate::io::{IoError, Limits};
 
 use super::header::{Field, FieldValue};
@@ -39,9 +39,7 @@ pub(super) fn parse(text: &str, limits: &Limits) -> Result<Vec<String>, IoError>
         let mut first = true;
 
         while lexer.next(&mut first, b']')? {
-            if names.len() >= limits.spec().entries {
-                return Err(limit("requires_grad entry count exceeds policy"));
-            }
+            check("entries", limits.spec().entries, names.len() + 1)?;
 
             names.push(bounded_name(lexer, limits.spec().name_bytes)?);
         }

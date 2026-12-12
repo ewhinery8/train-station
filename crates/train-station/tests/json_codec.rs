@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 
 use train_station::io::{
     Codec, CodecIdentity, CodecRegistry, F32Codec, IoError, IoErrorKind, JsonOptions, Limits,
-    LimitsSpec, LoadContext, TensorIo, WriteOptions,
+    LimitsSpec, LoadContext, WriteOptions,
 };
 use train_station::{
     BuiltinCpuProvider, Dtype, DtypeCaps, DtypeIdentity, DtypeSpec, Element, MemoryPolicy, Runtime,

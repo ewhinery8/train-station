@@ -14,7 +14,7 @@ mod shape;
 use train_station::{Distribution, GeneratorState, Tensor};
 
 pub(crate) const KEY: GeneratorState = GeneratorState::new(23).with_counter(7);
-pub(crate) const UNIT: Distribution = Distribution::new(0.0, 1.0);
+pub(crate) const UNIT: Distribution = Distribution::uniform(0.0, 1.0);
 
 const GOLDEN: u64 = 0x9e37_79b9_7f4a_7c15;
 

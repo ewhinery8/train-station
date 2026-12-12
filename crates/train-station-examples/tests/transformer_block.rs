@@ -4,7 +4,7 @@
 //! into a fresh runtime.
 mod support;
 
-use train_station::{Arange, BuiltinCpuProvider, GeneratorState, Runtime, Tensor, no_grad};
+use train_station::{BuiltinCpuProvider, GeneratorState, Runtime, Tensor, no_grad};
 use train_station_examples::artifact::{Manifest, load_model, save_model};
 use train_station_examples::layers::attention::{AttentionMask, MultiheadAttention};
 use train_station_examples::layers::dropout::Dropout;
@@ -103,7 +103,7 @@ impl Net {
         (tokens, mode, key): (&Tensor, Mode, GeneratorState),
     ) -> (Tensor, GeneratorState) {
         let length = tokens.shape()[1];
-        let places = Tensor::arange(Arange::new(0i64, length as i64, 1)).unwrap();
+        let places = Tensor::arange(0i64, length as i64, 1).unwrap();
         let mut embedded = self.tokens.forward(store, tokens).unwrap();
 
         if variant.positions {

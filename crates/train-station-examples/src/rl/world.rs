@@ -6,7 +6,7 @@
 use std::f32::consts::PI;
 
 use train_station::{
-    Arange, F32_DTYPE, I64_DTYPE, IntegerRange, ReduceOptions, Tensor, TensorError, no_grad,
+    F32_DTYPE, I64_DTYPE, IntegerRange, ReduceOptions, Tensor, TensorError, no_grad,
 };
 
 use crate::ExampleError;
@@ -66,8 +66,7 @@ impl World {
 
         let walls = wall.cast(&F32_DTYPE)?;
         let is_free = walls.reshape(&[cells])?.eq(&open)?;
-        let free_indices =
-            Tensor::arange(Arange::new(0i64, cells as i64, 1))?.masked_select(&is_free)?;
+        let free_indices = Tensor::arange(0i64, cells as i64, 1)?.masked_select(&is_free)?;
         let free_centers = coordinate
             .add_scalar(0.5f32)?
             .index_select(0, &free_indices)?;
@@ -165,7 +164,7 @@ fn axis_row(grid: &Grid, per_axis: impl Fn(usize) -> usize) -> Result<Tensor, Te
 /// `[cells, D]` integer coordinates of every cell: `flat / stride` modulo the extent.
 fn coordinates(grid: &Grid) -> Result<Tensor, TensorError> {
     let cells = grid.cells();
-    Tensor::arange(Arange::new(0.0f32, cells as f32, 1.0))?
+    Tensor::arange(0.0f32, cells as f32, 1.0)?
         .reshape(&[cells, 1])?
         .div_floor(&strides_row(grid)?)?
         .remainder(&extents_row(grid)?)

@@ -150,38 +150,57 @@ identity or code. The wire formats are specified in
 
 ### Tensors
 
-| Format | API | Choose it for |
+One call saves or loads with the defaults, onto the calling thread's runtime:
+
+| Format | Save / load | Choose it for |
 |---|---|---|
-| JSON | `to_json`, `save_json`; `Tensor::from_json`, `load_json` | Human-readable files, small data, JSON tools |
-| Binary | `to_binary`, `save_binary`; `from_binary`, `load_binary` | Size and speed (1024 F32 values: 4280 bytes versus 9191 as JSON) |
-| Named archive | `save_archive`; `Archive::open_file(path, Limits::default())?` | Several Tensors in one file, loading only some |
+| Binary | `x.save(path)?` / `Tensor::load(path)?` | Size and speed (1024 F32 values: 4280 bytes versus 9191 as JSON) |
+| JSON | `x.save_json(path)?` / `Tensor::load_json(path)?` | Human-readable files, small data, JSON tools |
+| Named tensors | `io::save_named(path, [("w", &w), ...])?` / `io::load_named(path)?` | A model's parameters in one file, loaded as a `BTreeMap<String, Tensor>` |
+
+```rust
+let weights = weights.requires_grad(true)?; // a parameter; `bias` is a plain value
+save_named(&path, [("weights", &weights), ("bias", &bias)])?;
+let loaded = load_named(&path)?;
+assert!(loaded["weights"].tracks_grad() && !loaded["bias"].tracks_grad());
+```
 
 - Both formats are exact: dtype, shape and bits, including NaN payloads, infinities, `-0.0`,
   subnormals and I64 beyond 2^53.
-- A load needs a `LoadContext::new(&runtime)` naming the runtime the Tensor lives in. As with
-  `torch.save`/`torch.load`, `requires_grad` is saved and restored: a Tensor saved while it
-  required gradients (a leaf, or a recorded output) loads as a new trainable leaf with no
-  `.grad` and no history; anything else loads as a plain value.
-  `LoadContext::with_restore_requires_grad(false)` loads everything as plain values. Either way,
+- As with `torch.save`/`torch.load`, `requires_grad` is saved and restored: a Tensor saved while
+  it required gradients (a leaf, or a recorded output) loads as a new trainable leaf with no
+  `.grad` and no history; anything else loads as a plain value. Either way,
   `requires_grad(true)` or `requires_grad(false)` changes a loaded Tensor; save `x.detach()` to
   store `x` as plain data.
-- `Archive::open_file` reads only the header: `entries()` lists names, dtypes and shapes;
-  `load(&["bias"], &context)` reads just those entries.
-- `Limits` bound what a load may allocate (defaults: rank 64, 4096 entries, 256 MiB per Tensor,
-  1 GiB per file); `LoadContext::with_limits` tightens them. `ArchiveOptions::with_digests(true)`
-  stores a SHA-256 per entry, so a changed byte fails with kind `Integrity`. Digests detect damage;
-  they do not authenticate a file.
+- The defaults load any well-formed file whose bytes are present, at any size: reading allocates
+  in proportion to the file's length, and the header bounds (rank 64, 65,536 entries, 16 MiB of
+  metadata) stop a small file from making the reader build a large structure. Writes use the
+  same defaults, so whatever you save with them loads back.
 - The binary format is safetensors. `ArchiveProfile::Portable` writes plain safetensors that
   Python's `safetensors` reads; the default profile also stores `i128`, `u128` and custom dtypes.
 
+**Control.** The `_with` forms take options:
+
+| You want to | API |
+|---|---|
+| Write digests, the portable profile, application fields or a sync | `x.save_with(path, &ArchiveOptions::default().with_digests(true))?`, `save_archive(path, &entries, &options)?`, `x.save_json_with(path, &JsonOptions)?` |
+| Load onto a given runtime, cap memory, require digests or a profile, load plain values | `Tensor::load_with(path, &context)?`, `Tensor::load_json_with`, `io::load_named_with(path, &context)?` with a `LoadContext` |
+| Inspect an archive, or load only some entries | `Archive::open_file(path)?` (or `open_file_with(path, &context)`), then `entries()`, `load(&names, &context)` |
+| Read and write memory or streams | `to_binary`, `from_binary`, `write_binary`, `read_binary`, `to_json`, `from_json`, ... |
+
+- `LoadContext::new(&runtime)` names the runtime the Tensors live in and is the one place for read
+  settings: `with_limits` (for example a `selected_bytes` cap on uploads),
+  `with_required_digests`, `with_required_profile` and `with_restore_requires_grad(false)`, which
+  loads everything as plain values. Open an archive and load from it with the same context.
+- `Archive::open_file` reads only the header: `entries()` lists names, dtypes and shapes;
+  `load(&["bias"], &context)` reads just those entries.
+- `ArchiveOptions::with_digests(true)` stores a SHA-256 per entry, so a changed byte fails with
+  kind `Integrity`. Digests detect damage; they do not authenticate a file.
+
 ```rust
-let weights = weights.requires_grad(true)?; // a parameter; `bias` and `step` are plain values
-let entries = [("weights", &weights), ("bias", &bias), ("step", &step)];
-save_archive(&path, &entries, &ArchiveOptions::default())?;
-let mut archive = Archive::open_file(&path, Limits::default())?;
+let mut archive = Archive::open_file(&path)?;
 assert!(archive.entry("weights").unwrap().requires_grad()); // read from the header alone
-let selected = archive.load(&["weights", "bias"], &LoadContext::new(&runtime))?;
-assert!(selected[0].1.tracks_grad() && !selected[1].1.tracks_grad());
+let selected = archive.load(&["weights"], &LoadContext::new(&runtime))?;
 ```
 
 **Example:** `save_and_load_tensors` round-trips JSON and binary, shows what a file keeps and
@@ -214,9 +233,9 @@ drops, loads one archive entry, and refuses an oversized and a damaged file. Run
 
 | PyTorch | Train Station |
 |---|---|
-| `torch.save(x, p)` / `torch.load(p)` | `x.save_binary(p, &options)?` / `Tensor::load_binary(p, &context)?` |
-| `torch.save({"a": x}, p)` | `save_archive`; `Archive::load(&["a"], &context)` |
-| `safetensors.torch.save_file` / `load_file` | `save_archive` with `ArchiveProfile::Portable` / `Archive` |
+| `torch.save(x, p)` / `torch.load(p)` | `x.save(p)?` / `Tensor::load(p)?` |
+| `torch.save({"a": x}, p)` / `torch.load(p)` | `io::save_named(p, [("a", &x)])?` / `io::load_named(p)?` |
+| `safetensors.torch.save_file` / `load_file` | `save_archive` with `ArchiveProfile::Portable` / `io::load_named` or `Archive` |
 | `torch.save(model.state_dict(keep_vars=True), p)` (keeps `requires_grad`) | `save_model(&p, &manifest, (&parameters, &[]))?` |
 | `model.load_state_dict(torch.load(p))` | `load_model(&p, &manifest, (&mut parameters, &[]))?` |
 | `{"model": ..., "optimizer": opt.state_dict()}` | Model entries plus optimizer Tensors as extras |

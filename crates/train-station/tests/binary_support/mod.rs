@@ -99,7 +99,7 @@ pub fn from_wire(dtype: &str, shape: &[usize], wire: &[u8]) -> Tensor {
         )
         .unwrap();
     let context = LoadContext::new(&runtime);
-    let mut session = context.session(Limits::default());
+    let mut session = context.session();
     session
         .load((registration, shape), (&mut &wire[..], wire.len()))
         .unwrap()
@@ -170,13 +170,13 @@ pub fn requires_grad_fixture(name: &str) -> Vec<u8> {
 }
 
 pub fn open(bytes: Vec<u8>) -> Archive<Cursor<Vec<u8>>> {
-    Archive::open(Cursor::new(bytes), Limits::default()).unwrap()
+    Archive::open(Cursor::new(bytes)).unwrap()
 }
 
 pub fn kind_of(bytes: Vec<u8>) -> Option<IoErrorKind> {
     let runtime = default_runtime().unwrap();
     let context = LoadContext::new(&runtime);
-    Archive::open(Cursor::new(bytes), Limits::default())
+    Archive::open(Cursor::new(bytes))
         .and_then(|mut archive| archive.load_all(&context))
         .err()
         .map(|error| error.kind())

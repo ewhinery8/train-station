@@ -262,18 +262,7 @@ impl Tensor {
 
 binary_operators!(Mul::mul, MulAssign::mul_assign, mul, mul_);
 
-crate::ops::add::scalar_rhs::scalar_methods!(
-    2,
-    mul_scalar,
-    mul_scalar_,
-    mul_scalar_complex,
-    mul_scalar_complex_,
-    mul_scalar_complex128,
-    mul_scalar_complex128_,
-    "mul",
-    "",
-    ""
-);
+crate::ops::add::scalar_rhs::scalar_methods!(2, mul_scalar, mul_scalar_, "mul", "", "");
 
 mod kernels;
 #[cfg(test)]

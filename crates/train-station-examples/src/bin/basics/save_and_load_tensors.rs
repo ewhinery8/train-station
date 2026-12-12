@@ -1,15 +1,17 @@
 //! You computed some Tensors and want to keep them in a file, hand them to another program, or
-//! read a file you do not fully trust. This program writes a Tensor as JSON and as binary (text,
-//! bytes, files), shows what a file keeps (dtype, shape, exact bits, `requires_grad`) and drops
-//! (gradient history, `.grad`), stores named Tensors in one archive and loads only some, shows an
-//! oversized and a damaged file refused, and shows the binary is safetensors.
+//! read a file you do not fully trust. This program saves and loads a Tensor in one call
+//! (`save` / `load`, `save_json` / `load_json`), then as text and bytes; shows what a file keeps
+//! (dtype, shape, exact bits, `requires_grad`) and drops (gradient history, `.grad`); stores
+//! named Tensors in one file (`save_named` / `load_named`) and loads only some; shows a file
+//! refused by explicit limits and a damaged one by its digest; and shows the binary is
+//! safetensors.
 //! Guide: `docs/training.md#saving-and-loading`.
 use std::fs;
 use std::path::Path;
 
 use train_station::io::{
-    Archive, ArchiveOptions, ArchiveProfile, IoError, JsonOptions, Limits, LimitsSpec, LoadContext,
-    TensorIo, save_archive,
+    Archive, ArchiveOptions, ArchiveProfile, IoError, Limits, LimitsSpec, LoadContext, load_named,
+    save_named,
 };
 use train_station::{Runtime, Tensor, default_runtime};
 use train_station_examples::data::bits;
@@ -26,9 +28,10 @@ fn step_1_json(
     let text = weights.to_json()?;
     say!(report, "to_json: {text}");
 
-    weights.save_json(directory.join("weights.json"), &JsonOptions::default())?;
+    // One call each way, with the default options, onto this thread's runtime.
+    weights.save_json(directory.join("weights.json"))?;
+    let from_file = Tensor::load_json(directory.join("weights.json"))?;
     let from_text = Tensor::from_json(&text, context)?;
-    let from_file = Tensor::load_json(directory.join("weights.json"), context)?;
     let same = bits(&from_text)? == bits(&weights)? && bits(&from_file)? == bits(&weights)?;
     say!(
         report,
@@ -45,12 +48,11 @@ fn step_2_binary(
     say!(report, "step 2: a Tensor as bytes and as a binary file");
 
     let image = Tensor::from_iter((0..1024).map(|value| value as f32 * 0.001), &[32, 32])?;
-    let options = ArchiveOptions::default();
-    let bytes = image.to_binary(&options)?;
-    image.save_binary(directory.join("image.bin"), &options)?;
+    image.save(directory.join("image.bin"))?; // safetensors-compatible, like `torch.save`
+    let from_file = Tensor::load(directory.join("image.bin"))?;
 
+    let bytes = image.to_binary(&ArchiveOptions::default())?;
     let from_bytes = Tensor::from_binary(&bytes, context)?;
-    let from_file = Tensor::load_binary(directory.join("image.bin"), context)?;
     let same = bits(&from_bytes)? == bits(&image)? && bits(&from_file)? == bits(&image)?;
     say!(
         report,
@@ -176,11 +178,22 @@ fn step_5_archive(
     let bias = Tensor::from_slice(&[0.1f32, -0.2])?;
     let step = Tensor::from_slice(&[1200i64])?;
     let path = directory.join("model.tsb");
-    let entries = [("weights", &weights), ("bias", &bias), ("step", &step)];
-    save_archive(&path, &entries, &ArchiveOptions::default())?;
+    save_named(
+        &path,
+        [("weights", &weights), ("bias", &bias), ("step", &step)],
+    )?;
+
+    // One call loads every entry, keyed by name.
+    let named = load_named(&path)?;
+    say!(
+        report,
+        "load_named: {:?}, bias = {:?}",
+        named.keys().collect::<Vec<_>>(),
+        named["bias"].to_vec::<f32>()?
+    );
 
     // Opening reads only the header: names, dtypes and shapes, no payload.
-    let mut archive = Archive::open_file(&path, Limits::default())?;
+    let mut archive = Archive::open_file(&path)?;
     for entry in archive.entries() {
         say!(
             report,
@@ -215,7 +228,9 @@ fn refused<T>(result: Result<T, IoError>) -> Result<IoError, ExampleError> {
 fn step_6_refused_loads(report: &mut Report, runtime: &Runtime) -> Result<(), ExampleError> {
     say!(report, "step 6: oversized and damaged files are refused");
 
-    // 64 x 64 F32 is 16384 bytes. This policy admits 4096 bytes per Tensor.
+    // The default limits admit any well-formed file whose bytes are present. To cap what one
+    // load may allocate, set limits on the LoadContext. 64 x 64 F32 is 16384 bytes; this policy
+    // admits 4096 bytes per Tensor.
     let zeros = Tensor::zeros(&[64, 64])?;
     let limits = Limits::try_new(LimitsSpec {
         tensor_bytes: 4096,

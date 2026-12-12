@@ -6,7 +6,7 @@ mod binary_support;
 use std::io::Cursor;
 
 use train_station::io::{
-    ArchiveOptions, ArchiveProfile, Encoding, IoErrorKind, LoadContext, SafetensorsDtype, TensorIo,
+    ArchiveOptions, ArchiveProfile, Encoding, IoErrorKind, LoadContext, SafetensorsDtype,
     write_archive,
 };
 use train_station::{Tensor, default_runtime};

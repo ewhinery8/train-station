@@ -153,12 +153,10 @@ fn bounded_checkpoint_inference_recovers_after_pressure() {
         );
 
         let _guard = no_grad();
-        let mut archive = Archive::open(Cursor::new(&bytes), limits).unwrap();
+        let context = LoadContext::new(&runtime).with_limits(limits);
+        let mut archive = Archive::open_with(Cursor::new(&bytes), &context).unwrap();
         let mut loaded = archive
-            .load(
-                &["weights", "bias"],
-                &LoadContext::new(&runtime).with_limits(limits),
-            )
+            .load(&["weights", "bias"], &context)
             .unwrap()
             .into_iter();
         let (_, weights) = loaded.next().unwrap();

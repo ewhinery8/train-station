@@ -5,7 +5,7 @@ mod json_support;
 
 use train_station::io::{
     IoErrorKind, JsonFormat, JsonMetadata, JsonNumber, JsonObject, JsonOptions, JsonValue, Limits,
-    LimitsSpec, LoadContext, MetadataFields, TensorIo, WriteOptions,
+    LimitsSpec, LoadContext, MetadataFields, WriteOptions,
 };
 use train_station::{Tensor, default_runtime};
 

@@ -10,7 +10,7 @@ use crate::io::binary::profile::{
 };
 use crate::io::binary::requires_grad::{self, REQUIRES_GRAD_KEY};
 use crate::io::json::Kind;
-use crate::io::limits::limit;
+use crate::io::limits::{OVERFLOW, check, exceeded};
 use crate::io::{CodecRegistration, CodecRegistry, IoError, IoErrorKind, Limits};
 
 /// How an extended entry's values are encoded inside its `U8` payload.
@@ -235,9 +235,7 @@ pub(super) fn rows(
     for tensor in raw {
         limits.check_name(&tensor.name)?;
 
-        if tensor.shape.len() > limits.spec().rank {
-            return Err(limit("rank exceeds policy"));
-        }
+        check("rank", limits.spec().rank, tensor.shape.len())?;
 
         let shape = tensor
             .shape
@@ -281,7 +279,8 @@ pub(super) fn rows(
 }
 
 /// Checks the physical extent even when the recognized dtype cannot be decoded.
-fn safetensors_entry(row: Row) -> Result<EntryMetadata, IoError> {
+fn safetensors_entry(row: Row, limits: &Limits) -> Result<EntryMetadata, IoError> {
+    let payload_limit = limits.spec().encoded_bytes;
     let length = row.range.1 - row.range.0;
     let code = SafetensorsDtype::from_code(&row.raw.dtype);
 
@@ -293,7 +292,7 @@ fn safetensors_entry(row: Row) -> Result<EntryMetadata, IoError> {
             .try_fold(code.width(), |product, &dimension| {
                 product.checked_mul(dimension)
             })
-            .ok_or_else(|| limit("tensor size overflow"))?;
+            .ok_or_else(|| exceeded("encoded_bytes", payload_limit, OVERFLOW))?;
 
         (
             Cow::Borrowed(kind.dtype().name()),
@@ -315,7 +314,7 @@ fn safetensors_entry(row: Row) -> Result<EntryMetadata, IoError> {
             .shape
             .iter()
             .try_fold(bits, |product, &dimension| product.checked_mul(dimension))
-            .ok_or_else(|| limit("tensor size overflow"))?;
+            .ok_or_else(|| exceeded("encoded_bytes", payload_limit, OVERFLOW))?;
 
         if !bits.is_multiple_of(8) {
             return Err(IoError::malformed(
@@ -352,7 +351,7 @@ fn safetensors_entry(row: Row) -> Result<EntryMetadata, IoError> {
 /// Binds one row to its logical type. `extended` is the manifest entry for this name, if any.
 fn entry(row: Row, extended: Option<&Extended>, limits: &Limits) -> Result<EntryMetadata, IoError> {
     let Some(manifest) = extended else {
-        return safetensors_entry(row);
+        return safetensors_entry(row, limits);
     };
 
     if Kind::from_spelling(&manifest.dtype_name)
@@ -364,10 +363,9 @@ fn entry(row: Row, extended: Option<&Extended>, limits: &Limits) -> Result<Entry
         ));
     }
 
-    if manifest.shape.len() > limits.spec().rank || manifest.wire_width == 0 {
-        return Err(IoError::malformed(
-            "manifest rank exceeds policy or zero wire width",
-        ));
+    check("rank", limits.spec().rank, manifest.shape.len())?;
+    if manifest.wire_width == 0 {
+        return Err(IoError::malformed("manifest declares a zero wire width"));
     }
 
     let wire = manifest
@@ -375,7 +373,7 @@ fn entry(row: Row, extended: Option<&Extended>, limits: &Limits) -> Result<Entry
         .iter()
         .try_fold(1usize, |product, &dimension| product.checked_mul(dimension))
         .and_then(|elements| elements.checked_mul(manifest.wire_width))
-        .ok_or_else(|| limit("extended entry size overflow"))?;
+        .ok_or_else(|| exceeded("encoded_bytes", limits.spec().encoded_bytes, OVERFLOW))?;
 
     if row.raw.dtype != SafetensorsDtype::U8.code()
         || row.shape != [wire]

@@ -11,7 +11,7 @@ documentation = "https://docs.rs/train-station"
 description = "A high-performance, PyTorch-inspired, zero-dependency Rust machine learning library: tensors, GradTrack autodiff and a provider-based CPU/CUDA runtime"
 keywords = ["tensors", "autodiff", "machine-learning", "zero-dependency"]
 categories = ["science", "algorithms", "data-structures", "mathematics"]
-readme = "README.md"
+readme = "../../README.md"
 
 [package.metadata.docs.rs]
 all-features = true

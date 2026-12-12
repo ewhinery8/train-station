@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use train_station::io::{
     Archive, CodecRegistry, IoErrorKind, JsonFormat, JsonNumber, JsonObject, JsonOptions,
-    JsonValue, Limits, LimitsSpec, LoadContext, MetadataFields, Sha256, TensorIo,
+    JsonValue, Limits, LimitsSpec, LoadContext, MetadataFields, Sha256,
 };
 use train_station::{Tensor, default_runtime};
 
@@ -179,10 +179,9 @@ fn failures() {
         let context = LoadContext::new(&runtime)
             .with_registry(registry)
             .with_limits(Limits::try_new(spec).unwrap());
-        let limits = context.limits();
 
         let error = if case["binary"].as_bool().unwrap() {
-            Archive::open(Cursor::new(&input), limits)
+            Archive::open_with(Cursor::new(&input), &context)
                 .and_then(|mut archive| archive.load_all(&context))
                 .err()
         } else {

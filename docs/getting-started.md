@@ -92,16 +92,16 @@ an `io` round trip, a CUDA probe and build-time versus detected CPU features. Ru
 - **Casts are explicit.** `cast(&F64_DTYPE)` stays differentiable. F32 to I64 is exact by default:
   `2.9` is refused; `cast_with` picks another `CastMode` such as `Truncate`.
 - **Devices are explicit.** `to_device(&device)`; nothing moves implicitly.
-- **Random values take a key.** The same key gives the same bits; advance it by the samples drawn.
+- **Random values take a key.** The same key gives the same bits. `GeneratorState::take(&shape)`
+  returns the key for one draw and moves past it, so the next draw gets fresh values.
 - **Deferred execution.** Work may run later than the call. `to_vec`, `item` and `eval` realize it;
   content errors (such as an inexact cast) appear there, while shape, dtype and device errors
   appear at the call.
 
 ```rust
-let key = GeneratorState::new(42).with_counter(0);
-let unit = Distribution::new(0.0, 1.0);
-let first = Tensor::uniform(&[2, 3], key, unit)?;
-let next = Tensor::uniform(&[2, 3], key.advance(first.numel() as u64)?, unit)?;
+let mut generator = GeneratorState::new(42);
+let weight = Tensor::normal(&[2, 3], generator.take(&[2, 3])?, Distribution::normal(0.0, 0.1))?;
+let noise = Tensor::uniform(&[2, 3], generator.take(&[2, 3])?, Distribution::uniform(0.0, 1.0))?;
 ```
 
 **Example:** `tensors` covers creation, views, broadcasting, reductions, indexing, casts, devices,
@@ -210,9 +210,9 @@ budget, trims and caps the memory pool, and counts deferred realizations. Run:
 |---|---|
 | `torch.tensor([1., 2.])` | `Tensor::from_slice(&[1.0f32, 2.0])?` |
 | `torch.zeros(2, 3)` / `ones` / `full` | `Tensor::zeros(&[2, 3])?` / `ones` / `Tensor::full(&shape, v)?` |
-| `torch.arange(0, 5)` / `linspace(0, 1, 5)` | `Tensor::arange(Arange::new(0.0f32, 5.0, 1.0))?` / `Tensor::linspace(0.0, 1.0, 5)?` |
-| `torch.manual_seed`; `randn(2, 3)` | No global seed: `Tensor::normal(&[2, 3], key, Distribution::new(0.0, 1.0))?` |
-| `rand` / `randint` / `randperm` | `Tensor::uniform` / `Tensor::randint` / `Tensor::randperm(n, key)` |
+| `torch.arange(0, 5)` / `linspace(0, 1, 5)` | `Tensor::arange(0i64, 5, 1)?` / `Tensor::linspace(0.0, 1.0, 5)?` |
+| `torch.manual_seed(0)`; `randn(2, 3)` | No global seed: `let mut generator = GeneratorState::new(0);` then `Tensor::normal(&[2, 3], generator.take(&[2, 3])?, Distribution::normal(0.0, 1.0))?` |
+| `rand` / `randint` / `randperm` | `Tensor::uniform(.., Distribution::uniform(0.0, 1.0))` / `Tensor::randint` / `Tensor::randperm(n, key)` |
 | `x.reshape` / `permute` / `transpose` | `x.reshape(&[..])?` / `x.permute(&[..])?` / `x.transpose(0, 1)?` |
 | `x.unsqueeze(1)` / `x.flatten(1)` | `x.unsqueeze(1)?` / `x.flatten(1, -1)?` |
 | `x[1]` / `narrow` / `index_select` | `x.select(0, 1)?` / `x.narrow(1, 1, 2)?` / `x.index_select(0, &idx)?` |
@@ -230,7 +230,7 @@ budget, trims and caps the memory pool, and counts deferred realizations. Run:
 | `x.to("cuda")` | `x.to_device(&device)?` |
 | `torch.compile(fn)` | `Fusion::builder` plus `runtime.compile` ([Performance](performance.md)) |
 | `nn.Linear`, `F.mse_loss`, `optim.SGD`, ... | Same names in `train_station_examples` ([Training](training.md)) |
-| `torch.save` / `torch.load`, `state_dict` | `save_binary` / `load_binary`, `save_model` / `load_model` ([Saving and loading](training.md#saving-and-loading)) |
+| `torch.save` / `torch.load`, `state_dict` | `x.save(p)` / `Tensor::load(p)`, `io::save_named` / `io::load_named`, `save_model` / `load_model` ([Saving and loading](training.md#saving-and-loading)) |
 
 Behaviours that differ:
 

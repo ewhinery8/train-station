@@ -1,6 +1,6 @@
 //! The Transformer model for the repeating-token task: `[batch, 8]` token ids to
 //! `[batch, 8, 8]` next-token logits.
-use train_station::{Arange, Tensor, TensorError};
+use train_station::{Tensor, TensorError};
 
 use crate::ExampleError;
 use crate::layers::Activation;
@@ -54,7 +54,7 @@ impl Transformer {
 
     pub fn forward(&self, store: &Parameters, tokens: &Tensor) -> Result<Tensor, TensorError> {
         let length = tokens.shape()[1];
-        let places = Tensor::arange(Arange::new(0i64, length as i64, 1))?;
+        let places = Tensor::arange(0i64, length as i64, 1)?;
 
         // [B, T, W] + [T, W]: positional information is added, not learned per sample.
         let embedded = self

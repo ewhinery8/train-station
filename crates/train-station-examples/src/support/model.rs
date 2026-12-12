@@ -20,7 +20,7 @@ const INITIALIZATION_SEED: u64 = 11;
 pub const DATA_SEED: u64 = 20_261_028;
 
 fn feature_distribution() -> Distribution {
-    Distribution::new(f64::from(FEATURE_MEAN), f64::from(FEATURE_SCALE))
+    Distribution::normal(f64::from(FEATURE_MEAN), f64::from(FEATURE_SCALE))
 }
 
 /// `y = x · weight + bias` with fixed weights: the function the model should learn.
@@ -42,7 +42,7 @@ impl Task {
     }
 
     /// `[size, 4]` inputs drawn at `generator` (rows are consecutive samples of its stream)
-    /// and their `[size, 1]` targets. The caller advances the key by `size * 4`.
+    /// and their `[size, 1]` targets. Take the key with `take(&[size, FEATURES])`.
     pub fn batch(
         &self,
         generator: GeneratorState,
@@ -100,7 +100,7 @@ impl LinearModel {
     /// Seeded small random weights and zero bias, as trainable leaves.
     pub fn initialized() -> Result<Self, TensorError> {
         let key = GeneratorState::new(INITIALIZATION_SEED).with_counter(0);
-        let weight = Tensor::normal(&[FEATURES, OUTPUTS], key, Distribution::new(0.0, 0.1))?;
+        let weight = Tensor::normal(&[FEATURES, OUTPUTS], key, Distribution::normal(0.0, 0.1))?;
         Self::from_tensors(weight, Tensor::zeros(&[OUTPUTS])?)?.with_gradients()
     }
 

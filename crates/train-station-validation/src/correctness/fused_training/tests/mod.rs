@@ -111,7 +111,7 @@ fn positive_dropout_replays_the_uniform_recipe_and_keeps_a_bernoulli_share() {
         .unwrap()
         .to_vec::<f32>()
         .unwrap();
-    let recipe = Tensor::uniform(&[count, 1], KEY, Distribution::new(0.0, 1.0))
+    let recipe = Tensor::uniform(&[count, 1], KEY, Distribution::uniform(0.0, 1.0))
         .unwrap()
         .ge(&Tensor::scalar(0.5f32).unwrap())
         .unwrap()

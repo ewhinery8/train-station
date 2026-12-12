@@ -8,7 +8,7 @@ mod binary_support;
 use std::io::{self, Write};
 use std::sync::atomic::Ordering;
 
-use train_station::io::{JsonFormat, JsonOptions, LoadContext, TensorIo};
+use train_station::io::{JsonFormat, JsonOptions, LoadContext};
 use train_station::{BuiltinCpuProvider, Runtime, Tensor};
 
 use binary_support::counting::{CALLS, CURRENT, Counting, PEAK};

@@ -8,7 +8,7 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom};
 use std::rc::Rc;
 
 use train_station::default_runtime;
-use train_station::io::{Archive, ArchiveOptions, IoErrorKind, Limits, LoadContext, write_archive};
+use train_station::io::{Archive, ArchiveOptions, IoErrorKind, LoadContext, write_archive};
 
 use binary_support::sample::sample;
 use binary_support::{borrowed, table_tensors, wire_of};
@@ -71,11 +71,7 @@ fn short_interrupted_and_failing_reads_never_publish_a_partial_batch() {
     )
     .unwrap();
 
-    let mut trickled = Archive::open(
-        Trickle(Cursor::new(bytes.clone()), false),
-        Limits::default(),
-    )
-    .unwrap();
+    let mut trickled = Archive::open(Trickle(Cursor::new(bytes.clone()), false)).unwrap();
     let loaded = trickled.load_all(&context).unwrap();
     assert_eq!(loaded.len(), 3);
 
@@ -86,11 +82,8 @@ fn short_interrupted_and_failing_reads_never_publish_a_partial_batch() {
 
     let live = runtime.memory_stats().requested_live_bytes();
     for budget in 0..bytes.len() {
-        let outcome = Archive::open(
-            Failing(Cursor::new(bytes.clone()), budget),
-            Limits::default(),
-        )
-        .and_then(|mut archive| archive.load_all(&context));
+        let outcome = Archive::open(Failing(Cursor::new(bytes.clone()), budget))
+            .and_then(|mut archive| archive.load_all(&context));
         let error = outcome
             .err()
             .unwrap_or_else(|| panic!("fault at {budget} not observed"));
@@ -127,7 +120,7 @@ fn input_that_ends_early_after_the_extent_was_measured_is_an_integrity_error() {
     let live = runtime.memory_stats().requested_live_bytes();
 
     for budget in (0..bytes.len()).step_by(997).chain([bytes.len() - 1]) {
-        let outcome = Archive::open(Cut(Cursor::new(bytes.clone()), budget), Limits::default())
+        let outcome = Archive::open(Cut(Cursor::new(bytes.clone()), budget))
             .and_then(|mut archive| archive.load_all(&context));
         let error = outcome
             .err()
@@ -174,7 +167,7 @@ fn a_reader_reused_over_a_changing_file_stays_checked() {
 
         let open = |bytes: &[u8]| {
             let shared = Rc::new(RefCell::new(bytes.to_vec()));
-            let archive = Archive::open(Shared(Rc::clone(&shared), 0), Limits::default()).unwrap();
+            let archive = Archive::open(Shared(Rc::clone(&shared), 0)).unwrap();
             (archive, shared)
         };
 

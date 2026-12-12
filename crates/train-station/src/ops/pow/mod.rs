@@ -455,15 +455,6 @@ impl Tensor {
     pub fn pow_scalar_(&mut self, exponent: impl Into<ScalarRhs>) -> Result<(), TensorError> {
         scalar_pow_inplace(self, exponent.into())
     }
-
-    /// Same as [`Tensor::pow_scalar`].
-    ///
-    /// # Errors
-    ///
-    /// As [`Tensor::pow_scalar`].
-    pub fn pow_scalar_class(&self, exponent: impl Into<ScalarRhs>) -> Result<Self, TensorError> {
-        scalar_pow_out(self, exponent.into())
-    }
 }
 
 fn scalar_pow_out(tensor: &Tensor, exponent: ScalarRhs) -> Result<Tensor, TensorError> {

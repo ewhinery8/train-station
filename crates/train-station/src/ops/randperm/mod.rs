@@ -64,7 +64,8 @@ impl Tensor {
     /// I64 permutation of `0..length` (`torch.randperm`) from an explicit random stream.
     ///
     /// The shuffle is serial and deterministic for a given `generator`, which is not
-    /// advanced; see [`GeneratorState`]. Each of the `length - 1` shuffle decisions makes at
+    /// advanced: the next call starts at `generator.advance(length - 1)`; see [`GeneratorState`].
+    /// Each of the `length - 1` shuffle decisions makes at
     /// most 128 unbiased rejection attempts. An empty or single-element permutation consumes
     /// no samples.
     ///

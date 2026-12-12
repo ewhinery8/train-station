@@ -706,9 +706,9 @@ fn a_constructors_any_input_domain_is_not_an_output_claim() {
 #[test]
 fn the_output_domain_table_is_what_the_real_constructor_accepts() {
     use train_station::{
-        Arange, BF16_DTYPE, BOOL_DTYPE, C64_DTYPE, C128_DTYPE, Dtype, F16_DTYPE, F32_DTYPE,
-        F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor, TensorOptions,
-        U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
+        BF16_DTYPE, BOOL_DTYPE, C64_DTYPE, C128_DTYPE, Dtype, F16_DTYPE, F32_DTYPE, F64_DTYPE,
+        I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor, TensorOptions, U8_DTYPE,
+        U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
     };
 
     let catalog = CatalogFacts::from_default_runtime().expect("catalog");
@@ -756,7 +756,7 @@ fn the_output_domain_table_is_what_the_real_constructor_accepts() {
             let distribution = train_station::Distribution::new(0.0, 1.0);
 
             let produced = match family {
-                "arange" => Tensor::arange_with(Arange::new(0i64, 3, 1), options),
+                "arange" => Tensor::arange_with(0i64, 3, 1, options),
                 "linspace" => Tensor::linspace_with(0.0, 1.0, 3, options),
                 "uniform" => Tensor::uniform_with(&[3], generator, distribution, options),
                 "randint" => Tensor::randint_with(
@@ -846,7 +846,7 @@ fn uniform_defaults_to_f32_and_declares_real_and_complex_outputs() {
     let produced = train_station::Tensor::uniform(
         &[3],
         train_station::GeneratorState::new(1).with_counter(0),
-        train_station::Distribution::new(0.0, 1.0),
+        train_station::Distribution::uniform(0.0, 1.0),
     )
     .expect("uniform");
     assert_eq!(produced.dtype().name(), "f32");
@@ -899,7 +899,7 @@ fn normal_defaults_to_f32_and_declares_real_and_complex_outputs() {
     let produced = train_station::Tensor::normal(
         &[3],
         train_station::GeneratorState::new(1).with_counter(0),
-        train_station::Distribution::new(0.0, 1.0),
+        train_station::Distribution::normal(0.0, 1.0),
     )
     .expect("normal");
     assert_eq!(produced.dtype().name(), "f32");

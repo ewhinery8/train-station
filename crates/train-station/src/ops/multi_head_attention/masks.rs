@@ -3,7 +3,7 @@
 
 use super::MultiHeadAttention;
 use super::project::Operands;
-use crate::{Arange, BOOL_DTYPE, ErrorKind, F32_DTYPE, Tensor, TensorError};
+use crate::{BOOL_DTYPE, ErrorKind, F32_DTYPE, Tensor, TensorError};
 
 fn boolean(mask: &Tensor) -> bool {
     mask.dtype().identity() == BOOL_DTYPE.identity()
@@ -38,8 +38,8 @@ fn window(mask: &Tensor, rows: (usize, usize), keys: usize) -> Result<Tensor, Te
 /// `s <= first + l`.
 fn causal(rows: (usize, usize), keys: usize) -> Result<Tensor, TensorError> {
     let (first, count) = rows;
-    let positions = Tensor::arange(Arange::new(first as i64, (first + count) as i64, 1))?;
-    let keys = Tensor::arange(Arange::new(0i64, keys as i64, 1))?;
+    let positions = Tensor::arange(first as i64, (first + count) as i64, 1)?;
+    let keys = Tensor::arange(0i64, keys as i64, 1)?;
     keys.unsqueeze(0)?.le(&positions.unsqueeze(1)?)
 }
 

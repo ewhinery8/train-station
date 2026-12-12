@@ -15,6 +15,7 @@ mod token;
 mod value;
 pub(in crate::io) mod write;
 
+pub(in crate::io) use lexer::retag;
 pub use metadata::{JsonMetadata, MetadataFields};
 pub use options::{JsonFormat, JsonOptions};
 pub(in crate::io) use schema::Kind;

@@ -272,7 +272,7 @@ fn independent_reader_accepts_what_the_crate_writes_and_the_crate_reads_what_it_
         assert_eq!(bytes, committed, "{file} is reproducible from the oracle");
 
         if name != "v1-custom" {
-            let mut archive = Archive::open(Cursor::new(bytes), Limits::default()).unwrap();
+            let mut archive = Archive::open(Cursor::new(bytes)).unwrap();
             let loaded = archive.load_all(&context).unwrap();
             assert_eq!(loaded.len(), archive.entries().len(), "{file}");
         }
@@ -383,7 +383,7 @@ fn independent_reader_and_the_crate_agree_on_rejection() {
         let runtime = default_runtime().unwrap();
         let context = LoadContext::new(&runtime);
 
-        let rejected = Archive::open(Cursor::new(bytes), Limits::default())
+        let rejected = Archive::open(Cursor::new(bytes))
             .and_then(|mut archive| archive.load_all(&context))
             .is_err();
 
@@ -542,7 +542,7 @@ fn upstream_safetensors_exchanges_every_portable_dtype_in_both_directions() {
 
     for (label, scalars) in [("vectors", false), ("scalars", true)] {
         let path = directory.join(format!("{label}.safetensors"));
-        let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+        let mut archive = Archive::open_file(&path).unwrap();
         assert_eq!(archive.metadata().profile(), ArchiveProfile::Portable);
         let loaded = archive.load_all(&context).unwrap();
         assert_eq!(loaded.len(), PORTABLE.len());

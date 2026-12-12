@@ -244,7 +244,7 @@ fn keep_scale(
         return (vec![0.0; count], next);
     }
 
-    let draws = Tensor::uniform(shape, key, Distribution::new(0.0, 1.0))
+    let draws = Tensor::uniform(shape, key, Distribution::uniform(0.0, 1.0))
         .and_then(|tensor| tensor.to_vec::<f32>())
         .expect("seeded uniform draw");
     let scale = 1.0f32 / (1.0 - dropout.rate);

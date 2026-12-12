@@ -1,8 +1,8 @@
 //! Empty and wrong-direction ranges, zero and nonfinite values, unrepresentable counts and
 //! floating output rounding.
 use train_station::{
-    Arange, BF16_DTYPE, Bf16, ErrorKind, F16, F16_DTYPE, F32_DTYPE, F64_DTYPE, I8_DTYPE, I64_DTYPE,
-    Tensor, TensorError, TensorOptions, U8_DTYPE, U16_DTYPE, U128_DTYPE,
+    BF16_DTYPE, Bf16, ErrorKind, F16, F16_DTYPE, F32_DTYPE, F64_DTYPE, I8_DTYPE, I64_DTYPE, Tensor,
+    TensorError, TensorOptions, U8_DTYPE, U16_DTYPE, U128_DTYPE,
 };
 
 use super::{TARGETS, each_source, range, read};
@@ -16,14 +16,14 @@ fn signed(
     (start, end, step): (i128, i128, i128),
     target: &'static train_station::Dtype,
 ) -> Result<Tensor, TensorError> {
-    Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+    Tensor::arange_with(start, end, step, TensorOptions::new(target))
 }
 
 fn unsigned_range(
     (start, end, step): (u128, u128, u128),
     target: &'static train_station::Dtype,
 ) -> Result<Tensor, TensorError> {
-    Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+    Tensor::arange_with(start, end, step, TensorOptions::new(target))
 }
 
 /// The three values at one edge are exact and the first value beyond the edge is refused,
@@ -68,21 +68,15 @@ fn empty_and_wrong_direction_ranges_skip_value_validation_for_every_source_and_t
         [0]
     );
     assert_eq!(
-        Tensor::arange_with(
-            Arange::new(0.5f64, 0.25, 0.5),
-            TensorOptions::new(&I8_DTYPE)
-        )
-        .unwrap()
-        .shape(),
+        Tensor::arange_with(0.5f64, 0.25, 0.5, TensorOptions::new(&I8_DTYPE))
+            .unwrap()
+            .shape(),
         [0]
     );
     assert_eq!(
-        Tensor::arange_with(
-            Arange::new(1e300f64, 0.0, 1e300),
-            TensorOptions::new(&I8_DTYPE)
-        )
-        .unwrap()
-        .shape(),
+        Tensor::arange_with(1e300f64, 0.0, 1e300, TensorOptions::new(&I8_DTYPE))
+            .unwrap()
+            .shape(),
         [0]
     );
 
@@ -108,7 +102,7 @@ fn zero_steps_and_nonfinite_values_are_refused_before_direction_and_target() {
 
     for target in TARGETS {
         let build = |start: f64, end: f64, step: f64| {
-            Tensor::arange_with(Arange::new(start, end, step), TensorOptions::new(target))
+            Tensor::arange_with(start, end, step, TensorOptions::new(target))
         };
 
         for (start, end, step) in [
@@ -141,23 +135,23 @@ fn zero_steps_and_nonfinite_values_are_refused_before_direction_and_target() {
 
     // Narrow float sources carry the same rule through their exact F64 values.
     assert_eq!(
-        kind(Tensor::arange(Arange::new(
+        kind(Tensor::arange(
             F16::from_f32(0.0),
             F16::from_f32(1.0),
             F16::from_f32(0.0)
-        ))),
+        )),
         ErrorKind::Shape
     );
     assert_eq!(
-        kind(Tensor::arange(Arange::new(
+        kind(Tensor::arange(
             Bf16::from_f32(0.0),
             Bf16::from_f32(f32::INFINITY),
             Bf16::from_f32(1.0)
-        ))),
+        )),
         ErrorKind::Shape
     );
     assert_eq!(
-        kind(Tensor::arange(Arange::new(0.0f32, 1.0, f32::NAN))),
+        kind(Tensor::arange(0.0f32, 1.0, f32::NAN)),
         ErrorKind::Shape
     );
 }
@@ -177,25 +171,21 @@ fn counts_that_cannot_be_represented_are_refused_without_allocating() {
         ErrorKind::Shape
     );
     assert_eq!(
-        kind(Tensor::arange(Arange::new(0.0f64, f64::MAX, 1.0))),
+        kind(Tensor::arange(0.0f64, f64::MAX, 1.0)),
         ErrorKind::Shape
     );
     assert_eq!(
-        kind(Tensor::arange(Arange::new(-f64::MAX, f64::MAX, 1.0))),
+        kind(Tensor::arange(-f64::MAX, f64::MAX, 1.0)),
         ErrorKind::Shape
     );
     assert_eq!(
-        kind(Tensor::arange(Arange::new(
-            0.0f32,
-            f32::MAX,
-            f32::MIN_POSITIVE
-        ))),
+        kind(Tensor::arange(0.0f32, f32::MAX, f32::MIN_POSITIVE)),
         ErrorKind::Shape
     );
 
     // A count that fits `usize` but not the layout's byte span is refused with the layout kind.
     let count = u64::MAX;
-    let result = Tensor::arange(Arange::new(0u64, count, 1));
+    let result = Tensor::arange(0u64, count, 1);
     assert_eq!(kind(result), ErrorKind::Layout);
 }
 
@@ -235,14 +225,18 @@ fn float_outputs_round_the_exact_value_once() {
     // the F16 tie, 1 + 2^-8 + 2^-30 above the BF16 tie; rounding through F32 would tie to even.
     let above_f16_tie = 1.0f64 + 2.0f64.powi(-11) + 2.0f64.powi(-30);
     let tensor = Tensor::arange_with(
-        Arange::new(above_f16_tie, above_f16_tie + 0.5, 1.0),
+        above_f16_tie,
+        above_f16_tie + 0.5,
+        1.0,
         TensorOptions::new(&F16_DTYPE),
     )
     .unwrap();
     assert_eq!(tensor.to_vec::<F16>().unwrap()[0].to_bits(), 0x3c01);
     let above_bf16_tie = 1.0f64 + 2.0f64.powi(-8) + 2.0f64.powi(-30);
     let tensor = Tensor::arange_with(
-        Arange::new(above_bf16_tie, above_bf16_tie + 0.5, 1.0),
+        above_bf16_tie,
+        above_bf16_tie + 0.5,
+        1.0,
         TensorOptions::new(&BF16_DTYPE),
     )
     .unwrap();
@@ -255,25 +249,22 @@ fn float_outputs_round_the_exact_value_once() {
         -f64::from_bits(1),
         f64::MIN_POSITIVE,
     ] {
-        let tensor = Tensor::arange_with(
-            Arange::new(start, start + 3.0, 1.0),
-            TensorOptions::new(&F64_DTYPE),
-        )
-        .unwrap();
+        let tensor =
+            Tensor::arange_with(start, start + 3.0, 1.0, TensorOptions::new(&F64_DTYPE)).unwrap();
         assert_eq!(
             tensor.to_vec::<f64>().unwrap()[0].to_bits(),
             start.to_bits()
         );
     }
 
-    let tensor = Tensor::arange(Arange::new(-0.0f32, 2.0, 1.0)).unwrap();
+    let tensor = Tensor::arange(-0.0f32, 2.0, 1.0).unwrap();
     assert_eq!(
         tensor.to_vec::<f32>().unwrap()[0].to_bits(),
         (-0.0f32).to_bits()
     );
 
     // The documented formula `start + index * step` in F64, then one rounding to F32.
-    let tensor = Tensor::arange(Arange::new(0.1f32, 100.0, 0.3)).unwrap();
+    let tensor = Tensor::arange(0.1f32, 100.0, 0.3).unwrap();
     let values = tensor.to_vec::<f32>().unwrap();
     assert_eq!(
         values.len(),
@@ -286,11 +277,8 @@ fn float_outputs_round_the_exact_value_once() {
     }
 
     // A value beyond the output range becomes infinity for floating output (no refusal).
-    let tensor = Tensor::arange_with(
-        Arange::new(65504.0f64, 65507.0, 1.0),
-        TensorOptions::new(&F16_DTYPE),
-    )
-    .unwrap();
+    let tensor =
+        Tensor::arange_with(65504.0f64, 65507.0, 1.0, TensorOptions::new(&F16_DTYPE)).unwrap();
     let bits: Vec<u16> = tensor
         .to_vec::<F16>()
         .unwrap()

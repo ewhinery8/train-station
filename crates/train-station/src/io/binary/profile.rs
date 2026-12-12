@@ -208,11 +208,7 @@ pub(super) fn parse_digests(
         let mut first = true;
 
         while lexer.next(&mut first, b'}')? {
-            if pairs.len() >= limits.spec().entries {
-                return Err(crate::io::limits::limit(
-                    "digest entry count exceeds policy",
-                ));
-            }
+            crate::io::limits::check("entries", limits.spec().entries, pairs.len() + 1)?;
 
             let name = bounded_name(lexer, limits.spec().name_bytes)?;
             lexer.colon()?;
@@ -237,14 +233,9 @@ pub(super) fn bounded_name<R: Read>(
     lexer: &mut Lexer<R>,
     maximum: usize,
 ) -> Result<String, IoError> {
-    lexer.string(maximum).map_err(|error| {
-        if error.kind() == IoErrorKind::Limit && error.to_string() == "decoded token exceeds policy"
-        {
-            crate::io::limits::limit("decoded name exceeds policy")
-        } else {
-            error
-        }
-    })
+    lexer
+        .string(maximum)
+        .map_err(|error| crate::io::json::retag(error, "name_bytes", 0))
 }
 
 pub(super) fn parse_text<T>(
@@ -410,11 +401,7 @@ fn entries<R: Read>(
     let mut first = true;
 
     while lexer.next(&mut first, b'}')? {
-        if entries.len() >= limits.spec().entries {
-            return Err(crate::io::limits::limit(
-                "manifest entry count exceeds policy",
-            ));
-        }
+        crate::io::limits::check("entries", limits.spec().entries, entries.len() + 1)?;
 
         let key = bounded_name(lexer, limits.spec().name_bytes)?;
         lexer.colon()?;

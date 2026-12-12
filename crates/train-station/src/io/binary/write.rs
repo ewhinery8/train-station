@@ -4,7 +4,7 @@ use std::io::{BufWriter, Cursor, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use crate::io::json::Kind;
-use crate::io::limits::limit;
+use crate::io::limits::{OVERFLOW, exceeded};
 use crate::io::{
     CodecRegistration, CodecRegistry, Durability, IoError, IoErrorKind, Limits, WriteOptions,
     atomic,
@@ -28,7 +28,7 @@ use super::profile::{
 /// loads requiring them; save [`Tensor::detach`] to write plain data.
 ///
 /// The defaults write the [`ArchiveProfile::TrainStationV1`] profile with the built-in codecs,
-/// default limits, [`Durability::Flush`], no digests and no application fields. Every setting is
+/// the default limits, [`Durability::Flush`], no digests and no application fields. Every setting is
 /// checked before the first byte is written.
 #[derive(Clone, Debug)]
 pub struct ArchiveOptions<'a> {
@@ -75,7 +75,7 @@ impl<'a> ArchiveOptions<'a> {
     }
 
     /// Sets the durability of [`save_archive`] and
-    /// [`TensorIo::save_binary`](crate::io::TensorIo::save_binary); other writers ignore it.
+    /// [`Tensor::save_with`](crate::Tensor::save_with); other writers ignore it.
     #[inline]
     pub const fn with_durability(mut self, durability: Durability) -> Self {
         self.durability = durability;
@@ -286,7 +286,7 @@ impl<'t, 'r> Plan<'t, 'r> {
         for entry in &entries {
             let end = payload_bytes
                 .checked_add(entry.wire_bytes)
-                .ok_or_else(|| limit("payload size overflow"))?;
+                .ok_or_else(|| exceeded("encoded_bytes", limits.spec().encoded_bytes, OVERFLOW))?;
             ranges.push((payload_bytes, end));
             payload_bytes = end;
         }
@@ -306,10 +306,14 @@ impl<'t, 'r> Plan<'t, 'r> {
         let Emitted { bytes, slots } = emit(&fields, rows);
         let total = payload_bytes
             .checked_add(bytes.len() + LENGTH_BYTES)
-            .ok_or_else(|| limit("archive size overflow"))?;
+            .ok_or_else(|| exceeded("encoded_bytes", limits.spec().encoded_bytes, OVERFLOW))?;
 
         if bytes.len() > MAX_HEADER_BYTES {
-            return Err(limit("header exceeds the safetensors format maximum"));
+            return Err(exceeded(
+                "safetensors header_bytes",
+                MAX_HEADER_BYTES,
+                bytes.len(),
+            ));
         }
         limits.check_document(total, (bytes.len(), entries.len()))?;
 

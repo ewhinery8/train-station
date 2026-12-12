@@ -1,6 +1,7 @@
 //! Closed dtype, codec and shape descriptor grammar.
 use std::io::Read;
 
+use crate::io::limits::check;
 use crate::io::{IoError, IoErrorKind};
 
 use super::lexer::Lexer;
@@ -103,9 +104,7 @@ pub(super) fn shape<R: Read>(
     while lexer.next(&mut started, b']')? {
         let dimension = lexer.unsigned()?;
 
-        if shape.len() == state.limits.spec().rank {
-            return Err(IoError::new(IoErrorKind::Limit, "rank exceeds policy"));
-        }
+        check("rank", state.limits.spec().rank, shape.len() + 1)?;
         if dimension > MAX_SHAPE_DIMENSION {
             return Err(lexer.number_error("dimension exceeds the interchange integer range"));
         }

@@ -452,7 +452,7 @@ fn private_options_build_and_preserve_seeded_gradient_behavior() {
 
 #[test]
 fn private_sampler_and_range_descriptors_reach_public_constructors() {
-    use train_station::{Arange, Distribution, GeneratorState, IntegerRange, SliceRange};
+    use train_station::{Distribution, GeneratorState, IntegerRange, SliceRange};
 
     let runtime = ladder_runtime(&Visits::default(), false);
     runtime.enter(|| {
@@ -474,12 +474,7 @@ fn private_sampler_and_range_descriptors_reach_public_constructors() {
             [3, 3]
         );
 
-        let range = Arange::new(0i64, 0, 0)
-            .with_start(1)
-            .with_end(4)
-            .with_step(1);
-        assert_eq!((range.start(), range.end(), range.step()), (1, 4, 1));
-        let values = Tensor::arange(range).unwrap();
+        let values = Tensor::arange(1i64, 4, 1).unwrap();
         let slice = SliceRange::new(0, 0).with_start(1).with_end(3);
         assert_eq!((slice.start(), slice.end()), (1, 3));
         assert_eq!(

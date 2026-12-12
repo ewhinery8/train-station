@@ -1,10 +1,8 @@
 //! Archive reader: validates the whole header on open, then decodes only the selected payload
 //! ranges.
 mod metadata;
-mod options;
 
 pub use crate::io::binary::read::metadata::{Encoding, EntryMetadata, ExtendedEncoding};
-pub use crate::io::binary::read::options::ArchiveReadOptions;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -13,24 +11,29 @@ use std::path::Path;
 use crate::Tensor;
 use crate::io::binary::digest::{DIGEST_BYTES, Meter};
 use crate::io::binary::header::{LENGTH_BYTES, MAX_HEADER_BYTES, RawHeader, parse};
-use crate::io::binary::profile::ArchiveMetadata;
+use crate::io::binary::profile::{ArchiveMetadata, ProfileRequirement};
 use crate::io::binary::read::metadata::{bind, metadata, resolve, rows};
-use crate::io::limits::limit;
+use crate::io::limits::{OVERFLOW, check, exceeded};
 use crate::io::{CodecRegistration, IoError, IoErrorKind, Limits, LoadContext};
 
 /// An opened safetensors-framed archive (`safetensors.safe_open`).
 ///
 /// Opening reads and validates only the header, so entry names, dtypes, shapes, declared digests
-/// and saved `requires_grad` flags are available without reading any payload. Loading seeks to and reads exactly the
-/// selected entries. Neither a path nor a seekable reader implies an immutable file: each load
-/// rechecks the archive's extent and every range it reads.
+/// and saved `requires_grad` flags are available without reading any payload. Loading seeks to
+/// and reads exactly the selected entries. Neither a path nor a seekable reader implies an
+/// immutable file: each load rechecks the archive's extent and every range it reads.
+///
+/// [`Archive::open_file`] uses the default read limits. For control, open with a
+/// [`LoadContext`] through [`Archive::open_file_with`] and load with the same context: each call
+/// checks the limits and profile requirement of the context it is given.
+/// [`load_named`](crate::io::load_named) opens and loads every entry in one call.
 ///
 /// The format is specified in docs/file-formats.md in the repository.
 ///
 /// # Examples
 ///
 /// ```
-/// use train_station::io::{Archive, ArchiveOptions, Limits, LoadContext, save_archive};
+/// use train_station::io::{Archive, LoadContext, save_named};
 /// use train_station::{BuiltinCpuProvider, Runtime, Tensor};
 ///
 /// let runtime = Runtime::builder().install(BuiltinCpuProvider)?.build()?;
@@ -38,8 +41,8 @@ use crate::io::{CodecRegistration, IoError, IoErrorKind, Limits, LoadContext};
 /// let bias = runtime.enter(|| Tensor::from_slice(&[0.5_f32]))?;
 /// let path = std::env::temp_dir().join("train_station_archive_doc.safetensors");
 ///
-/// save_archive(&path, &[("weight", &weight), ("bias", &bias)], &ArchiveOptions::default())?;
-/// let mut archive = Archive::open_file(&path, Limits::default())?;
+/// save_named(&path, [("weight", &weight), ("bias", &bias)])?;
+/// let mut archive = Archive::open_file(&path)?;
 /// assert_eq!(archive.entries().len(), 2);
 /// assert!(archive.entry("weight").unwrap().requires_grad());
 ///
@@ -59,8 +62,6 @@ pub struct Archive<R> {
     header_bytes: usize,
     max_name_bytes: usize,
     header_depth: usize,
-    limits: Limits,
-    require_digests: bool,
     entries: Vec<EntryMetadata>,
     /// Entry positions sorted by name.
     order: Vec<u32>,
@@ -92,16 +93,20 @@ fn truncation(error: IoError) -> IoError {
 }
 
 impl<R: Read + Seek> Archive<R> {
-    /// Opens an archive from a seekable reader with `limits` and default strictness.
+    /// Opens an archive from a seekable reader with the default read limits, accepting either
+    /// profile.
     ///
     /// # Errors
     /// The errors of [`Archive::open_with`].
-    pub fn open(reader: R, limits: Limits) -> Result<Self, IoError> {
-        Self::open_with(reader, &ArchiveReadOptions::new(limits))
+    pub fn open(reader: R) -> Result<Self, IoError> {
+        Self::open_within(reader, (Limits::default(), ProfileRequirement::Any))
     }
 
     /// Opens an archive that runs from the reader's current position to its end, validating the
-    /// header, profile, payload ranges and digest declarations. No payload byte is read.
+    /// header, profile, payload ranges and digest declarations against `context`'s limits and
+    /// [`LoadContext::profile_requirement`]. No payload byte is read; every payload range must
+    /// lie within the archive's measured length, so a load never allocates for bytes the source
+    /// does not hold.
     ///
     /// # Errors
     /// - [`IoErrorKind::Io`] if reading or seeking fails.
@@ -109,15 +114,21 @@ impl<R: Read + Seek> Archive<R> {
     ///   header is invalid, names repeat, ranges are inconsistent, profile metadata, digest or
     ///   `requires_grad` declarations are inconsistent, a built-in entry that cannot require
     ///   gradients is declared to, or the profile does not satisfy
-    ///   [`ArchiveReadOptions::require_profile`].
+    ///   [`LoadContext::with_required_profile`].
     /// - [`IoErrorKind::UnsupportedVersion`] for a profile or manifest version this crate does
     ///   not read.
     /// - [`IoErrorKind::UnsupportedCodec`] for a safetensors dtype code that is not recognized.
-    /// - [`IoErrorKind::Limit`] if the archive exceeds the options' limits.
+    /// - [`IoErrorKind::Limit`] if the archive exceeds the context's limits.
     /// - [`IoErrorKind::Integrity`] if the reader ends earlier than the size measured when
     ///   opening began.
-    pub fn open_with(mut reader: R, options: &ArchiveReadOptions) -> Result<Self, IoError> {
-        let limits = options.limits();
+    pub fn open_with(reader: R, context: &LoadContext<'_>) -> Result<Self, IoError> {
+        Self::open_within(reader, (context.limits(), context.profile_requirement()))
+    }
+
+    fn open_within(
+        mut reader: R,
+        (limits, profile): (Limits, ProfileRequirement),
+    ) -> Result<Self, IoError> {
         let base = reader.stream_position()?;
         let end = reader.seek(SeekFrom::End(0))?;
 
@@ -125,8 +136,8 @@ impl<R: Read + Seek> Archive<R> {
             .checked_sub(base)
             .ok_or_else(|| IoError::malformed("reader is positioned beyond the end"))?;
 
-        let admitted =
-            usize::try_from(extent).map_err(|_| limit("archive extent exceeds policy"))?;
+        let admitted = usize::try_from(extent)
+            .map_err(|_| exceeded("encoded_bytes", limits.spec().encoded_bytes, extent))?;
         limits.check_document(admitted, (0, 0))?;
         if admitted < LENGTH_BYTES {
             return Err(IoError::malformed(
@@ -143,7 +154,11 @@ impl<R: Read + Seek> Archive<R> {
 
         let declared = u64::from_le_bytes(prefix);
         if declared > MAX_HEADER_BYTES as u64 {
-            return Err(limit("header exceeds the safetensors format maximum"));
+            return Err(exceeded(
+                "safetensors header_bytes",
+                MAX_HEADER_BYTES,
+                declared,
+            ));
         }
 
         let header_bytes = declared as usize;
@@ -186,11 +201,7 @@ impl<R: Read + Seek> Archive<R> {
             .unwrap_or(0);
 
         let parsed = metadata(fields, &limits)?;
-        if !options.profile_requirement().admits(parsed.profile) {
-            return Err(IoError::malformed(
-                "archive profile does not satisfy the reader's requirement",
-            ));
-        }
+        check_profile(profile, parsed.profile)?;
 
         let (entries, order) = bind(rows(tensors, (&limits, payload))?, &parsed, &limits)?;
 
@@ -202,8 +213,6 @@ impl<R: Read + Seek> Archive<R> {
             header_bytes,
             max_name_bytes,
             header_depth,
-            limits,
-            require_digests: options.digests_required(),
             entries,
             order,
             metadata: ArchiveMetadata::new(parsed.application, parsed.profile, Vec::new()),
@@ -283,11 +292,13 @@ impl<R: Read + Seek> Archive<R> {
     ///
     /// # Errors
     /// - [`IoErrorKind::MalformedData`] if a name is missing from the archive or repeated, a
-    ///   payload is not a valid encoding, or a selected custom-dtype entry is declared to require
-    ///   gradients but its dtype cannot.
+    ///   payload is not a valid encoding, a selected custom-dtype entry is declared to require
+    ///   gradients but its dtype cannot, or the profile does not satisfy the context's
+    ///   requirement.
     /// - [`IoErrorKind::UnsupportedCodec`] if an entry's dtype or codec is unsupported or not
     ///   registered in `context`; [`IoErrorKind::UnsupportedVersion`] if its codec version is.
-    /// - [`IoErrorKind::Limit`] if the selection or an extent exceeds the open or context limits.
+    /// - [`IoErrorKind::Limit`] if the header, the selection or an extent exceeds the context's
+    ///   limits.
     /// - [`IoErrorKind::Integrity`] if a digest does not match, a required digest is missing, or
     ///   the archive was truncated or changed since it was opened.
     /// - [`IoErrorKind::Io`] if reading or seeking fails.
@@ -331,10 +342,7 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     fn check_selection(&self, count: usize, context: &LoadContext<'_>) -> Result<(), IoError> {
-        if count > self.limits.intersection(context.limits()).spec().entries {
-            return Err(limit("selected entry count exceeds policy"));
-        }
-        Ok(())
+        check("entries", context.limits().spec().entries, count)
     }
 
     fn load_selected(
@@ -342,11 +350,10 @@ impl<R: Read + Seek> Archive<R> {
         selected: &[usize],
         context: &LoadContext<'_>,
     ) -> Result<Vec<(String, Tensor)>, IoError> {
-        let limits = self.limits.intersection(context.limits());
+        let limits = context.limits();
+        check_profile(context.profile_requirement(), self.metadata.profile())?;
         limits.check_document(self.extent, (self.header_bytes, self.entries.len()))?;
-        if self.max_name_bytes > limits.spec().name_bytes {
-            return Err(limit("decoded name exceeds policy"));
-        }
+        check("name_bytes", limits.spec().name_bytes, self.max_name_bytes)?;
         limits.check_depth(self.header_depth)?;
 
         let registrations = self.preflight(selected, (context, &limits))?;
@@ -358,7 +365,7 @@ impl<R: Read + Seek> Archive<R> {
             ));
         }
 
-        let mut session = context.session(self.limits);
+        let mut session = context.session();
         let mut loaded = Vec::with_capacity(selected.len());
         for (&index, registration) in selected.iter().zip(registrations) {
             let entry = &self.entries[index];
@@ -405,7 +412,7 @@ impl<R: Read + Seek> Archive<R> {
                 return Err(not_differentiable(entry));
             }
 
-            if self.require_digests && entry.digest.is_none() {
+            if context.digests_required() && entry.digest.is_none() {
                 return Err(IoError::new(
                     IoErrorKind::Integrity,
                     "a digest is required but the selected entry declares none",
@@ -417,10 +424,11 @@ impl<R: Read + Seek> Archive<R> {
                 (registration.dtype(), registration.identity().wire_width),
             )?;
 
+            let selected_bytes = limits.spec().selected_bytes;
             native = native
                 .checked_add(extent.native_bytes())
-                .filter(|&total| total <= limits.spec().selected_bytes)
-                .ok_or_else(|| limit("selected native allocation exceeds policy"))?;
+                .ok_or_else(|| exceeded("selected_bytes", selected_bytes, OVERFLOW))?;
+            check("selected_bytes", selected_bytes, native)?;
 
             registrations.push(registration);
         }
@@ -430,14 +438,39 @@ impl<R: Read + Seek> Archive<R> {
 }
 
 impl Archive<File> {
-    /// Opens the archive file at `path` with `limits` and default strictness.
+    /// Opens the archive file at `path` with the default read limits, accepting either profile
+    /// (`safetensors.safe_open`).
     ///
     /// # Errors
-    /// The errors of [`Archive::open`]; a file that cannot be opened is
+    /// The errors of [`Archive::open_with`]; a file that cannot be opened is
     /// [`IoErrorKind::Io`].
-    pub fn open_file(path: impl AsRef<Path>, limits: Limits) -> Result<Self, IoError> {
-        Self::open(File::open(path)?, limits)
+    pub fn open_file(path: impl AsRef<Path>) -> Result<Self, IoError> {
+        Self::open(File::open(path)?)
     }
+
+    /// Opens the archive file at `path`, checked against `context`, as [`Archive::open_with`].
+    ///
+    /// # Errors
+    /// The errors of [`Archive::open_with`]; a file that cannot be opened is
+    /// [`IoErrorKind::Io`].
+    pub fn open_file_with(
+        path: impl AsRef<Path>,
+        context: &LoadContext<'_>,
+    ) -> Result<Self, IoError> {
+        Self::open_with(File::open(path)?, context)
+    }
+}
+
+fn check_profile(
+    requirement: ProfileRequirement,
+    profile: crate::io::ArchiveProfile,
+) -> Result<(), IoError> {
+    if !requirement.admits(profile) {
+        return Err(IoError::malformed(
+            "archive profile does not satisfy the context's requirement",
+        ));
+    }
+    Ok(())
 }
 
 /// The single-tensor convention: exactly one entry, named `tensor`.
@@ -447,7 +480,7 @@ pub(in crate::io) fn read_single<R: Read + Seek>(
     reader: R,
     context: &LoadContext<'_>,
 ) -> Result<Tensor, IoError> {
-    let mut archive = Archive::open(reader, context.limits())?;
+    let mut archive = Archive::open_with(reader, context)?;
 
     if !matches!(archive.entries(), [only] if only.name() == SINGLE_NAME) {
         return Err(IoError::malformed(

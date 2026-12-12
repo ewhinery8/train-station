@@ -5,7 +5,7 @@
 use std::io::Cursor;
 
 use train_station::default_runtime;
-use train_station::io::{Archive, IoErrorKind, Limits, LoadContext, Sha256};
+use train_station::io::{Archive, IoErrorKind, LoadContext, Sha256};
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -190,7 +190,7 @@ fn flipped_archive_payload_is_rejected_on_load() {
     let runtime = default_runtime().unwrap();
     let context = LoadContext::new(&runtime);
     let bytes = include_bytes!("fixtures/binary/v1/v1-digests.safetensors");
-    let mut archive = Archive::open(Cursor::new(bytes.as_slice()), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(bytes.as_slice())).unwrap();
 
     assert_eq!(archive.load_all(&context).unwrap().len(), 4);
     let entry = archive.entry("f32").unwrap();
@@ -199,7 +199,7 @@ fn flipped_archive_payload_is_rejected_on_load() {
     let mut corrupt = bytes.to_vec();
     corrupt[payload_byte] ^= 1;
 
-    let mut archive = Archive::open(Cursor::new(corrupt), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(corrupt)).unwrap();
     let error = archive.load_all(&context).err().unwrap();
     assert_eq!(error.kind(), IoErrorKind::Integrity);
 }

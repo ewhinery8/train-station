@@ -7,8 +7,8 @@ use std::fs;
 use std::io::{self, Write};
 
 use train_station::io::{
-    Archive, ArchiveOptions, ArchiveProfile, Durability, IoErrorKind, Limits, LoadContext,
-    TensorIo, save_archive, write_archive,
+    Archive, ArchiveOptions, ArchiveProfile, Durability, IoErrorKind, LoadContext, save_archive,
+    write_archive,
 };
 use train_station::{Tensor, default_runtime};
 
@@ -116,7 +116,7 @@ fn files_replace_atomically_and_keep_the_old_destination_on_precommit_failure() 
             "file bytes equal the generic writer's"
         );
 
-        let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+        let mut archive = Archive::open_file(&path).unwrap();
         assert_eq!(archive.load_all(&context).unwrap().len(), 5);
     }
 
@@ -170,14 +170,14 @@ fn files_replace_atomically_and_keep_the_old_destination_on_precommit_failure() 
     let single = directory.join("one.safetensors");
     let tensor = from_wire("f32", &[2], &hex("00000080 4523c17f"));
     tensor
-        .save_binary(&single, &ArchiveOptions::default())
+        .save_with(&single, &ArchiveOptions::default())
         .unwrap();
     assert_eq!(
-        wire_of(&Tensor::load_binary(&single, &context).unwrap()),
+        wire_of(&Tensor::load_with(&single, &context).unwrap()),
         wire_of(&tensor)
     );
     assert_eq!(
-        Tensor::load_binary(directory.join("none"), &context)
+        Tensor::load_with(directory.join("none"), &context)
             .err()
             .unwrap()
             .kind(),
@@ -210,7 +210,7 @@ fn unicode_spaced_and_long_paths_save_select_and_load_and_an_open_reader_keeps_i
                 .with_digests(digests);
             save_archive(&path, &borrowed(&tensors), &options).unwrap();
 
-            let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+            let mut archive = Archive::open_file(&path).unwrap();
             let picked = archive.load(&["w4", "w2"], &context).unwrap();
             assert_eq!(picked.len(), 2);
             assert_eq!(archive.load_all(&context).unwrap().len(), 5);
@@ -228,13 +228,13 @@ fn unicode_spaced_and_long_paths_save_select_and_load_and_an_open_reader_keeps_i
         let old = [("w4", &tensors[3].1)];
         let options = ArchiveOptions::default().with_digests(true);
         save_archive(&path, &old, &options).unwrap();
-        let mut reader = Archive::open_file(&path, Limits::default()).unwrap();
+        let mut reader = Archive::open_file(&path).unwrap();
         let new = [("w2", &tensors[1].1)];
         save_archive(&path, &new, &options).unwrap();
 
         assert_eq!(reader.entries().len(), 1);
         assert_eq!(reader.load(&["w4"], &context).unwrap().len(), 1);
-        let fresh = Archive::open_file(&path, Limits::default()).unwrap();
+        let fresh = Archive::open_file(&path).unwrap();
         assert!(fresh.entry("w2").is_some() && fresh.entry("w4").is_none());
     }
 
@@ -304,7 +304,7 @@ fn application_checkpoint_manifest_is_readable_before_payloads_and_resume_uses_c
     )
     .unwrap();
 
-    let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+    let mut archive = Archive::open_file(&path).unwrap();
     let manifest = archive
         .metadata()
         .application()

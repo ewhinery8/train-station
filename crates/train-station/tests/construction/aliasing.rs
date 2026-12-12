@@ -140,7 +140,7 @@ fn every_partitioned_constructor_forces_exact_teams() {
             "uniform" => Tensor::uniform(&[66049], KEY, UNIT),
             "normal" => Tensor::normal(&[66049], KEY, UNIT),
             "randint" => Tensor::randint(&[66049], KEY, IntegerRange::new(-7, 6)),
-            "arange" => Tensor::arange(Arange::new(0i64, 66049, 1)),
+            "arange" => Tensor::arange(0i64, 66049, 1),
             _ => Tensor::linspace(-1.0, 1.0, 66049),
         };
 

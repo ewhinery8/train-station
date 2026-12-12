@@ -188,18 +188,7 @@ impl Tensor {
 
 binary_operators!(Add::add, AddAssign::add_assign, add, add_);
 
-scalar_rhs::scalar_methods!(
-    0,
-    add_scalar,
-    add_scalar_,
-    add_scalar_complex,
-    add_scalar_complex_,
-    add_scalar_complex128,
-    add_scalar_complex128_,
-    "add",
-    "",
-    ""
-);
+scalar_rhs::scalar_methods!(0, add_scalar, add_scalar_, "add", "", "");
 
 mod kernels;
 #[cfg(test)]

@@ -204,18 +204,7 @@ impl Tensor {
 
 binary_operators!(Sub::sub, SubAssign::sub_assign, sub, sub_);
 
-crate::ops::add::scalar_rhs::scalar_methods!(
-    1,
-    sub_scalar,
-    sub_scalar_,
-    sub_scalar_complex,
-    sub_scalar_complex_,
-    sub_scalar_complex128,
-    sub_scalar_complex128_,
-    "sub",
-    "",
-    ""
-);
+crate::ops::add::scalar_rhs::scalar_methods!(1, sub_scalar, sub_scalar_, "sub", "", "");
 
 mod kernels;
 #[cfg(test)]

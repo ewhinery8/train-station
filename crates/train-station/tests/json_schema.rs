@@ -1,7 +1,7 @@
 #![cfg(feature = "io")]
 
 //! Version-1 schema rejection: malformed tokens, members, truncation and limits.
-use train_station::io::{IoErrorKind, Limits, LimitsSpec, LoadContext, TensorIo};
+use train_station::io::{IoErrorKind, Limits, LimitsSpec, LoadContext};
 use train_station::{C64, Runtime, Tensor, default_runtime};
 
 fn fixture(name: &str) -> String {
@@ -308,7 +308,7 @@ mod limits {
     use std::cell::Cell;
     use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
-    use train_station::io::{IoErrorKind, JsonValue, Limits, LimitsSpec, LoadContext, TensorIo};
+    use train_station::io::{IoErrorKind, JsonValue, Limits, LimitsSpec, LoadContext};
     use train_station::{Runtime, Tensor, default_runtime};
 
     struct Counting<'a> {

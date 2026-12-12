@@ -2,7 +2,44 @@
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
 
+use crate::io::limits::{at_least, exceeded};
 use crate::io::{IoError, IoErrorKind, Limits};
+
+/// A token longer than the bound its caller passed. The caller that knows which limit the bound
+/// came from names it with [`retag`]; otherwise the bound is the document's `encoded_bytes`.
+#[derive(Debug)]
+struct TokenOverflow {
+    maximum: usize,
+    reached: usize,
+}
+
+impl fmt::Display for TokenOverflow {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "encoded_bytes limit {} exceeded: {}",
+            self.maximum,
+            at_least(self.reached)
+        )
+    }
+}
+
+impl std::error::Error for TokenOverflow {}
+
+/// Names a token overflow after the limit `name`, of which `used` bytes were spent before the
+/// token began. Other errors pass through unchanged.
+pub(in crate::io) fn retag(error: IoError, name: &str, used: usize) -> IoError {
+    match std::error::Error::source(&error)
+        .and_then(|source| source.downcast_ref::<TokenOverflow>())
+    {
+        Some(overflow) => exceeded(
+            name,
+            used.saturating_add(overflow.maximum),
+            at_least(used.saturating_add(overflow.reached)),
+        ),
+        None => error,
+    }
+}
 
 pub(in crate::io) struct Lexer<R: Read> {
     input: BufReader<R>,
@@ -64,9 +101,10 @@ impl<R: Read> Lexer<R> {
         };
 
         if self.consumed == self.limits.spec().encoded_bytes {
-            return Err(IoError::new(
-                IoErrorKind::Limit,
-                "document extent exceeds policy",
+            return Err(exceeded(
+                "encoded_bytes",
+                self.limits.spec().encoded_bytes,
+                at_least(self.consumed + 1),
             ));
         }
 
@@ -160,9 +198,12 @@ impl<R: Read> Lexer<R> {
 
     fn append(bytes: &mut Vec<u8>, addition: &[u8], maximum: usize) -> Result<(), IoError> {
         if addition.len() > maximum.saturating_sub(bytes.len()) {
-            return Err(IoError::new(
+            return Err(IoError::with_source(
                 IoErrorKind::Limit,
-                "decoded token exceeds policy",
+                TokenOverflow {
+                    maximum,
+                    reached: bytes.len().saturating_add(addition.len()),
+                },
             ));
         }
 
@@ -408,7 +449,9 @@ impl<R: Read> Lexer<R> {
                 let mut keys = std::collections::BTreeSet::new();
                 while self.next(&mut first, if object { b'}' } else { b']' })? {
                     if object {
-                        let key = self.string(self.limits.spec().name_bytes)?;
+                        let key = self
+                            .string(self.limits.spec().name_bytes)
+                            .map_err(|error| retag(error, "name_bytes", 0))?;
                         if !keys.insert(key) {
                             return Err(self.error("duplicate member name"));
                         }

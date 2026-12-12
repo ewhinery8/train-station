@@ -7,7 +7,7 @@
 //! See `docs/getting-started.md#cargo-features`.
 use std::sync::Arc;
 
-use train_station::io::{ArchiveOptions, LoadContext, TensorIo};
+use train_station::io::{ArchiveOptions, LoadContext};
 use train_station::{
     BuiltinCpuProvider, CpuExecutionOptions, CpuExecutor, CpuFeatures, CpuThreading, Runtime,
     Tensor, default_runtime,

@@ -38,7 +38,7 @@ fn roundtrip<C: Codec>(values: &[C::Element], expected: &[u8]) {
     }
 
     let context = LoadContext::new(&runtime);
-    let mut session = context.session(Limits::default());
+    let mut session = context.session();
     let (loaded, work) = session
         .load(
             (registration, &[values.len()]),
@@ -284,7 +284,7 @@ fn wire_oracle_rejects_a_planted_value_fault_and_loaded_state_is_independent() {
         .unwrap();
 
     let context = LoadContext::new(&owner);
-    let mut session = context.session(Limits::default());
+    let mut session = context.session();
     let (loaded, _) = session
         .load((entry, &[2]), (&mut wire.as_slice(), 8))
         .unwrap();

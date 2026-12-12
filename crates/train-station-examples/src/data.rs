@@ -1,16 +1,15 @@
 //! Seeded draws and deterministic minibatches. Random Tensors take an explicit key and consume
-//! no state, so the application owns the key and advances it by the samples it reserved
-//! ([`Stream`]); an epoch order is a seeded permutation cut into fixed-size index batches
-//! ([`Sampler`]). Nothing here is a data-loader framework: a batch is an I64 index Tensor and
-//! `index_select` gathers rows.
-use train_station::{
-    Distribution, ErrorKind, F32_DTYPE, GeneratorState, IntegerRange, Tensor, TensorError,
-};
+//! no state, so the application owns a [`GeneratorState`] and takes one key per draw with
+//! [`GeneratorState::take`] ([`Stream`]); an epoch order is a seeded permutation cut into
+//! fixed-size index batches ([`Sampler`]). Nothing here is a data-loader framework: a batch is an
+//! I64 index Tensor and `index_select` gathers rows.
+use train_station::{Distribution, F32_DTYPE, GeneratorState, IntegerRange, Tensor, TensorError};
 
-/// A counter-based random stream: every draw reserves `numel` counters and advances the key.
-/// The key is plain data, so a checkpoint can store it and a replay continues exactly. A draw
-/// that fails (a bad distribution, an empty range, an exhausted counter) leaves the key where it
-/// was, so the failed call reserved nothing.
+/// The examples' fixed distributions over one [`GeneratorState`]: every draw takes its key with
+/// [`GeneratorState::take`], which reserves `numel` counters. The key is plain data, so a
+/// checkpoint can store it and a replay continues exactly. A draw that fails (a bad
+/// distribution, an empty range, an exhausted counter) leaves the key where it was, so the
+/// failed call reserved nothing.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct Stream {
     key: GeneratorState,
@@ -19,7 +18,7 @@ pub struct Stream {
 impl Stream {
     #[inline]
     pub const fn new(seed: u64) -> Self {
-        Self::from_key(GeneratorState::new(seed).with_counter(0))
+        Self::from_key(GeneratorState::new(seed))
     }
 
     #[inline]
@@ -33,30 +32,21 @@ impl Stream {
         self.key
     }
 
-    /// The key a draw of `shape` uses and the key after it; the stream moves only when the draw
-    /// succeeds.
-    fn reserve(&self, shape: &[usize]) -> Result<(GeneratorState, GeneratorState), TensorError> {
-        let samples = shape
-            .iter()
-            .try_fold(1usize, |count, &extent| count.checked_mul(extent))
-            .ok_or_else(|| {
-                TensorError::new(ErrorKind::Shape, format!("shape {shape:?} overflows usize"))
-            })?;
-        Ok((self.key, self.key.advance(samples as u64)?))
-    }
-
     /// Normal samples with mean zero and standard deviation `scale`.
     pub fn normal(&mut self, shape: &[usize], scale: f32) -> Result<Tensor, TensorError> {
-        let (key, next) = self.reserve(shape)?;
-        let samples = Tensor::normal(shape, key, Distribution::new(0.0, f64::from(scale)))?;
+        let mut next = self.key;
+        let distribution = Distribution::normal(0.0, f64::from(scale));
+        let samples = Tensor::normal(shape, next.take(shape)?, distribution)?;
+
         self.key = next;
         Ok(samples)
     }
 
     /// Uniform samples in `[0, 1)`.
     pub fn uniform(&mut self, shape: &[usize]) -> Result<Tensor, TensorError> {
-        let (key, next) = self.reserve(shape)?;
-        let samples = Tensor::uniform(shape, key, Distribution::new(0.0, 1.0))?;
+        let mut next = self.key;
+        let samples = Tensor::uniform(shape, next.take(shape)?, Distribution::uniform(0.0, 1.0))?;
+
         self.key = next;
         Ok(samples)
     }
@@ -67,8 +57,9 @@ impl Stream {
         shape: &[usize],
         range: IntegerRange,
     ) -> Result<Tensor, TensorError> {
-        let (key, next) = self.reserve(shape)?;
-        let samples = Tensor::randint(shape, key, range)?;
+        let mut next = self.key;
+        let samples = Tensor::randint(shape, next.take(shape)?, range)?;
+
         self.key = next;
         Ok(samples)
     }
@@ -78,6 +69,7 @@ impl Stream {
     pub fn permutation(&mut self, count: usize) -> Result<Tensor, TensorError> {
         let next = self.key.advance(count.saturating_sub(1) as u64)?;
         let order = Tensor::randperm(count, self.key)?;
+
         self.key = next;
         Ok(order)
     }

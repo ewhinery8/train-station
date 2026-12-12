@@ -50,7 +50,7 @@ impl Dropout {
             return Ok((input.mul(&Tensor::scalar(0.0f32)?)?, next));
         }
 
-        let draws = Tensor::uniform(input.shape(), key, Distribution::new(0.0, 1.0))?;
+        let draws = Tensor::uniform(input.shape(), key, Distribution::uniform(0.0, 1.0))?;
         let keep = draws
             .ge(&Tensor::scalar(self.rate)?)?
             .cast(&F32_DTYPE)?

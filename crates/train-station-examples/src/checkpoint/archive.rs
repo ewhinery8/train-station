@@ -6,10 +6,9 @@ use std::path::Path;
 use std::str::FromStr;
 
 use train_station::io::{
-    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, ArchiveReadOptions, Limits,
-    LoadContext, ProfileRequirement,
+    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, LoadContext, ProfileRequirement,
 };
-use train_station::{Tensor, default_runtime};
+use train_station::{Runtime, Tensor, default_runtime};
 
 use crate::error::{ExampleError, Mismatch};
 use crate::optimizers::AdamW;
@@ -27,11 +26,16 @@ pub(crate) fn rejected(mismatch: Mismatch, message: impl Into<String>) -> Exampl
     ExampleError::Checkpoint(mismatch, message.into())
 }
 
+/// Read policy shared by every artifact: the Train Station profile with a digest on every entry.
+fn read_context(runtime: &Runtime) -> LoadContext<'_> {
+    LoadContext::new(runtime)
+        .with_required_profile(ProfileRequirement::TrainStationV1)
+        .with_required_digests(true)
+}
+
 pub(crate) fn open_archive(path: &Path) -> Result<Archive<File>, ExampleError> {
-    let options = ArchiveReadOptions::new(Limits::default())
-        .require_profile(ProfileRequirement::TrainStationV1)
-        .require_digests(true);
-    Ok(Archive::open_with(File::open(path)?, &options)?)
+    let runtime = default_runtime()?;
+    Ok(Archive::open_file_with(path, &read_context(&runtime))?)
 }
 
 pub(crate) fn field<'a>(archive: &'a Archive<File>, key: &str) -> Result<&'a str, ExampleError> {
@@ -174,7 +178,7 @@ pub(crate) fn load_entries(
     restore_requires_grad: bool,
 ) -> Result<Vec<Tensor>, ExampleError> {
     let runtime = default_runtime()?;
-    let context = LoadContext::new(&runtime).with_restore_requires_grad(restore_requires_grad);
+    let context = read_context(&runtime).with_restore_requires_grad(restore_requires_grad);
 
     let names: Vec<&str> = expected.iter().map(|(name, _)| name.as_str()).collect();
     let loaded = archive.load(&names, &context)?;

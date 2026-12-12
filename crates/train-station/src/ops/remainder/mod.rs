@@ -236,10 +236,6 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     4,
     remainder_scalar,
     remainder_scalar_,
-    remainder_scalar_complex,
-    remainder_scalar_complex_,
-    remainder_scalar_complex128,
-    remainder_scalar_complex128_,
     "remainder",
     "",
     " An integer zero divisor is an [`ErrorKind::Execution`](crate::ErrorKind::Execution) error at evaluation."

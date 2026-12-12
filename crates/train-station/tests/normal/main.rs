@@ -16,7 +16,7 @@ mod shape;
 use train_station::{Distribution, GeneratorState, Tensor};
 
 pub(crate) const KEY: GeneratorState = GeneratorState::new(23).with_counter(7);
-pub(crate) const UNIT: Distribution = Distribution::new(0.0, 1.0);
+pub(crate) const UNIT: Distribution = Distribution::normal(0.0, 1.0);
 
 const GOLDEN: u64 = 0x9e37_79b9_7f4a_7c15;
 const SUBSTREAM: u64 = 0xd134_2543_de82_ef95;
@@ -81,7 +81,7 @@ pub(crate) fn key(seed: u64, counter: u64) -> GeneratorState {
 }
 
 pub(crate) fn pair(loc: f32, scale: f32) -> Distribution {
-    Distribution::new(f64::from(loc), f64::from(scale))
+    Distribution::normal(f64::from(loc), f64::from(scale))
 }
 
 #[test]

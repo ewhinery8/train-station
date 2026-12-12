@@ -157,10 +157,6 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     3,
     div_scalar,
     div_scalar_,
-    div_scalar_complex,
-    div_scalar_complex_,
-    div_scalar_complex128,
-    div_scalar_complex128_,
     "div",
     "True division always gives a floating or complex dtype.",
     ""

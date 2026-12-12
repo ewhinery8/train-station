@@ -1,13 +1,21 @@
 //! Load and write policy: destination runtime, codec registry, limits and per-load accounting.
 use std::io::Read;
 
-use crate::io::limits::limit;
-use crate::io::{CodecRegistration, CodecRegistry, IoError, IoErrorKind, Limits, StreamStats};
+use crate::io::limits::{OVERFLOW, check, exceeded};
+use crate::io::{
+    CodecRegistration, CodecRegistry, IoError, IoErrorKind, Limits, ProfileRequirement, StreamStats,
+};
 use crate::{Runtime, Tensor};
 
-/// Where and how a load runs: the destination runtime (tensors load onto its CPU device), the
-/// codec registry that resolves serialized codecs, the resource [`Limits`] and whether a saved
-/// `requires_grad` is restored.
+/// How a load runs: the destination runtime (tensors load onto its CPU device), the codec
+/// registry that resolves serialized codecs, the read [`Limits`], what a binary archive must
+/// declare, and whether a saved `requires_grad` is restored.
+///
+/// It is the one place to set read limits. The one-call loaders ([`Tensor::load`],
+/// [`Tensor::load_json`], [`load_named`](crate::io::load_named)) and
+/// [`Archive::open`](crate::io::Archive::open) use the defaults; every `_with` form takes a
+/// context. An [`Archive`](crate::io::Archive) is checked against the context it is opened with
+/// and again against the context each load is given, so open and load with the same context.
 ///
 /// Every loaded tensor is a fresh leaf without a gradient or history. By default a tensor saved
 /// while it required gradients loads requiring them (`torch.load`);
@@ -17,18 +25,23 @@ pub struct LoadContext<'a> {
     runtime: &'a Runtime,
     registry: &'a CodecRegistry,
     limits: Limits,
+    profile: ProfileRequirement,
+    require_digests: bool,
     restore_requires_grad: bool,
 }
 
 impl<'a> LoadContext<'a> {
     #[inline]
-    /// Uses the destination runtime, built-in codecs and default resource limits, and restores
-    /// a saved `requires_grad`.
+    /// Uses the destination runtime, built-in codecs and the default read limits, accepts both
+    /// archive profiles without requiring digests (any digest an entry declares is verified),
+    /// and restores a saved `requires_grad`.
     pub fn new(runtime: &'a Runtime) -> Self {
         Self {
             runtime,
             registry: CodecRegistry::builtins(),
             limits: Limits::default(),
+            profile: ProfileRequirement::Any,
+            require_digests: false,
             restore_requires_grad: true,
         }
     }
@@ -40,10 +53,26 @@ impl<'a> LoadContext<'a> {
         self
     }
 
+    /// Sets the read limits, in place of [`Limits::default`].
     #[inline]
-    /// Sets the resource limits applied to loads through this context.
     pub const fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
+        self
+    }
+
+    /// Requires a binary archive profile. Stripped metadata is detectable only when the profile
+    /// is required to be [`ProfileRequirement::TrainStationV1`]. JSON loads ignore it.
+    #[inline]
+    pub const fn with_required_profile(mut self, profile: ProfileRequirement) -> Self {
+        self.profile = profile;
+        self
+    }
+
+    /// Makes a binary load fail for any selected entry that declares no digest. JSON loads
+    /// ignore it.
+    #[inline]
+    pub const fn with_required_digests(mut self, required: bool) -> Self {
+        self.require_digests = required;
         self
     }
 
@@ -57,9 +86,21 @@ impl<'a> LoadContext<'a> {
     }
 
     #[inline]
-    /// Resource limits of this context.
+    /// Read limits of this context.
     pub const fn limits(&self) -> Limits {
         self.limits
+    }
+
+    #[inline]
+    /// The archive profile a binary load requires.
+    pub const fn profile_requirement(&self) -> ProfileRequirement {
+        self.profile
+    }
+
+    #[inline]
+    /// Whether every selected binary entry must declare a digest.
+    pub const fn digests_required(&self) -> bool {
+        self.require_digests
     }
 
     #[inline]
@@ -88,14 +129,19 @@ impl<'a> LoadContext<'a> {
         Ok(tensor)
     }
 
-    /// Starts a [`LoadSession`] bounded by this context's limits intersected with
-    /// `reader_limits`.
+    /// Starts a [`LoadSession`] bounded by this context's limits.
     #[inline]
-    pub fn session(&self, reader_limits: Limits) -> LoadSession<'_> {
+    pub fn session(&self) -> LoadSession<'_> {
+        self.session_within(self.limits)
+    }
+
+    /// Starts a [`LoadSession`] bounded by `limits`, which a reader derives from this context's.
+    #[inline]
+    pub(in crate::io) fn session_within(&self, limits: Limits) -> LoadSession<'_> {
         LoadSession {
             runtime: self.runtime,
             registry: self.registry,
-            limits: self.limits.intersection(reader_limits),
+            limits,
             selected_bytes: 0,
             entries: 0,
         }
@@ -120,7 +166,7 @@ impl LoadSession<'_> {
     }
 
     #[inline]
-    /// The context's limits intersected with the reader's.
+    /// The limits this session checks.
     pub const fn limits(&self) -> Limits {
         self.limits
     }
@@ -135,6 +181,11 @@ impl LoadSession<'_> {
     /// reader, where `payload` is `(reader, length)`. Bytes beyond `length` belong to the
     /// enclosing format and are not read. A failed load leaves the session's accounting
     /// unchanged.
+    ///
+    /// The tensor is allocated before its bytes are read. The default limits leave
+    /// `tensor_bytes` and `selected_bytes` unbounded because the built-in readers first check
+    /// that the source holds `length` bytes; a format built on a session must do the same, or
+    /// set those limits.
     ///
     /// # Errors
     /// - [`IoErrorKind::UnsupportedCodec`] if `registration` is not from this session's
@@ -171,13 +222,16 @@ impl LoadSession<'_> {
         let total = self
             .selected_bytes
             .checked_add(extent.native_bytes())
-            .ok_or_else(|| limit("selected byte total overflow"))?;
+            .ok_or_else(|| {
+                exceeded(
+                    "selected_bytes",
+                    self.limits.spec().selected_bytes,
+                    OVERFLOW,
+                )
+            })?;
 
-        if total > self.limits.spec().selected_bytes || self.entries >= self.limits.spec().entries {
-            return Err(limit(
-                "selected native allocation or entry count exceeds policy",
-            ));
-        }
+        check("selected_bytes", self.limits.spec().selected_bytes, total)?;
+        check("entries", self.limits.spec().entries, self.entries + 1)?;
 
         let result =
             registration.decode((self.runtime, shape, extent), (payload.0, self.limits))?;
@@ -189,9 +243,20 @@ impl LoadSession<'_> {
 }
 
 /// Resource limits for writing: tensor extent, metadata, header and conversion staging.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+///
+/// The default is the read policy, [`Limits::default`]: data extents are unbounded, and the header
+/// structure stays within what a default reader accepts, so every file written with the defaults
+/// reads back with the defaults. Set limits to refuse oversized output before the first byte, or
+/// [`Limits::unbounded`] to write headers beyond the read defaults.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct WriteOptions {
     limits: Limits,
+}
+
+impl Default for WriteOptions {
+    fn default() -> Self {
+        Self::new(Limits::default())
+    }
 }
 
 impl WriteOptions {

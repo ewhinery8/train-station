@@ -240,11 +240,11 @@ fn empty_integer_domains_and_mean_of_modular_sum() {
 
 #[test]
 fn integer_position_vectors_make_exact_causal_masks() {
-    let rows = Tensor::arange(train_station::Arange::new(0i64, 5, 1))
+    let rows = Tensor::arange(0i64, 5, 1)
         .unwrap()
         .reshape(&[5, 1])
         .unwrap();
-    let cols = Tensor::arange(train_station::Arange::new(0i64, 5, 1))
+    let cols = Tensor::arange(0i64, 5, 1)
         .unwrap()
         .reshape(&[1, 5])
         .unwrap();
@@ -257,39 +257,24 @@ fn integer_position_vectors_make_exact_causal_masks() {
     }
 
     assert_eq!(
-        Tensor::arange(train_station::Arange::new(7i64, -4, -3))
+        Tensor::arange(7i64, -4, -3)
             .unwrap()
             .to_vec::<i64>()
             .unwrap(),
         [7, 4, 1, -2]
     );
     assert_eq!(
-        Tensor::arange(train_station::Arange::new(i64::MIN, i64::MAX, i64::MAX))
+        Tensor::arange(i64::MIN, i64::MAX, i64::MAX)
             .unwrap()
             .to_vec::<i64>()
             .unwrap(),
         [i64::MIN, -1, i64::MAX - 1]
     );
-    assert!(Tensor::arange(train_station::Arange::new(0, 7, 0)).is_err());
-    assert_eq!(
-        Tensor::arange(train_station::Arange::new(0i64, -1, 1))
-            .unwrap()
-            .numel(),
-        0
-    );
-    assert_eq!(
-        Tensor::arange(train_station::Arange::new(0i64, 0, 1))
-            .unwrap()
-            .numel(),
-        0
-    );
+    assert!(Tensor::arange(0, 7, 0).is_err());
+    assert_eq!(Tensor::arange(0i64, -1, 1).unwrap().numel(), 0);
+    assert_eq!(Tensor::arange(0i64, 0, 1).unwrap().numel(), 0);
 
-    let positions = Tensor::arange(train_station::Arange::new(
-        9_007_199_254_740_992i64,
-        9_007_199_254_740_995,
-        1,
-    ))
-    .unwrap();
+    let positions = Tensor::arange(9_007_199_254_740_992i64, 9_007_199_254_740_995, 1).unwrap();
     assert_eq!(
         positions
             .eq(&Tensor::from_slice(&[9_007_199_254_740_993i64]).unwrap())

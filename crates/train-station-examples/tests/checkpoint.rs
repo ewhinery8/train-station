@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use train_station::io::{
-    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, IoErrorKind, Limits, LoadContext,
+    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, IoErrorKind, LoadContext,
     save_archive,
 };
 use train_station::{CpuExecutionOptions, ErrorKind, Tensor, default_runtime};
@@ -292,7 +292,7 @@ fn inference_and_training_artifacts_are_distinct() {
     let inference = directory.join("inference.tsb");
     save_inference(&inference, &state.model, &state.normalization).unwrap();
 
-    let archive = Archive::open_file(&inference, Limits::default()).unwrap();
+    let archive = Archive::open_file(&inference).unwrap();
     let names: Vec<&str> = archive.entries().iter().map(|entry| entry.name()).collect();
 
     assert_eq!(
@@ -305,13 +305,7 @@ fn inference_and_training_artifacts_are_distinct() {
         ]
     );
     assert!(archive.metadata().application().get("rng.seed").is_none());
-    assert!(
-        Archive::open_file(&checkpoint, Limits::default())
-            .unwrap()
-            .entries()
-            .len()
-            > names.len()
-    );
+    assert!(Archive::open_file(&checkpoint).unwrap().entries().len() > names.len());
 
     let (model, normalization) = load_inference(&inference).unwrap();
     let runtime_input = Tensor::from_slice(&[1.0f32, 2.0, 3.0, 4.0])
@@ -402,7 +396,7 @@ fn every_alteration_is_rejected_by_class_without_touching_the_model() {
 
 fn rewrite(source: &Path, destination: &Path, edit: impl Fn(&str, &str) -> Option<String>) {
     let runtime = default_runtime().unwrap();
-    let mut archive = Archive::open_file(source, Limits::default()).unwrap();
+    let mut archive = Archive::open_file(source).unwrap();
     let mut fields = ApplicationFields::new();
 
     for (key, value) in archive.metadata().application().iter() {
@@ -429,7 +423,7 @@ fn every_manifest_field_is_validated_before_any_mutation() {
     let directory = scratch("manifest");
     let (path, _) = checkpoint_after(&directory, 2);
     let damaged = directory.join("damaged.tsb");
-    let archive = Archive::open_file(&path, Limits::default()).unwrap();
+    let archive = Archive::open_file(&path).unwrap();
 
     for (missing, _) in archive.metadata().application().iter() {
         rewrite(&path, &damaged, |field, value| {

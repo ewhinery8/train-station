@@ -43,6 +43,19 @@ pub unsafe trait Element: Copy + Send + Sync + 'static {
 /// ([`Tensor::host_write`](crate::Tensor::host_write),
 /// [`Tensor::try_write`](crate::Tensor::try_write)) may write other bytes temporarily, and every
 /// nonzero byte is normalized to `1` before they return or unwind.
+///
+/// `Bool` converts to and from [`bool`] with [`From`] and compares with a `bool` directly:
+///
+/// ```
+/// use train_station::{Bool, Tensor};
+///
+/// let mask = Tensor::from_slice(&[Bool::from(true), false.into()])?;
+/// let values = mask.to_vec::<Bool>()?;
+///
+/// assert_eq!(values, [true, false]);
+/// assert!(bool::from(values[0]));
+/// # Ok::<(), train_station::TensorError>(())
+/// ```
 #[repr(transparent)]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct Bool(pub u8);
@@ -64,6 +77,36 @@ impl Bool {
     #[inline]
     pub const fn is_canonical(self) -> bool {
         self.0 <= 1
+    }
+}
+
+impl From<bool> for Bool {
+    #[inline]
+    fn from(value: bool) -> Self {
+        Self::from_bool(value)
+    }
+}
+
+impl From<Bool> for bool {
+    #[inline]
+    fn from(value: Bool) -> Self {
+        value.to_bool()
+    }
+}
+
+/// Compares truth values: any nonzero byte equals `true`.
+impl PartialEq<bool> for Bool {
+    #[inline]
+    fn eq(&self, other: &bool) -> bool {
+        self.to_bool() == *other
+    }
+}
+
+/// Compares truth values: `true` equals any nonzero byte.
+impl PartialEq<Bool> for bool {
+    #[inline]
+    fn eq(&self, other: &Bool) -> bool {
+        *self == other.to_bool()
     }
 }
 

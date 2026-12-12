@@ -1,7 +1,7 @@
 //! Small generated classification tasks for the `models` and `training_loop` tutorials. Every Tensor is built from
 //! a [`Stream`] with public operations (comparisons, `cast`, broadcasting), so a task is
 //! replayed exactly by its seed and nothing is downloaded.
-use train_station::{Arange, F32_DTYPE, I64_DTYPE, IntegerRange, Tensor, TensorError};
+use train_station::{F32_DTYPE, I64_DTYPE, IntegerRange, Tensor, TensorError};
 
 use crate::data::Stream;
 
@@ -47,7 +47,7 @@ pub fn bars(
     let column = draw(stream, 0, edge)?;
     let shift = draw(stream, -2, 3)?;
 
-    let axis = Tensor::arange(Arange::new(0i64, edge, 1))?;
+    let axis = Tensor::arange(0i64, edge, 1)?;
     let heights = axis.reshape(&[1, IMAGE_EDGE, 1, 1])?;
     let widths = axis.reshape(&[1, 1, IMAGE_EDGE, 1])?;
 
@@ -89,7 +89,7 @@ pub fn signals(
         .sub(&Tensor::scalar(1.0f32)?)?
         .reshape(&[count, 1, 1])?;
 
-    let first = Tensor::arange(Arange::new(0i64, steps as i64, 1))?
+    let first = Tensor::arange(0i64, steps as i64, 1)?
         .eq(&Tensor::scalar(0i64)?)?
         .cast(&F32_DTYPE)?
         .reshape(&[1, steps, 1])?;

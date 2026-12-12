@@ -4,7 +4,7 @@
 //! output zero (the library's defined result), not NaN, so the layer returns exactly the output
 //! bias for that row. That query's gradient is exactly zero, keys masked for every query get
 //! exactly zero, and no NaN reaches the other rows or the shared projections.
-use train_station::{Arange, AttentionOptions, ErrorKind, Tensor, TensorError};
+use train_station::{AttentionOptions, ErrorKind, Tensor, TensorError};
 
 use super::linear::{Linear, LinearShape};
 use crate::ExampleError;
@@ -27,7 +27,7 @@ pub enum AttentionMask<'a> {
 /// A Bool `[length, length]` causal mask built with integer comparisons: element `[i, j]` is
 /// `i >= j`, true where query `i` may attend to key `j`.
 pub fn causal_mask(length: usize) -> Result<Tensor, TensorError> {
-    let positions = Tensor::arange(Arange::new(0i64, length as i64, 1))?;
+    let positions = Tensor::arange(0i64, length as i64, 1)?;
     positions.unsqueeze(1)?.ge(&positions.unsqueeze(0)?)
 }
 

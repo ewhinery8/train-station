@@ -9,8 +9,8 @@ use std::io::Cursor;
 use std::path::PathBuf;
 
 use train_station::io::{
-    Archive, ArchiveOptions, ArchiveProfile, IoErrorKind, JsonFormat, JsonOptions, Limits,
-    LoadContext, TensorIo, write_archive,
+    Archive, ArchiveOptions, ArchiveProfile, IoErrorKind, JsonFormat, JsonOptions, LoadContext,
+    write_archive,
 };
 use train_station::{BuiltinCpuProvider, C128, GradientSupport, Runtime, Tensor, default_runtime};
 
@@ -153,7 +153,7 @@ fn binary_single_tensor_records_the_flag_in_either_profile() {
             "{profile:?}"
         );
 
-        let archive = Archive::open(Cursor::new(bytes.clone()), Limits::default()).unwrap();
+        let archive = Archive::open(Cursor::new(bytes.clone())).unwrap();
         assert_eq!(archive.metadata().profile(), profile);
         assert!(archive.entries()[0].requires_grad());
 
@@ -189,7 +189,7 @@ fn archives_keep_per_entry_flags_for_selected_and_all_loads() {
     .unwrap();
     assert!(header(&bytes).contains(r#""[\"bias\",\"complex\",\"weight\"]""#));
 
-    let mut archive = Archive::open(Cursor::new(bytes), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(bytes)).unwrap();
     let flags: Vec<(String, bool)> = archive
         .entries()
         .iter()
@@ -227,7 +227,7 @@ fn files_without_the_flag_load_as_plain_data() {
 
     for name in ["portable-all", "v1-all", "v1-digests"] {
         let bytes = fixture(&format!("{name}.safetensors"));
-        let mut archive = Archive::open(Cursor::new(bytes), Limits::default()).unwrap();
+        let mut archive = Archive::open(Cursor::new(bytes)).unwrap();
         assert!(archive.entries().iter().all(|entry| !entry.requires_grad()));
         let loaded = archive.load_all(&context).unwrap();
         assert!(loaded.iter().all(|(_, tensor)| !tensor.tracks_grad()));
@@ -252,7 +252,7 @@ fn independent_fixtures_with_the_flag_load_trainable() {
         ),
     ] {
         let bytes = requires_grad_fixture(&format!("{name}.safetensors"));
-        let mut archive = Archive::open(Cursor::new(bytes), Limits::default()).unwrap();
+        let mut archive = Archive::open(Cursor::new(bytes)).unwrap();
         assert_eq!(archive.metadata().profile(), profile, "{name}");
 
         for (entry_name, tensor) in archive.load_all(&context).unwrap() {
@@ -343,15 +343,11 @@ fn binary_flag_declarations_are_validated_at_open() {
     let runtime = default_runtime().unwrap();
     let context = LoadContext::new(&runtime);
 
-    let mut accepted = Archive::open(
-        Cursor::new(flagged_archive(r#""[\"f\"]""#)),
-        Limits::default(),
-    )
-    .unwrap();
+    let mut accepted = Archive::open(Cursor::new(flagged_archive(r#""[\"f\"]""#))).unwrap();
     let loaded = accepted.load_all(&context).unwrap();
     assert!(loaded[0].1.tracks_grad() && !loaded[1].1.tracks_grad());
     assert!(
-        Archive::open(Cursor::new(flagged_archive(r#""[]""#)), Limits::default())
+        Archive::open(Cursor::new(flagged_archive(r#""[]""#)))
             .unwrap()
             .entries()
             .iter()
@@ -368,14 +364,14 @@ fn binary_flag_declarations_are_validated_at_open() {
         ("unknown name", r#""[\"g\"]""#),
         ("integer entry", r#""[\"i\"]""#),
     ] {
-        let error = Archive::open(Cursor::new(flagged_archive(text)), Limits::default())
+        let error = Archive::open(Cursor::new(flagged_archive(text)))
             .err()
             .unwrap_or_else(|| panic!("accepted {label}"));
         assert_eq!(error.kind(), IoErrorKind::MalformedData, "{label}");
     }
 
     // Header-level grammar: the declaration is a string like every metadata value.
-    let error = Archive::open(Cursor::new(flagged_archive("[\"f\"]")), Limits::default())
+    let error = Archive::open(Cursor::new(flagged_archive("[\"f\"]")))
         .err()
         .unwrap();
     assert_eq!(error.kind(), IoErrorKind::MalformedData);
@@ -398,8 +394,7 @@ fn a_flag_on_a_custom_integer_like_dtype_fails_when_selected() {
     let payload = &bytes[8 + text.len()..];
 
     // The header alone cannot tell whether a custom dtype is floating, so opening succeeds.
-    let mut archive =
-        Archive::open(Cursor::new(archive(&flagged, payload)), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(archive(&flagged, payload))).unwrap();
     assert!(archive.entry("point").unwrap().requires_grad());
     let error = archive.load_all(&context).unwrap_err();
     assert_eq!(error.kind(), IoErrorKind::MalformedData);

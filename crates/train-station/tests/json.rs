@@ -7,7 +7,7 @@ mod json_support;
 
 use std::path::PathBuf;
 
-use train_station::io::{IoErrorKind, JsonFormat, JsonOptions, JsonValue, LoadContext, TensorIo};
+use train_station::io::{IoErrorKind, JsonFormat, JsonOptions, JsonValue, LoadContext};
 use train_station::{Bf16, Bool, C64, C128, Element, F16, SliceRange, Tensor, default_runtime};
 
 use json_support::parse;

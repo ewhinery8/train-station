@@ -260,7 +260,7 @@ fn dropout_signed_vjp_uses_the_keyed_mask_and_replays_across_worker_limits() {
 
         // Independent of dropout's output: read the public uniform primitive, then construct
         // the Bernoulli decision and analytic linear-map VJP with scalar arithmetic.
-        let draws = values(&Tensor::uniform(&shape, key, Distribution::new(0.0, 1.0)).unwrap());
+        let draws = values(&Tensor::uniform(&shape, key, Distribution::uniform(0.0, 1.0)).unwrap());
         let data: Vec<f32> = (0..323)
             .map(|index| (index as f32 - 161.0) / 16.0)
             .collect();

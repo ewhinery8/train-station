@@ -9,9 +9,9 @@ mod ranges;
 mod refusals;
 
 use train_station::{
-    Arange, BF16_DTYPE, Bf16, Dtype, Element, ErrorKind, F16, F16_DTYPE, F32_DTYPE, F64_DTYPE,
-    I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor, TensorError, TensorOptions,
-    U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
+    BF16_DTYPE, Bf16, Dtype, Element, ErrorKind, F16, F16_DTYPE, F32_DTYPE, F64_DTYPE, I8_DTYPE,
+    I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Tensor, TensorError, TensorOptions, U8_DTYPE,
+    U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
 };
 
 /// Every built-in real and integer output dtype.
@@ -109,7 +109,9 @@ pub(crate) fn range<S: Source>(
     target: &'static Dtype,
 ) -> Result<Tensor, TensorError> {
     Tensor::arange_with(
-        Arange::new(S::of(start), S::of(end), S::of(step)),
+        S::of(start),
+        S::of(end),
+        S::of(step),
         TensorOptions::new(target),
     )
 }
@@ -250,58 +252,45 @@ fn negative_values_reach_signed_and_float_targets_and_are_refused_by_unsigned_on
 
 #[test]
 fn the_default_call_uses_the_source_dtype() {
+    assert_eq!(Tensor::arange(0i8, 3, 1).unwrap().dtype(), &I8_DTYPE);
+    assert_eq!(Tensor::arange(0u128, 3, 1).unwrap().dtype(), &U128_DTYPE);
     assert_eq!(
-        Tensor::arange(Arange::new(0i8, 3, 1)).unwrap().dtype(),
-        &I8_DTYPE
-    );
-    assert_eq!(
-        Tensor::arange(Arange::new(0u128, 3, 1)).unwrap().dtype(),
-        &U128_DTYPE
-    );
-    assert_eq!(
-        Tensor::arange(Arange::new(0.0f32, 3.0, 1.0))
-            .unwrap()
-            .dtype(),
+        Tensor::arange(0.0f32, 3.0, 1.0).unwrap().dtype(),
         &F32_DTYPE
     );
     assert_eq!(
-        Tensor::arange(Arange::new(
-            F16::from_f32(0.0),
-            F16::from_f32(3.0),
-            F16::from_f32(1.0)
-        ))
-        .unwrap()
-        .dtype(),
+        Tensor::arange(F16::from_f32(0.0), F16::from_f32(3.0), F16::from_f32(1.0))
+            .unwrap()
+            .dtype(),
         &F16_DTYPE
     );
     assert_eq!(
-        Tensor::arange(Arange::new(
+        Tensor::arange(
             Bf16::from_f32(0.0),
             Bf16::from_f32(3.0),
             Bf16::from_f32(1.0)
-        ))
+        )
         .unwrap()
         .dtype(),
         &BF16_DTYPE
     );
 
-    let explicit =
-        Tensor::arange_with(Arange::new(0i64, 3, 1), TensorOptions::new(&I64_DTYPE)).unwrap();
-    let default = Tensor::arange(Arange::new(0i64, 3, 1)).unwrap();
+    let explicit = Tensor::arange_with(0i64, 3, 1, TensorOptions::new(&I64_DTYPE)).unwrap();
+    let default = Tensor::arange(0i64, 3, 1).unwrap();
     assert_eq!(
         explicit.to_vec::<i64>().unwrap(),
         default.to_vec::<i64>().unwrap()
     );
 
     // `TensorOptions::default()` is F32, not the source dtype.
-    let options = Tensor::arange_with(Arange::new(0i64, 3, 1), TensorOptions::default()).unwrap();
+    let options = Tensor::arange_with(0i64, 3, 1, TensorOptions::default()).unwrap();
     assert_eq!(options.dtype(), &F32_DTYPE);
 }
 
 #[test]
 fn the_output_is_a_rank_one_detached_value_with_no_scalar_or_rank_rule() {
     for count in [0usize, 1, 2, 17, 1000] {
-        let tensor = Tensor::arange(Arange::new(0i64, count as i64, 1)).unwrap();
+        let tensor = Tensor::arange(0i64, count as i64, 1).unwrap();
         assert_eq!(tensor.shape(), [count]);
         assert_eq!(tensor.rank(), 1);
         assert_eq!(tensor.numel(), count);
@@ -312,14 +301,14 @@ fn the_output_is_a_rank_one_detached_value_with_no_scalar_or_rank_rule() {
     }
 
     // A float result is a leaf that can opt into tracking, like any constructor output.
-    let leaf = Tensor::arange(Arange::new(0.0f32, 3.0, 1.0))
+    let leaf = Tensor::arange(0.0f32, 3.0, 1.0)
         .unwrap()
         .requires_grad(true)
         .unwrap();
     assert!(leaf.grad().is_none());
 
     // The result observes on the default CPU device.
-    let tensor = Tensor::arange(Arange::new(0.0f64, 3.0, 1.0)).unwrap();
+    let tensor = Tensor::arange(0.0f64, 3.0, 1.0).unwrap();
     let cpu = train_station::default_runtime().unwrap();
     assert_eq!(tensor.device(), cpu.cpu_device().unwrap());
 }

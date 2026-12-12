@@ -42,7 +42,6 @@ pub use super::all::{
 pub use super::any::{
     Any, AnyCpuAvx2Kernel, AnyCpuAvx512Kernel, AnyCpuScalarKernel, AnyCpuSseKernel,
 };
-pub use super::arange::Arange;
 pub use super::argmax::{
     ArgMax, ArgMaxCpuAvx2Kernel, ArgMaxCpuAvx512Kernel, ArgMaxCpuScalarKernel, ArgMaxCpuSseKernel,
 };

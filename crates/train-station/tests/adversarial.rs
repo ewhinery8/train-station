@@ -130,7 +130,7 @@ fn custom_padded_fields_are_explicit_and_never_leak_padding() {
 
     let context = LoadContext::new(&runtime).with_registry(&registry);
     let (loaded, work) = context
-        .session(Limits::default())
+        .session()
         .load((registration, &[2]), (&mut bytes.as_slice(), 10))
         .unwrap();
 
@@ -144,7 +144,7 @@ fn custom_padded_fields_are_explicit_and_never_leak_padding() {
     let builtin_context = LoadContext::new(&runtime);
     assert_eq!(
         builtin_context
-            .session(Limits::default())
+            .session()
             .load((registration, &[2]), (&mut bytes.as_slice(), 10))
             .err()
             .unwrap()
@@ -168,7 +168,7 @@ fn late_decode_error_and_unwind_drop_unpublished_allocation_and_rollback_budget(
     let context = LoadContext::new(&runtime)
         .with_registry(&registry)
         .with_limits(limits);
-    let mut session = context.session(Limits::default());
+    let mut session = context.session();
     let bytes = [1, 0, 0, 0, 0, 255, 0, 0, 0, 0];
 
     assert!(
@@ -196,7 +196,7 @@ fn late_decode_error_and_unwind_drop_unpublished_allocation_and_rollback_budget(
 }
 
 #[test]
-fn aggregate_native_padding_and_reader_intersection_precede_allocation() {
+fn aggregate_native_padding_precedes_allocation() {
     let runtime = runtime(4096);
     let mut registry = CodecRegistry::new();
     registry.register::<PaddedCodec>().unwrap();
@@ -207,8 +207,10 @@ fn aggregate_native_padding_and_reader_intersection_precede_allocation() {
         ..LimitsSpec::default()
     })
     .unwrap();
-    let context = LoadContext::new(&runtime).with_registry(&registry);
-    let mut session = context.session(limits);
+    let context = LoadContext::new(&runtime)
+        .with_registry(&registry)
+        .with_limits(limits);
+    let mut session = context.session();
 
     assert_eq!(session.limits().spec().selected_bytes, 8);
 
@@ -219,26 +221,14 @@ fn aggregate_native_padding_and_reader_intersection_precede_allocation() {
 
     assert_eq!(session.selected_bytes(), 8);
     let charge = runtime.memory_stats().requested_live_bytes();
-    assert_eq!(
-        session
-            .load((entry, &[]), (&mut bytes.as_slice(), 5))
-            .err()
-            .unwrap()
-            .kind(),
-        IoErrorKind::Limit
-    );
+    let error = session
+        .load((entry, &[]), (&mut bytes.as_slice(), 5))
+        .err()
+        .unwrap();
+    assert_eq!(error.kind(), IoErrorKind::Limit);
+    assert_eq!(error.to_string(), "selected_bytes limit 8 exceeded: 16");
     assert_eq!(runtime.memory_stats().requested_live_bytes(), charge);
     drop(first);
-
-    let narrow_context = context.with_limits(limits);
-    assert_eq!(
-        narrow_context
-            .session(Limits::default())
-            .limits()
-            .spec()
-            .selected_bytes,
-        8
-    );
 
     let padded = Dtype::try_new(DtypeSpec {
         identity: DtypeIdentity {
@@ -375,13 +365,13 @@ fn short_excess_invalid_bool_chunk_too_small_and_pool_failure() {
 
     assert!(
         context
-            .session(Limits::default())
+            .session()
             .load((entry, &[2]), (&mut [0u8; 4].as_slice(), 8))
             .is_err()
     );
     assert_eq!(
         context
-            .session(Limits::default())
+            .session()
             .load((entry, &[1]), (&mut [0u8; 8].as_slice(), 8))
             .err()
             .unwrap()
@@ -394,7 +384,7 @@ fn short_excess_invalid_bool_chunk_too_small_and_pool_failure() {
         .unwrap();
     assert!(
         context
-            .session(Limits::default())
+            .session()
             .load((bool_entry, &[2]), (&mut [0u8, 2].as_slice(), 2))
             .is_err()
     );
@@ -405,8 +395,9 @@ fn short_excess_invalid_bool_chunk_too_small_and_pool_failure() {
     })
     .unwrap();
     assert_eq!(
-        context
-            .session(tiny)
+        LoadContext::new(&owner)
+            .with_limits(tiny)
+            .session()
             .load((entry, &[1]), (&mut [0u8; 4].as_slice(), 4))
             .err()
             .unwrap()
@@ -416,7 +407,7 @@ fn short_excess_invalid_bool_chunk_too_small_and_pool_failure() {
 
     let mut inspect = InspectRead(&[0, 0, 128, 63]);
     let (tensor, _) = context
-        .session(Limits::default())
+        .session()
         .load((entry, &[]), (&mut inspect, 4))
         .unwrap();
     assert_eq!(tensor.to_vec::<f32>().unwrap(), [1.0]);

@@ -7,7 +7,7 @@ use std::io::{self, Cursor, Write};
 
 use train_station::io::{
     Archive, ArchiveOptions, ArchiveProfile, CodecRegistry, Encoding, IoErrorKind, Limits,
-    LimitsSpec, LoadContext, TensorIo, write_archive,
+    LimitsSpec, LoadContext, write_archive,
 };
 use train_station::{BuiltinCpuProvider, Runtime, Tensor, default_runtime};
 
@@ -47,7 +47,7 @@ fn header_limits_reject_one_excess_unit_without_payload_reads_or_tensor_checkout
         let (reader, log) = Recording::new(bytes);
         let takes = runtime.memory_diagnostics().takes;
         let outcome =
-            Archive::open(reader, limits).and_then(|mut archive| archive.load_all(&context));
+            Archive::open_with(reader, &context).and_then(|mut archive| archive.load_all(&context));
         assert_eq!(
             outcome.err().unwrap().kind(),
             IoErrorKind::Limit,
@@ -69,7 +69,7 @@ fn header_limits_reject_one_excess_unit_without_payload_reads_or_tensor_checkout
     );
 
     let (reader, log) = Recording::new(bytes);
-    let mut archive = Archive::open(reader, limits).unwrap();
+    let mut archive = Archive::open_with(reader, &context).unwrap();
     log.borrow_mut().clear();
 
     let loaded = archive.load(&["a"], &context).unwrap();
@@ -99,29 +99,25 @@ fn selection_count_is_checked_before_resolving_or_copying_selected_names() {
         &[7],
     );
 
-    // Check both sources of the selection policy. Unknown and duplicate names must not
-    // mask an excessive cardinality, and a failed selection leaves the archive usable.
-    for (open_limits, load_limits) in [(limits, Limits::default()), (Limits::default(), limits)] {
-        let (reader, log) = Recording::new(bytes.clone());
-        let mut archive = Archive::open(reader, open_limits).unwrap();
-        let context = LoadContext::new(&runtime).with_limits(load_limits);
+    // The load context alone bounds the selection. Unknown and duplicate names must not mask
+    // an excessive cardinality, and a failed selection leaves the archive usable.
+    let (reader, log) = Recording::new(bytes.clone());
+    let mut archive = Archive::open_with(reader, &context).unwrap();
 
-        log.borrow_mut().clear();
-        let takes = runtime.memory_diagnostics().takes;
+    log.borrow_mut().clear();
+    let takes = runtime.memory_diagnostics().takes;
 
-        for names in [["a", "a"], ["a", "missing"]] {
-            assert_eq!(
-                archive.load(&names, &context).err().unwrap().kind(),
-                IoErrorKind::Limit
-            );
-            assert_eq!(bytes_read(&log), 0);
-            assert_eq!(runtime.memory_diagnostics().takes, takes);
-        }
-
-        let loaded = archive.load(&["a"], &context).unwrap();
-        assert_eq!(loaded[0].1.to_vec::<u8>().unwrap(), [7]);
-        assert_eq!(bytes_read(&log), 1);
+    for names in [["a", "a"], ["a", "missing"]] {
+        let error = archive.load(&names, &context).err().unwrap();
+        assert_eq!(error.kind(), IoErrorKind::Limit);
+        assert_eq!(error.to_string(), "entries limit 1 exceeded: 2");
+        assert_eq!(bytes_read(&log), 0);
+        assert_eq!(runtime.memory_diagnostics().takes, takes);
     }
+
+    let loaded = archive.load(&["a"], &context).unwrap();
+    assert_eq!(loaded[0].1.to_vec::<u8>().unwrap(), [7]);
+    assert_eq!(bytes_read(&log), 1);
 
     // load_all also checks before collecting its selection under a tighter load policy.
     let zero = Limits::try_new(LimitsSpec {
@@ -131,7 +127,7 @@ fn selection_count_is_checked_before_resolving_or_copying_selected_names() {
     .unwrap();
 
     let (reader, log) = Recording::new(bytes);
-    let mut archive = Archive::open(reader, Limits::default()).unwrap();
+    let mut archive = Archive::open(reader).unwrap();
 
     log.borrow_mut().clear();
     let takes = runtime.memory_diagnostics().takes;
@@ -212,13 +208,13 @@ fn borrowed_batch_is_an_immutable_snapshot_during_a_write() {
 }
 
 #[test]
-fn context_limits_intersect_with_reader_limits_before_any_payload_read() {
+fn each_call_checks_its_context_limits_before_any_payload_read() {
     let runtime = default_runtime().unwrap();
     let bytes = sample(false);
     let spec = LimitsSpec::default();
     let reads = |spec: LimitsSpec, names: &[&str]| {
         let (reader, log) = Recording::new(bytes.clone());
-        let mut archive = Archive::open(reader, Limits::default()).unwrap();
+        let mut archive = Archive::open(reader).unwrap();
         log.borrow_mut().clear();
         let context = LoadContext::new(&runtime).with_limits(Limits::try_new(spec).unwrap());
         let outcome = archive.load(names, &context);
@@ -257,31 +253,45 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read() {
         );
     }
 
-    let tight = Limits::try_new(LimitsSpec {
-        tensor_bytes: 1000,
-        ..spec
-    })
-    .unwrap();
-    let mut archive = Archive::open(Cursor::new(bytes.clone()), tight).unwrap();
-    let context = LoadContext::new(&runtime);
-
-    assert_eq!(
-        archive.load(&["w1"], &context).err().unwrap().kind(),
-        IoErrorKind::Limit
+    // Opening and loading with one context; a later load with another context is bounded by
+    // that context alone, never by a combination of the two.
+    let tight = LoadContext::new(&runtime).with_limits(
+        Limits::try_new(LimitsSpec {
+            tensor_bytes: 1000,
+            ..spec
+        })
+        .unwrap(),
     );
-    assert_eq!(archive.load(&["w4"], &context).unwrap().len(), 1);
+    let mut archive = Archive::open_with(Cursor::new(bytes.clone()), &tight).unwrap();
+
+    let error = archive.load(&["w1"], &tight).err().unwrap();
+    assert_eq!(error.kind(), IoErrorKind::Limit);
+    assert!(
+        error
+            .to_string()
+            .starts_with("tensor_bytes limit 1000 exceeded: "),
+        "{error}"
+    );
+    assert_eq!(archive.load(&["w4"], &tight).unwrap().len(), 1);
+    assert_eq!(
+        archive
+            .load(&["w1"], &LoadContext::new(&runtime))
+            .unwrap()
+            .len(),
+        1
+    );
 
     for (label, narrow) in [
         ("entries", LimitsSpec { entries: 2, ..spec }),
         (
-            "metadata",
+            "metadata_bytes",
             LimitsSpec {
                 metadata_bytes: 32,
                 ..spec
             },
         ),
         (
-            "encoded",
+            "encoded_bytes",
             LimitsSpec {
                 encoded_bytes: 1000,
                 ..spec
@@ -295,18 +305,20 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read() {
             "{label}"
         );
 
-        let error =
-            Archive::open(Cursor::new(bytes.clone()), Limits::try_new(narrow).unwrap()).err();
-        assert_eq!(
-            error.map(|error| error.kind()),
-            Some(IoErrorKind::Limit),
-            "{label}"
+        let context = LoadContext::new(&runtime).with_limits(Limits::try_new(narrow).unwrap());
+        let error = Archive::open_with(Cursor::new(bytes.clone()), &context)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), IoErrorKind::Limit, "{label}");
+        assert!(
+            error.to_string().starts_with(&format!("{label} limit ")),
+            "{label}: {error}"
         );
     }
 }
 
 #[test]
-fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_names_and_depth() {
+fn load_context_bounds_names_and_depth_before_any_payload_read() {
     let runtime = Runtime::builder()
         .install(BuiltinCpuProvider)
         .unwrap()
@@ -332,14 +344,18 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_names
     // The root object, tensor object and shape/offset arrays require depth three.
     for names in [&[name][..], &["x"][..], &[][..]] {
         let (reader, log) = Recording::new(bytes.clone());
-        let mut archive = Archive::open(reader, policy(128, 64)).unwrap();
+        let mut archive = Archive::open_with(
+            reader,
+            &LoadContext::new(&runtime).with_limits(policy(128, 64)),
+        )
+        .unwrap();
         log.borrow_mut().clear();
         let takes = runtime.memory_diagnostics().takes;
 
         for (limits, message) in [
-            (policy(8, 3), "decoded name exceeds policy"),
-            (policy(19, 3), "decoded name exceeds policy"),
-            (policy(20, 2), "document nesting exceeds policy"),
+            (policy(8, 3), "name_bytes limit 8 exceeded: 20"),
+            (policy(19, 3), "name_bytes limit 19 exceeded: 20"),
+            (policy(20, 2), "depth limit 2 exceeded: 3"),
         ] {
             let context = LoadContext::new(&runtime).with_limits(limits);
             for outcome in [archive.load(names, &context), archive.load_all(&context)] {
@@ -371,7 +387,7 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_names
     for limits in [policy(8, 3), policy(20, 2)] {
         let (reader, log) = Recording::new(bytes.clone());
         let takes = runtime.memory_diagnostics().takes;
-        let error = Archive::open(reader, limits)
+        let error = Archive::open_with(reader, &LoadContext::new(&runtime).with_limits(limits))
             .err()
             .expect("tight open must reject");
         assert_eq!(error.kind(), IoErrorKind::Limit);
@@ -385,7 +401,11 @@ fn context_limits_intersect_with_reader_limits_before_any_payload_read_for_names
     }
 
     let (reader, log) = Recording::new(bytes);
-    let mut archive = Archive::open(reader, policy(20, 3)).unwrap();
+    let mut archive = Archive::open_with(
+        reader,
+        &LoadContext::new(&runtime).with_limits(policy(20, 3)),
+    )
+    .unwrap();
     log.borrow_mut().clear();
 
     let loaded = archive.load_all(&LoadContext::new(&runtime)).unwrap();
@@ -408,7 +428,7 @@ fn codec_resolution_is_explicit_and_mismatches_are_typed() {
     let none = LoadContext::new(&runtime).with_registry(&empty);
 
     for names in [&["f32"][..], &["i128"]] {
-        let mut archive = Archive::open(Cursor::new(bytes.clone()), Limits::default()).unwrap();
+        let mut archive = Archive::open(Cursor::new(bytes.clone())).unwrap();
         assert_eq!(
             archive.load(names, &none).err().unwrap().kind(),
             IoErrorKind::UnsupportedCodec
@@ -446,7 +466,7 @@ fn codec_resolution_is_explicit_and_mismatches_are_typed() {
             IoErrorKind::Integrity,
         ),
     ] {
-        let outcome = Archive::open(Cursor::new(alter(from, to)), Limits::default())
+        let outcome = Archive::open(Cursor::new(alter(from, to)))
             .and_then(|mut archive| archive.load(&["i128"], &context));
         let error = outcome.err().unwrap_or_else(|| panic!("accepted {to}"));
 
@@ -495,7 +515,7 @@ fn custom_codec_round_trips_in_v1_and_is_refused_by_portable_and_by_unregistered
     });
 
     let context = LoadContext::new(&runtime).with_registry(&registry);
-    let mut archive = Archive::open(Cursor::new(bytes.clone()), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(bytes.clone())).unwrap();
 
     match archive.entry("point").unwrap().encoding() {
         Encoding::Extended(extended) => assert_eq!(
@@ -534,10 +554,9 @@ fn custom_codec_round_trips_in_v1_and_is_refused_by_portable_and_by_unregistered
     assert!(sink.is_empty());
 
     // The independent fixture loads through the same registered codec.
-    let mut fixture = Archive::open(
-        Cursor::new(binary_support::fixture("v1-custom.safetensors")),
-        Limits::default(),
-    )
+    let mut fixture = Archive::open(Cursor::new(binary_support::fixture(
+        "v1-custom.safetensors",
+    )))
     .unwrap();
     let fixture = fixture.load_all(&context).unwrap().pop().unwrap().1;
     assert_eq!(fixture.to_vec::<Padded>().unwrap(), values);
@@ -548,4 +567,40 @@ fn custom_codec_round_trips_in_v1_and_is_refused_by_portable_and_by_unregistered
     let bad = padded_tensor(&runtime, &late);
     assert!(write_archive(&mut Vec::new(), &[("point", &bad)], &options).is_err());
     let _ = PaddedCodec;
+}
+
+#[test]
+fn default_limits_admit_large_payloads_and_bound_header_structures() {
+    // A 100M-parameter F32 model: 400 MB of payload, checked without allocating it.
+    let read = Limits::default();
+    let f32_dtype = &train_station::F32_DTYPE;
+    let extent = read.tensor_extent(&[100_000_000], (f32_dtype, 4)).unwrap();
+    assert_eq!(extent.native_bytes(), 400_000_000);
+    read.check_document(1 << 40, (0, 1)).unwrap();
+
+    let spec = read.spec();
+    assert_eq!(
+        (
+            spec.rank,
+            spec.entries,
+            spec.name_bytes,
+            spec.metadata_bytes,
+            spec.depth
+        ),
+        (64, 65_536, 4096, 16 << 20, 64)
+    );
+
+    let error = read.check_document(0, (0, 65_537)).err().unwrap();
+    assert_eq!(error.kind(), IoErrorKind::Limit);
+    assert_eq!(error.to_string(), "entries limit 65536 exceeded: 65537");
+
+    let error = read.tensor_extent(&[1; 65], (f32_dtype, 4)).err().unwrap();
+    assert_eq!(error.to_string(), "rank limit 64 exceeded: 65");
+
+    // Writes share the read policy, so a default write always reads back: data is unbounded and
+    // the header structure is bounded exactly as on read.
+    let write = ArchiveOptions::default().write_options().limits();
+    assert_eq!(write, Limits::default());
+    write.check_document(1 << 40, (16 << 20, 1 << 16)).unwrap();
+    assert!(write.check_document(0, (16 << 20, (1 << 16) + 1)).is_err());
 }

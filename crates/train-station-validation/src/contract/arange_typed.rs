@@ -12,9 +12,9 @@
 //! travels in this request (the judge decodes by it) and the candidate adapter refuses any
 //! output whose dtype differs from it. I64 bytes can never stand in for U64 or F64 bytes.
 use train_station::{
-    Arange, BF16_DTYPE, Bf16, BuiltinCpuProvider, Dtype, Element, F16, F16_DTYPE, F32_DTYPE,
-    F64_DTYPE, I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Runtime, Tensor,
-    TensorOptions, U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
+    BF16_DTYPE, Bf16, BuiltinCpuProvider, Dtype, Element, F16, F16_DTYPE, F32_DTYPE, F64_DTYPE,
+    I8_DTYPE, I16_DTYPE, I32_DTYPE, I64_DTYPE, I128_DTYPE, Runtime, Tensor, TensorOptions,
+    U8_DTYPE, U16_DTYPE, U32_DTYPE, U64_DTYPE, U128_DTYPE,
 };
 
 use crate::contract::{OperationContract, ValidationOperation, operation_error};
@@ -338,13 +338,11 @@ impl TypedArange {
 
     /// `Tensor::arange` for the bare native call, `Tensor::arange_with` for any option.
     fn build<T: Element>(&self, [start, end, step]: [T; 3]) -> Result<Tensor, ValidationError> {
-        let spec = Arange::new(start, end, step);
-
         if self.target.is_none() && self.placement == RangePlacement::Unplaced {
-            return Tensor::arange(spec).map_err(operation_error);
+            return Tensor::arange(start, end, step).map_err(operation_error);
         }
 
-        Tensor::arange_with(spec, self.options()?).map_err(operation_error)
+        Tensor::arange_with(start, end, step, self.options()?).map_err(operation_error)
     }
 
     fn call(&self) -> Result<Tensor, ValidationError> {

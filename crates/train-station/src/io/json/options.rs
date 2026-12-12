@@ -15,7 +15,7 @@ pub enum JsonFormat {
 /// Settings for writing a tensor as JSON: layout, limits, codec registry, durability and
 /// metadata.
 ///
-/// The defaults write a compact document with the built-in codecs, default limits,
+/// The defaults write a compact document with the built-in codecs, the default limits,
 /// [`Durability::Flush`] and no metadata. Every setting is checked before the first byte is
 /// written.
 #[derive(Clone, Debug)]
@@ -69,8 +69,8 @@ impl<'a> JsonOptions<'a> {
         self
     }
 
-    /// Sets the durability of [`TensorIo::save_json`](crate::io::TensorIo::save_json); other
-    /// writers ignore it.
+    /// Sets the durability of [`Tensor::save_json`](crate::Tensor::save_json) and
+    /// [`Tensor::save_json_with`](crate::Tensor::save_json_with); other writers ignore it.
     #[inline]
     pub const fn with_durability(mut self, durability: Durability) -> Self {
         self.durability = durability;

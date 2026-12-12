@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use train_station::io::{
-    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, Limits, LoadContext, save_archive,
+    ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, LoadContext, save_archive,
 };
 use train_station::{Tensor, default_runtime};
 
@@ -15,7 +15,7 @@ pub fn rewrite(
     destination: &Path,
     edit: impl FnOnce(&mut Vec<(String, Tensor)>, &mut Vec<(String, String)>),
 ) {
-    let mut archive = Archive::open_file(source, Limits::default()).unwrap();
+    let mut archive = Archive::open_file(source).unwrap();
     let mut fields: Vec<(String, String)> = archive
         .metadata()
         .application()

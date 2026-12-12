@@ -8,9 +8,7 @@ mod binary_support;
 use std::io::{self, Cursor, Write};
 use std::sync::atomic::Ordering;
 
-use train_station::io::{
-    Archive, ArchiveOptions, ArchiveProfile, Limits, LoadContext, TensorIo, write_archive,
-};
+use train_station::io::{Archive, ArchiveOptions, ArchiveProfile, LoadContext, write_archive};
 use train_station::{BuiltinCpuProvider, Runtime, Tensor};
 
 use binary_support::counting::{CALLS, CURRENT, Counting, PEAK};
@@ -157,8 +155,7 @@ fn binary_staging_is_bounded_and_to_binary_owns_one_exact_vector() {
         bytes.len()
     );
 
-    let (mut archive, calls, peak) =
-        measure(|| Archive::open(Cursor::new(&bytes[..]), Limits::default()).unwrap());
+    let (mut archive, calls, peak) = measure(|| Archive::open(Cursor::new(&bytes[..])).unwrap());
     println!(
         "accounting\tone-archive-4096x16\tTrainStationV1\tfalse\topen\t{}\t{calls}\t{peak}",
         bytes.len()
@@ -190,7 +187,7 @@ fn binary_staging_is_bounded_and_to_binary_owns_one_exact_vector() {
         &ArchiveOptions::default().with_digests(true),
     )
     .unwrap();
-    let mut archive = Archive::open(Cursor::new(&out[..]), Limits::default()).unwrap();
+    let mut archive = Archive::open(Cursor::new(&out[..])).unwrap();
 
     let (_, calls_one, peak_one) = measure(|| archive.load(&["w07"], &context).unwrap());
     let (_, calls_all, peak_all) = measure(|| archive.load_all(&context).unwrap());

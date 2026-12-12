@@ -7,7 +7,7 @@ use std::io::{self, Cursor, Write};
 use std::path::PathBuf;
 
 use train_station::io::{
-    Archive, ArchiveOptions, Durability, JsonOptions, Limits, LoadContext, TensorIo, write_archive,
+    Archive, ArchiveOptions, Durability, JsonOptions, LoadContext, write_archive,
 };
 use train_station::{Tensor, default_runtime};
 
@@ -97,7 +97,7 @@ fn run(input: &Tensor, operation: u32) -> Result<Option<Tensor>, ValidationError
             };
             let path = prepared(input, |prepared| prepared.json_path.clone())?;
             input
-                .save_json(&path, &json.with_durability(durability))
+                .save_json_with(&path, &json.with_durability(durability))
                 .map_err(codec)?;
             None
         }
@@ -108,7 +108,7 @@ fn run(input: &Tensor, operation: u32) -> Result<Option<Tensor>, ValidationError
                 _ => plain.with_durability(Durability::Sync),
             };
             let path = prepared(input, |prepared| prepared.archive_path.clone())?;
-            input.save_binary(&path, &options).map_err(codec)?;
+            input.save_with(&path, &options).map_err(codec)?;
             None
         }
         _ => Some(import(input, operation)?),
@@ -123,8 +123,8 @@ fn import(input: &Tensor, operation: u32) -> Result<Tensor, ValidationError> {
         3 => Tensor::from_json(&prepared.json, &context),
         4 => Tensor::from_binary(&prepared.archive, &context),
         5 => Tensor::from_binary(&prepared.digested, &context),
-        9 => Tensor::load_binary(&prepared.archive_path, &context),
-        10 => Tensor::load_json(&prepared.json_path, &context),
+        9 => Tensor::load_with(&prepared.archive_path, &context),
+        10 => Tensor::load_json_with(&prepared.json_path, &context),
         _ => select(&prepared.multiple, operation == 14, &context),
     })?
     .map_err(codec)
@@ -136,7 +136,7 @@ fn select(
     one: bool,
     context: &LoadContext<'_>,
 ) -> Result<Tensor, train_station::io::IoError> {
-    let mut archive = Archive::open(Cursor::new(bytes), Limits::default())?;
+    let mut archive = Archive::open(Cursor::new(bytes))?;
     let mut loaded = if one {
         archive.load(&["w07"], context)?
     } else {

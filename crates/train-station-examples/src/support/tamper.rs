@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use train_station::io::{Archive, Limits, LoadContext, save_archive};
+use train_station::io::{Archive, LoadContext, save_archive};
 use train_station::{F64_DTYPE, Tensor, default_runtime};
 
 use crate::checkpoint::write_options;
@@ -82,7 +82,7 @@ pub fn tamper(
         return Ok(());
     }
 
-    let mut archive = Archive::open_file(source, Limits::default())?;
+    let mut archive = Archive::open_file(source)?;
     let mut fields = archive.metadata().application().clone();
     let runtime = default_runtime()?;
     let mut entries = archive.load_all(&LoadContext::new(&runtime))?;

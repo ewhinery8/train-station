@@ -11,7 +11,7 @@ document and the binary tensor archive, both at version 1. The API that reads an
 | Holds | One tensor, plus optional metadata | Any number of named tensors, plus string metadata |
 | Container | One UTF-8 JSON object | safetensors framing: length, JSON header, raw payload |
 | Use it for | Small tensors, inspection, diffs, interchange with any JSON tool | Checkpoints, large tensors, selective loading, Python `safetensors` |
-| API | `TensorIo::save_json` / `load_json` | `save_archive`, `Archive::open` / `load`, `TensorIo::save_binary` |
+| API | `Tensor::save_json` / `Tensor::load_json`; control: `save_json_with` / `load_json_with` | `Tensor::save` / `Tensor::load`, `io::save_named` / `io::load_named`; control: `Tensor::save_with` / `load_with`, `save_archive`, `Archive::open_file_with` / `load` |
 | Permanent examples | [`tests/fixtures/v1/`](../crates/train-station/tests/fixtures/v1/) | [`tests/fixtures/binary/v1/`](../crates/train-station/tests/fixtures/binary/v1/) |
 
 Rules shared by both formats:
@@ -24,14 +24,49 @@ Rules shared by both formats:
   the load context (see [Gradient tracking](#gradient-tracking)).
 - **No code from files.** Custom dtypes resolve only against the explicit `CodecRegistry` of the
   load context. A file never causes code to load.
-- **Bounded.** Every read and write is checked against `Limits`; reader and context limits
-  intersect. All limit boundaries are inclusive.
+- **Bounded.** Every read and write is checked against `Limits`. A read is checked against the
+  `LoadContext` it is given (the defaults for the one-call loaders and `Archive::open`); writes
+  are checked against their options. All limit boundaries are inclusive, and a limit error names
+  the limit and both values, for example `selected_bytes limit 268435456 exceeded: 335544320`
+  (`at least N` when a streamed count stops at its first excess). See
+  [Default limits](#default-limits).
 - **Little endian.** Wire bytes are the built-in codecs `le-<dtype>` version `1.0.0`; big-endian
   hosts convert through the codecs.
 
 The JSON fixtures are hand-written; the binary fixtures come from an independent stdlib-only
 Python writer ([`spec_oracle.py`](../crates/train-station/tests/binary_support/spec_oracle.py)).
 Neither passes through this crate's writer.
+
+### Default limits
+
+Writes and reads share `Limits::default()`, so every file written with the defaults reads back
+with the defaults. Data extents are unbounded either way; pass `Limits::unbounded()` to write a
+header beyond the read defaults (a trusted reader then needs the same).
+
+Reads use `Limits::default()`. It bounds what a file's header can make the reader build,
+independent of the file's size, and leaves the data extents to the file itself:
+
+| Limit | Read default | Why it is safe |
+|---|---|---|
+| `rank` | 64 | Axes per shape |
+| `entries` | 65,536 | Tensor rows and declarations per archive |
+| `name_bytes` | 4096 | Per decoded name |
+| `metadata_bytes` | 16 MiB | Header or JSON metadata |
+| `depth` | 64 | Container nesting |
+| `chunk_bytes` | 64 KiB | Conversion staging per load |
+| `tensor_bytes`, `selected_bytes`, `encoded_bytes` | unbounded | A payload is admitted only after the reader checks it against the bytes the source actually holds |
+
+A binary archive's ranges must cover its measured payload exactly and each range must equal its
+shape times its wire width before any tensor is allocated, so allocation is at most the file's
+length times the largest native-to-wire width ratio (1 for every built-in dtype). JSON counts every
+`data` element in its preflight pass and allocates only when the count matches the shape, so
+allocation is at most the native width per element of text: no built-in element is wider than 16
+bytes or shorter than 2 bytes of text, a bound of 8 times the document's length. JSON therefore
+needs no separate default. Any well-formed file whose bytes are present loads with the defaults.
+
+Set `tensor_bytes`, `selected_bytes` or `encoded_bytes` in a `LoadContext` to cap the memory one
+load may use, for example for uploads from untrusted sources; raise the header bounds for
+unusual trusted files, or use `Limits::unbounded()`.
 
 ### Gradient tracking
 
@@ -191,7 +226,8 @@ NaNs (payloads preserved). Every `f16`/`bf16` value is a bit string. Output neve
 | `chunk_bytes` | Wire plus typed conversion staging |
 
 The lexer checks consumed bytes and decoded token bounds before it grows token storage. A single
-token can still be as large as `encoded_bytes`: the chunk bound alone does not bound parser memory.
+token outside the metadata can still be as large as `encoded_bytes`, by default the document: the
+chunk bound alone does not bound parser memory.
 
 ### Reading
 
@@ -337,7 +373,7 @@ profile rebuilds the logical type. `__metadata__` always holds, even with no ext
 | Neither marker nor manifest | Ordinary safetensors |
 
 Stripped profile metadata is not detectable: plain `U8` looks the same. Applications that expect
-Train Station data set `ArchiveReadOptions::require_profile(ProfileRequirement::TrainStationV1)`.
+Train Station data set `LoadContext::with_required_profile(ProfileRequirement::TrainStationV1)`.
 
 **Application fields.** `ApplicationFields` are bounded string pairs written to `__metadata__` in
 ascending key order. The `train_station.` prefix is reserved and rejected on insertion.
@@ -404,10 +440,11 @@ x86-64 (otherwise `None`), and `Sha256::new_portable` forces the portable body.
 
 ### Reading
 
-- `Archive::open` reads only the length prefix and the bounded header. Entry count, rank and
-  decoded name length are checked before each is retained; header decoding scratch stays within
-  the admitted header bytes. Metadata fields are not entries; their keys obey the name limit.
-- Selection size is checked against both the open and load policies before selection storage is
+- `Archive::open` / `open_file` read only the length prefix and the bounded header, with the
+  default limits; `open_with` / `open_file_with` check it against a `LoadContext`. Entry count,
+  rank and decoded name length are checked before each is retained; header decoding scratch stays
+  within the admitted header bytes. Metadata fields are not entries; their keys obey the name limit.
+- Selection size is checked against the load context's policy before selection storage is
   reserved, `load_all` included.
 - Each `load` reads exactly the selected ranges, in requested order, in one `LoadSession`.
   Duplicate or missing names, unregistered codecs, a missing required digest and any exceeded
@@ -428,8 +465,10 @@ x86-64 (otherwise `None`), and `Sha256::new_portable` forces the portable body.
 | `tensor_bytes`, `selected_bytes` | Each selected tensor's native extent, and their sum per load |
 | `chunk_bytes` | Simultaneous wire and typed staging, tensors excluded; checked per load |
 
-Every load intersects its context policy with the opening policy. Name length and depth are
-cached at open and checked even for an empty selection. JSON text inside metadata strings adds no
+Opening checks the header against the opening context's limits; each load checks the cached
+header facts, the profile requirement and the selection against its own context, never a
+combination of the two. Open and load with the same context. Name length and depth are cached at
+open and checked even for an empty selection. JSON text inside metadata strings adds no
 header depth or names, though reserved manifest, digest and `requires_grad` strings get their own
 checks at open.
 
@@ -449,9 +488,10 @@ checks at open.
 - `write_archive` plans the whole batch (names, dtypes, codecs, sizes, order, header, limits)
   before the writer receives a byte. A later failure (writer error, late codec error) can leave a
   partial archive in a generic writer.
-- `save_archive` and `save_binary` write an exclusive sibling temporary, optionally sync it with
-  `Durability::Sync` (and, on Unix only, the parent directory after replacement; elsewhere the
-  replacement is unconfirmed), then replace the destination. The temporary's name keeps only the
+- `save_archive`, `save_named`, `Tensor::save` and `Tensor::save_with` write an exclusive
+  sibling temporary, optionally sync it with `Durability::Sync` (and, on Unix only, the parent
+  directory after replacement; elsewhere the replacement is unconfirmed), then replace the
+  destination. The temporary's name keeps only the
   first 32 characters of the destination name, so any name the platform accepts can be saved.
   A failure before replacement keeps the old file and removes the temporary.
   `Durability` means the replacement happened but was not confirmed durable. One replacement is
@@ -518,4 +558,5 @@ on Linux x86-64 (WSL2); other platforms are unverified.
 ### Not provided
 
 Compression, quantization, sharding, memory mapping, sub-byte or 8-bit float dtypes, and
-authenticity. Large archives are supported through finite `Limits` and selective loading.
+authenticity. Large archives load with the default limits, and selective loading reads only the
+requested entries.

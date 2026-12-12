@@ -1,4 +1,5 @@
-//! Typed half-open ranges. Integer bounds and count arithmetic never pass through a float.
+//! `torch.arange`: typed half-open ranges. Integer bounds and count arithmetic never pass
+//! through a float.
 
 use std::any::Any;
 
@@ -11,69 +12,6 @@ use crate::runtime::RuntimeBuilder;
 use crate::{Element, OperationKey, Tensor, TensorError, TensorOptions};
 mod values;
 use values::Values;
-
-/// Typed half-open range `[start, end)` with a step (`torch.arange`).
-///
-/// A step pointing away from the end gives an empty tensor; a zero or nonfinite step or
-/// endpoint is an error. Integer arithmetic is exact through 128 bits. Floating values are
-/// `start + index * step`, computed in F64 and rounded once to the output dtype; the first
-/// element keeps the bits of `start`. Explicit floating output may round adjacent integers to
-/// the same value. Bool and complex ranges are not defined.
-///
-/// Build a tensor with [`Tensor::arange`] or [`Tensor::arange_with`].
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct Arange<T: Element> {
-    pub(crate) start: T,
-    pub(crate) end: T,
-    pub(crate) step: T,
-}
-
-impl<T: Element> Arange<T> {
-    #[inline]
-    /// Describes a half-open sequence; tensor construction validates the bounds and step.
-    pub const fn new(start: T, end: T, step: T) -> Self {
-        Self { start, end, step }
-    }
-
-    #[inline]
-    /// Inclusive first value.
-    pub const fn start(self) -> T {
-        self.start
-    }
-
-    #[inline]
-    /// Replaces the inclusive first value.
-    pub const fn with_start(mut self, start: T) -> Self {
-        self.start = start;
-        self
-    }
-
-    #[inline]
-    /// Exclusive endpoint.
-    pub const fn end(self) -> T {
-        self.end
-    }
-
-    #[inline]
-    /// Replaces the exclusive endpoint.
-    pub const fn with_end(mut self, end: T) -> Self {
-        self.end = end;
-        self
-    }
-
-    #[inline]
-    /// Increment between consecutive values.
-    pub const fn step(self) -> T {
-        self.step
-    }
-
-    #[inline]
-    /// Replaces the increment; zero is rejected when constructing the tensor.
-    pub const fn with_step(mut self, step: T) -> Self {
-        self.step = step;
-        self
-    }
-}
 
 #[derive(Clone, Debug)]
 pub(crate) struct ArangeAttributes {
@@ -125,8 +63,16 @@ impl Construct for ArangeOperation {
 }
 
 impl Tensor {
-    /// Range of the native dtype `T` (`torch.arange`); use [`Self::arange_with`] to choose the
-    /// output dtype or device.
+    /// Values from `start` up to, but excluding, `end`, spaced by `step` (`torch.arange`).
+    ///
+    /// The output dtype is `T`'s native dtype. Rust types unsuffixed literals as `i32` and `f64`,
+    /// so write `0i64` or `0.0f32` for PyTorch's default integer and floating dtypes. Use
+    /// [`Self::arange_with`] to choose the output dtype or device.
+    ///
+    /// A step pointing away from `end` gives an empty tensor. Integer arithmetic is exact through
+    /// 128 bits. Floating values are `start + index * step`, computed in F64 and rounded once to
+    /// the output dtype; the first element keeps the bits of `start`. Bool and complex ranges are
+    /// not defined.
     ///
     /// # Errors
     ///
@@ -135,31 +81,50 @@ impl Tensor {
     /// # Examples
     ///
     /// ```
-    /// # use train_station::{Arange, Tensor, TensorError};
-    /// let range = Tensor::arange(Arange::new(0i64, 10, 3))?;
+    /// # use train_station::{Tensor, TensorError};
+    /// let range = Tensor::arange(0i64, 10, 3)?;
     /// assert_eq!(range.to_vec::<i64>()?, [0, 3, 6, 9]);
     /// # Ok::<(), TensorError>(())
     /// ```
-    pub fn arange<T: Element>(spec: Arange<T>) -> Result<Self, TensorError> {
-        Self::arange_with(spec, TensorOptions::new(T::descriptor()))
+    pub fn arange<T: Element>(start: T, end: T, step: T) -> Result<Self, TensorError> {
+        Self::arange_with(start, end, step, TensorOptions::new(T::descriptor()))
     }
 
-    /// Typed range in an explicit built-in real or integer dtype (`torch.arange`).
+    /// [`Self::arange`] in the dtype and on the device of `options` (`torch.arange` with `dtype`
+    /// and `device`).
     ///
-    /// Floating output rounds once from the typed value. `options.device`, when set, places the
-    /// result like [`Self::zeros_with`]: the registered CPU is the identity, another registered
-    /// device receives a copy. Value and dtype errors are reported before placement.
+    /// The values are computed from the typed `start`, `end` and `step`, then rounded once to a
+    /// floating output dtype; a floating output may round adjacent integers to the same value.
+    /// `options.device`, when set, places the result like [`Self::zeros_with`]: the registered
+    /// CPU is the identity, another registered device receives a copy. Value and dtype errors are
+    /// reported before placement.
     ///
     /// # Errors
     ///
     /// [`ErrorKind::Shape`] for a zero or nonfinite step or endpoint, a count that overflows, or a
-    /// value an integer output dtype cannot represent. [`ErrorKind::Dtype`] if `options.dtype` is
-    /// not a built-in real or integer dtype. [`ErrorKind::Device`] for an unregistered device.
+    /// value an integer output dtype cannot represent. [`ErrorKind::Dtype`] if `T` or
+    /// `options.dtype` is not a built-in real or integer dtype. [`ErrorKind::Device`] for an
+    /// unregistered device.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use train_station::{F32_DTYPE, Tensor, TensorError, TensorOptions};
+    /// let range = Tensor::arange_with(0i64, 4, 1, TensorOptions::new(&F32_DTYPE))?;
+    /// assert_eq!(range.to_vec::<f32>()?, [0.0, 1.0, 2.0, 3.0]);
+    /// # Ok::<(), TensorError>(())
+    /// ```
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "mirrors torch.arange: start, end and step, then output options"
+    )]
     pub fn arange_with<T: Element>(
-        spec: Arange<T>,
+        start: T,
+        end: T,
+        step: T,
         options: TensorOptions,
     ) -> Result<Self, TensorError> {
-        let values = typed_values(spec)?;
+        let values = typed_values([start, end, step])?;
         let count = values.count()?;
         let kind = target(options.dtype)?;
         values.validate_target(kind, count)?;
@@ -181,16 +146,17 @@ impl Tensor {
     }
 }
 
-fn typed_values<T: Element>(spec: Arange<T>) -> Result<Values, TensorError> {
+/// Widens `[start, end, step]` from the native type `T` to the range arithmetic's type.
+fn typed_values<T: Element>(bounds: [T; 3]) -> Result<Values, TensorError> {
     // Type identity, rather than a dtype name or pointer reinterpretation, establishes the
     // native encoding. An external Element implementation cannot forge one of these types.
     macro_rules! typed {
         ($ty:ty, $variant:ident, $wide:ty) => {
-            if let Some(spec) = (&spec as &dyn Any).downcast_ref::<Arange<$ty>>() {
+            if let Some([start, end, step]) = (&bounds as &dyn Any).downcast_ref::<[$ty; 3]>() {
                 return Ok(Values::$variant {
-                    start: spec.start as $wide,
-                    end: spec.end as $wide,
-                    step: spec.step as $wide,
+                    start: *start as $wide,
+                    end: *end as $wide,
+                    step: *step as $wide,
                 });
             }
         };
@@ -209,18 +175,18 @@ fn typed_values<T: Element>(spec: Arange<T>) -> Result<Values, TensorError> {
     typed!(f32, Real, f64);
     typed!(f64, Real, f64);
 
-    if let Some(spec) = (&spec as &dyn Any).downcast_ref::<Arange<F16>>() {
+    if let Some([start, end, step]) = (&bounds as &dyn Any).downcast_ref::<[F16; 3]>() {
         return Ok(Values::Real {
-            start: f64::from(spec.start.to_f32()),
-            end: f64::from(spec.end.to_f32()),
-            step: f64::from(spec.step.to_f32()),
+            start: f64::from(start.to_f32()),
+            end: f64::from(end.to_f32()),
+            step: f64::from(step.to_f32()),
         });
     }
-    if let Some(spec) = (&spec as &dyn Any).downcast_ref::<Arange<Bf16>>() {
+    if let Some([start, end, step]) = (&bounds as &dyn Any).downcast_ref::<[Bf16; 3]>() {
         return Ok(Values::Real {
-            start: f64::from(spec.start.to_f32()),
-            end: f64::from(spec.end.to_f32()),
-            step: f64::from(spec.step.to_f32()),
+            start: f64::from(start.to_f32()),
+            end: f64::from(end.to_f32()),
+            step: f64::from(step.to_f32()),
         });
     }
 

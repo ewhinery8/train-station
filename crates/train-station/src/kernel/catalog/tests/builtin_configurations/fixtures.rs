@@ -7,7 +7,7 @@ use crate::layout::Layout;
 use crate::operation::{Operation, TensorSpec};
 use crate::ops::shared::normalization::{Normalization, NormalizationKind};
 use crate::ops::{
-    AddcdivScalar, AddcmulScalar, Arange, AssignIndex, Blocks, Bmm, Clamp, Conv, ConvOptions,
+    AddcdivScalar, AddcmulScalar, AssignIndex, Blocks, Bmm, Clamp, Conv, ConvOptions,
     CrossEntropyOptions, Discovery, Distribution, FillScalar, GeluApproximation, GeneratorState,
     IndexAxes, IntegerRange, LerpScalar, LerpWeight, Linear, MaskedFill, Matmul, NormOptions, Pow,
     PowScalar, ReduceOptions, VarOptions,
@@ -145,14 +145,7 @@ fn constructors(runtime: &Runtime, fixtures: &mut Vec<Fixture>) {
                     options,
                 ),
                 Tensor::randperm_with(count, generator, options),
-                Tensor::arange_with(
-                    Arange {
-                        start: 0i64,
-                        end: count as i64,
-                        step: 1,
-                    },
-                    options,
-                ),
+                Tensor::arange_with(0i64, count as i64, 1, options),
             ]
             .into_iter()
             .flatten()

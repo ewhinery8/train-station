@@ -3,8 +3,8 @@
 //! dtype, move between devices, draw replayable random values, and what a mistake looks like.
 //! Every step prints what it did. Guide: `docs/getting-started.md#tensors`.
 use train_station::{
-    Arange, BuiltinCpuProvider, CastMode, CastOptions, Distribution, F64_DTYPE, GeneratorState,
-    I64_DTYPE, IndexSpec, ReduceOptions, Runtime, Tensor, default_runtime,
+    BuiltinCpuProvider, CastMode, CastOptions, Distribution, F64_DTYPE, GeneratorState, I64_DTYPE,
+    IndexSpec, ReduceOptions, Runtime, Tensor, default_runtime,
 };
 use train_station_examples::data::bits;
 use train_station_examples::{Arguments, ExampleError, Report, ensure, fixed, say};
@@ -36,7 +36,7 @@ fn step_1_create(report: &mut Report) -> Result<Tensor, ExampleError> {
         classes.dtype().name()
     );
 
-    let range = Tensor::arange(Arange::new(0.0f32, 5.0, 1.0))?;
+    let range = Tensor::arange(0.0f32, 5.0, 1.0)?;
     say!(report, "arange(0,5,1) {}", show(&range)?);
     say!(
         report,
@@ -238,12 +238,12 @@ fn step_7_devices(report: &mut Report) -> Result<(), ExampleError> {
 fn step_8_random_keys(report: &mut Report) -> Result<(), ExampleError> {
     say!(report, "step 8: random Tensors take a key");
 
-    let key = GeneratorState::new(42).with_counter(0);
-    let unit = Distribution::new(0.0, 1.0);
+    let mut generator = GeneratorState::new(42);
+    let unit = Distribution::uniform(0.0, 1.0);
+    let key = generator.take(&[2, 3])?;
     let first = Tensor::uniform(&[2, 3], key, unit)?;
     let replay = Tensor::uniform(&[2, 3], key, unit)?;
-    let next_key = key.advance(first.numel() as u64)?;
-    let next = Tensor::uniform(&[2, 3], next_key, unit)?;
+    let next = Tensor::uniform(&[2, 3], generator.take(&[2, 3])?, unit)?;
 
     ensure(
         bits(&first)? == bits(&replay)?,

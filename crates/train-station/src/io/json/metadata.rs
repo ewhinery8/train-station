@@ -3,7 +3,7 @@ use std::io::Write;
 
 use crate::io::json::format::Formatter;
 use crate::io::json::schema::{METADATA_FIELDS, SOURCE_FIELDS};
-use crate::io::limits::limit;
+use crate::io::limits::{at_least, check, exceeded};
 use crate::io::{IoError, JsonValue, Limits};
 
 /// Accounting weight of one nonstring value or container (see the schema document).
@@ -138,7 +138,11 @@ impl MetadataFields {
 
 /// Accounting size and container nesting of a value, or a limit error once over budget.
 /// Iterative so a hostile caller-built value cannot exhaust the stack.
-pub(in crate::io) fn measure(value: &JsonValue, budget: usize) -> Result<(usize, usize), IoError> {
+/// `spent` bytes of the `metadata_bytes` limit `budget` are already charged.
+pub(in crate::io) fn measure(
+    value: &JsonValue,
+    (spent, budget): (usize, usize),
+) -> Result<(usize, usize), IoError> {
     let mut cost = 0usize;
     let mut nesting = 0usize;
     let mut pending = vec![(value, 0usize)];
@@ -163,8 +167,12 @@ pub(in crate::io) fn measure(value: &JsonValue, budget: usize) -> Result<(usize,
             }
         }
 
-        if cost > budget {
-            return Err(limit("metadata exceeds policy"));
+        if spent.saturating_add(cost) > budget {
+            return Err(exceeded(
+                "metadata_bytes",
+                budget,
+                at_least(spent.saturating_add(cost)),
+            ));
         }
     }
 
@@ -227,15 +235,12 @@ impl<'a> Selection<'a> {
         }
 
         if let Some(value) = application {
-            let (value_cost, nesting) = measure(value, budget.saturating_sub(cost))?;
+            let (value_cost, nesting) = measure(value, (cost + APPLICATION, budget))?;
             cost += APPLICATION + value_cost;
             depth = depth.max(2 + nesting);
         }
 
-        if cost > budget {
-            return Err(limit("metadata exceeds policy"));
-        }
-
+        check("metadata_bytes", budget, cost)?;
         limits.check_depth(depth)?;
         Ok(Some((selected, cost)))
     }

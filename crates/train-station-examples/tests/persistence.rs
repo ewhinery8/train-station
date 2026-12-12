@@ -8,7 +8,7 @@ use std::io::Cursor;
 use train_station::io::{
     ApplicationFields, Archive, ArchiveOptions, ArchiveProfile, IoErrorKind, JsonFormat,
     JsonMetadata, JsonOptions, JsonValue, Limits, LimitsSpec, LoadContext, MetadataFields,
-    TensorIo, save_archive,
+    save_archive,
 };
 use train_station::{ErrorKind, Tensor, default_runtime};
 
@@ -53,13 +53,13 @@ fn awkward_floats_round_trip_bit_exactly_through_every_path() {
             "negative zero is spelled as bits"
         );
         let path = directory.join("tensor.json");
-        tensor.save_json(&path, &options).unwrap();
+        tensor.save_json_with(&path, &options).unwrap();
         let reloaded = [
             Tensor::from_json(&text, &context).unwrap(),
             Tensor::from_json_bytes(text.as_bytes(), &context).unwrap(),
             Tensor::read_json(Cursor::new(text.clone()), &context).unwrap(),
             Tensor::read_json(fs::File::open(&path).unwrap(), &context).unwrap(),
-            Tensor::load_json(&path, &context).unwrap(),
+            Tensor::load_json_with(&path, &context).unwrap(),
         ];
 
         for tensor in reloaded {
@@ -73,11 +73,11 @@ fn awkward_floats_round_trip_bit_exactly_through_every_path() {
             .with_digests(true);
         let bytes = tensor.to_binary(&options).unwrap();
         let path = directory.join("tensor.bin");
-        tensor.save_binary(&path, &options).unwrap();
+        tensor.save_with(&path, &options).unwrap();
         let reloaded = [
             Tensor::from_binary(&bytes, &context).unwrap(),
             Tensor::read_binary(Cursor::new(bytes.clone()), &context).unwrap(),
-            Tensor::load_binary(&path, &context).unwrap(),
+            Tensor::load_with(&path, &context).unwrap(),
         ];
 
         for tensor in reloaded {
@@ -226,7 +226,7 @@ fn selective_loading_returns_only_the_requested_entries_in_order() {
     let runtime = default_runtime().unwrap();
     let context = context_for(&runtime);
     let path = named_archive(&scratch("selective"));
-    let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+    let mut archive = Archive::open_file(&path).unwrap();
 
     assert_eq!(archive.entries().len(), 3);
     assert_eq!(archive.metadata().application().get("step"), Some("12"));
@@ -265,28 +265,50 @@ fn limits_reject_before_loading_and_digests_catch_flipped_bytes() {
     let per_tensor = tight(|spec| spec.tensor_bytes = 8);
     let aggregate = tight(|spec| spec.selected_bytes = 20);
 
-    for (limits, names) in [
-        (per_tensor, &["model.weight"][..]),
-        (aggregate, &["model.weight", "optimizer.moment"][..]),
+    for (limits, names, named) in [
+        (
+            per_tensor,
+            &["model.weight"][..],
+            "tensor_bytes limit 8 exceeded: ",
+        ),
+        (
+            aggregate,
+            &["model.weight", "optimizer.moment"][..],
+            "selected_bytes limit 20 exceeded: ",
+        ),
     ] {
-        let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+        // One context sets the limits for opening and for loading.
         let context = LoadContext::new(&runtime).with_limits(limits);
+        let mut archive = Archive::open_file_with(&path, &context).unwrap();
         let error = archive.load(names, &context).err().unwrap();
+        assert_eq!(error.kind(), IoErrorKind::Limit);
+        assert!(error.to_string().starts_with(named), "{error}");
+    }
+
+    // Header limits refuse the file before any payload is read.
+    for limits in [
+        tight(|spec| spec.encoded_bytes = 16),
+        tight(|spec| spec.entries = 2),
+    ] {
+        let context = LoadContext::new(&runtime).with_limits(limits);
+        let error = Archive::open_file_with(&path, &context).err().unwrap();
         assert_eq!(error.kind(), IoErrorKind::Limit);
     }
 
-    let too_small = tight(|spec| spec.encoded_bytes = 16);
-    let error = Archive::open_file(&path, too_small).err().unwrap();
-    assert_eq!(error.kind(), IoErrorKind::Limit);
-    let too_few = tight(|spec| spec.entries = 2);
-    let outcome = Archive::open_file(&path, too_few)
-        .and_then(|mut archive| archive.load_all(&LoadContext::new(&runtime)).map(|_| ()));
-    assert_eq!(outcome.err().unwrap().kind(), IoErrorKind::Limit);
+    // The defaults admit the whole well-formed file.
+    assert_eq!(
+        Archive::open_file(&path)
+            .unwrap()
+            .load_all(&LoadContext::new(&runtime))
+            .unwrap()
+            .len(),
+        3
+    );
 
     let mut bytes = fs::read(&path).unwrap();
     *bytes.last_mut().unwrap() ^= 1;
     fs::write(&path, bytes).unwrap();
-    let mut archive = Archive::open_file(&path, Limits::default()).unwrap();
+    let mut archive = Archive::open_file(&path).unwrap();
     let error = archive.load_all(&LoadContext::new(&runtime)).err().unwrap();
     assert_eq!(error.kind(), IoErrorKind::Integrity);
 }

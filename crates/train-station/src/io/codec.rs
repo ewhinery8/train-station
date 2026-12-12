@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 use std::mem::size_of;
 use std::sync::OnceLock;
 
-use crate::io::limits::limit;
+use crate::io::limits::{OVERFLOW, exceeded};
 use crate::io::{IoError, IoErrorKind, Limits, TensorExtent};
 use crate::{Dtype, DtypeIdentity, Element, Runtime, Tensor, TensorBuilder};
 
@@ -287,7 +287,11 @@ fn encode_builtin<C: Codec>(
             limits.tensor_extent(tensor.shape(), (C::Element::descriptor(), C::ID.wire_width))?;
 
         if C::ID.wire_width > limits.spec().chunk_bytes {
-            return Err(limit("element exceeds conversion bound"));
+            return Err(exceeded(
+                "chunk_bytes",
+                limits.spec().chunk_bytes,
+                C::ID.wire_width,
+            ));
         }
         let host = tensor.host_read::<C::Element>()?;
 
@@ -320,7 +324,11 @@ fn encode<C: Codec>(
     let capacity = limits.spec().chunk_bytes / C::ID.wire_width;
 
     if capacity == 0 {
-        return Err(limit("element exceeds conversion bound"));
+        return Err(exceeded(
+            "chunk_bytes",
+            limits.spec().chunk_bytes,
+            C::ID.wire_width,
+        ));
     }
 
     let count = capacity.min(extent.elements());
@@ -350,12 +358,16 @@ fn decode<C: Codec>(
     let per_element = C::ID
         .wire_width
         .checked_add(size_of::<C::Element>())
-        .ok_or_else(|| limit("conversion width overflow"))?;
+        .ok_or_else(|| exceeded("chunk_bytes", limits.spec().chunk_bytes, OVERFLOW))?;
 
     let capacity = limits.spec().chunk_bytes / per_element;
 
     if capacity == 0 {
-        return Err(limit("wire plus typed element exceeds conversion bound"));
+        return Err(exceeded(
+            "chunk_bytes",
+            limits.spec().chunk_bytes,
+            per_element,
+        ));
     }
 
     let count = capacity.min(extent.elements());

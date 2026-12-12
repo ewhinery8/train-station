@@ -6,11 +6,11 @@ mod binary_support;
 mod json_support;
 use std::io::Cursor;
 
-use train_station::Tensor;
 use train_station::io::{
-    Archive, ArchiveOptions, ArchiveReadOptions, Encoding, IoErrorKind, Limits, LimitsSpec,
+    Archive, ArchiveOptions, Encoding, IoErrorKind, Limits, LimitsSpec, LoadContext,
     ProfileRequirement, WriteOptions, write_archive,
 };
+use train_station::{Tensor, default_runtime};
 
 use binary_support::{archive, from_wire, hex, kind_of};
 
@@ -156,13 +156,21 @@ fn profile_marker_manifest_versions_and_orphans() {
     // Stripped metadata is plain safetensors of opaque bytes: accepted unless profile is required.
     let stripped = safetensors_blob("", WIDE_TENSOR, &sixteen);
     assert_eq!(kind_of(stripped.clone()), None);
-    let strict = ArchiveReadOptions::new(Limits::default())
-        .require_profile(ProfileRequirement::TrainStationV1);
-    assert!(Archive::open_with(Cursor::new(stripped), &strict).is_err());
+    let runtime = default_runtime().unwrap();
+    let strict =
+        LoadContext::new(&runtime).with_required_profile(ProfileRequirement::TrainStationV1);
+    assert!(Archive::open_with(Cursor::new(stripped.clone()), &strict).is_err());
     assert!(Archive::open_with(Cursor::new(good.clone()), &strict).is_ok());
     let portable_only =
-        ArchiveReadOptions::new(Limits::default()).require_profile(ProfileRequirement::Portable);
+        LoadContext::new(&runtime).with_required_profile(ProfileRequirement::Portable);
     assert!(Archive::open_with(Cursor::new(good), &portable_only).is_err());
+
+    // A load checks the requirement of its own context too.
+    let mut archive = Archive::open(Cursor::new(stripped)).unwrap();
+    assert_eq!(
+        archive.load_all(&strict).err().unwrap().kind(),
+        IoErrorKind::MalformedData
+    );
 }
 
 #[test]
@@ -328,8 +336,16 @@ fn the_format_header_maximum_holds_even_when_policy_allows_more() {
 
     // A declared length over 100,000,000 is a limit error, not a truncation.
     let declared = 100_000_001u64.to_le_bytes().to_vec();
-    let error = Archive::open(Cursor::new(declared), huge).err().unwrap();
+    let runtime = default_runtime().unwrap();
+    let context = LoadContext::new(&runtime).with_limits(huge);
+    let error = Archive::open_with(Cursor::new(declared), &context)
+        .err()
+        .unwrap();
     assert_eq!(error.kind(), IoErrorKind::Limit);
+    assert_eq!(
+        error.to_string(),
+        "safetensors header_bytes limit 100000000 exceeded: 100000001"
+    );
 
     // The writer refuses to produce such a header.
     let one = from_wire("f32", &[1], &hex("0000803f"));
@@ -364,7 +380,7 @@ fn inspection_alone_rejects_ranges_that_disagree_with_shape_and_dtype() {
             r#"{"a":{"dtype":"F64","shape":[2],"data_offsets":[0,8]}}"#,
         ),
     ] {
-        let opened = Archive::open(Cursor::new(archive(header, &eight)), Limits::default());
+        let opened = Archive::open(Cursor::new(archive(header, &eight)));
         assert_eq!(
             opened.err().map(|error| error.kind()),
             Some(IoErrorKind::MalformedData),
@@ -390,11 +406,7 @@ fn unsupported_safetensors_codes_keep_shape_and_range_validation_at_open() {
                 r#"{{"a":{{"dtype":"{code}","shape":{shape},"data_offsets":[0,{length}]}}}}"#
             );
 
-            let opened = Archive::open(
-                Cursor::new(archive(&header, &vec![0; length])),
-                Limits::default(),
-            )
-            .unwrap();
+            let opened = Archive::open(Cursor::new(archive(&header, &vec![0; length]))).unwrap();
 
             let entry = opened.entry("a").unwrap();
             assert_eq!(entry.encoding(), &Encoding::UnsupportedSafetensors);
@@ -413,12 +425,9 @@ fn unsupported_safetensors_codes_keep_shape_and_range_validation_at_open() {
         let header =
             format!(r#"{{"a":{{"dtype":"{code}","shape":{shape},"data_offsets":[0,{length}]}}}}"#);
 
-        let error = Archive::open(
-            Cursor::new(archive(&header, &vec![0; length])),
-            Limits::default(),
-        )
-        .err()
-        .expect("invalid or unknown dtype must fail inspection");
+        let error = Archive::open(Cursor::new(archive(&header, &vec![0; length])))
+            .err()
+            .expect("invalid or unknown dtype must fail inspection");
 
         assert_eq!(error.kind(), kind, "{code}/{shape}");
     }

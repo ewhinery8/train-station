@@ -390,10 +390,6 @@ crate::ops::add::scalar_rhs::scalar_methods!(
     5,
     fmod_scalar,
     fmod_scalar_,
-    fmod_scalar_complex,
-    fmod_scalar_complex_,
-    fmod_scalar_complex128,
-    fmod_scalar_complex128_,
     "fmod",
     "",
     " An integer zero divisor is an [`ErrorKind::Execution`](crate::ErrorKind::Execution) error at evaluation."

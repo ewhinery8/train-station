@@ -140,7 +140,8 @@ impl SampleBody for Randint {
 impl Tensor {
     /// I64 samples drawn uniformly from `range` (`torch.randint`) from an explicit random stream.
     ///
-    /// Sampling does not advance `generator`; see [`GeneratorState`] for counter allocation and
+    /// Sampling does not advance `generator`; [`GeneratorState::take`] returns a key and moves
+    /// past the counters the call reserves. See [`GeneratorState`] for counter allocation and
     /// replay. Each sample is bounded-rejection sampled with at most 128 retries.
     ///
     /// # Errors

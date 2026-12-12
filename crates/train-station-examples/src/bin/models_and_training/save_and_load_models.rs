@@ -9,8 +9,8 @@ use std::fs;
 use std::path::Path;
 use std::vec::IntoIter;
 
-use train_station::io::{Archive, Limits, LoadContext};
-use train_station::{GeneratorState, Tensor, default_runtime};
+use train_station::io::load_named;
+use train_station::{GeneratorState, Tensor};
 use train_station_examples::artifact::{Manifest, load_model, read_words, save_model};
 use train_station_examples::data::{Stream, bits};
 use train_station_examples::models::Architecture;
@@ -139,9 +139,8 @@ fn step_2_inference(report: &mut Report, dir: &Path, run: &mut Run) -> Result<()
 
     // The file records requires_grad: the parameters load as new trainable leaves, the
     // running statistics as plain values. No `requires_grad(true)` is needed after loading.
-    let runtime = default_runtime()?;
-    let loaded =
-        Archive::open_file(&path, Limits::default())?.load_all(&LoadContext::new(&runtime))?;
+    // `load_named` is the one-call form: every entry, by name, with the default limits.
+    let loaded = load_named(&path)?;
     let trainable = loaded
         .iter()
         .filter(|(_, tensor)| tensor.tracks_grad())

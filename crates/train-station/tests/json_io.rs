@@ -7,8 +7,7 @@ use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use train_station::io::{
-    Durability, IoErrorKind, JsonFormat, JsonOptions, Limits, LimitsSpec, LoadContext, TensorIo,
-    WriteOptions,
+    Durability, IoErrorKind, JsonFormat, JsonOptions, Limits, LimitsSpec, LoadContext, WriteOptions,
 };
 use train_station::{C128, Tensor, default_runtime};
 
@@ -134,12 +133,15 @@ fn strings_bytes_readers_and_files_share_one_implementation() {
             .with_format(format)
             .with_durability(Durability::Sync);
 
-        tensor.save_json(&path, &options).unwrap();
+        tensor.save_json_with(&path, &options).unwrap();
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
             tensor.to_json_with(&options).unwrap()
         );
-        assert_eq!(bits(&Tensor::load_json(&path, &context).unwrap()), want);
+        assert_eq!(
+            bits(&Tensor::load_json_with(&path, &context).unwrap()),
+            want
+        );
         let (loaded, metadata) = Tensor::load_json_with_metadata(&path, &context).unwrap();
         assert_eq!((bits(&loaded), metadata.name()), (want.clone(), None));
     }
@@ -153,7 +155,7 @@ fn strings_bytes_readers_and_files_share_one_implementation() {
         IoErrorKind::MalformedData
     );
     assert_eq!(
-        Tensor::load_json(directory.join("missing.json"), &context)
+        Tensor::load_json_with(directory.join("missing.json"), &context)
             .err()
             .unwrap()
             .kind(),
@@ -433,7 +435,7 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     let path = directory.join("model.json");
     let options = JsonOptions::default();
 
-    source().save_json(&path, &options).unwrap();
+    source().save_json_with(&path, &options).unwrap();
     let old = fs::read(&path).unwrap();
 
     // Device-free precommit failures: a limit rejection before any byte, and a replacement
@@ -450,7 +452,7 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     assert_eq!(
         one.reshape(&[2, 2])
             .unwrap()
-            .save_json(&path, &rejected)
+            .save_json_with(&path, &rejected)
             .err()
             .unwrap()
             .kind(),
@@ -463,7 +465,7 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     let occupied = directory.join("occupied");
     fs::create_dir(&occupied).unwrap();
     fs::write(occupied.join("keep"), b"keep").unwrap();
-    let error = one.save_json(&occupied, &options).err().unwrap();
+    let error = one.save_json_with(&occupied, &options).err().unwrap();
     assert_eq!(error.kind(), IoErrorKind::FileCommit);
     assert!(std::error::Error::source(&error).is_some());
     assert_eq!(fs::read(occupied.join("keep")).unwrap(), b"keep");
@@ -475,7 +477,7 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     );
 
     assert_eq!(
-        one.save_json(directory.join("missing/x.json"), &options)
+        one.save_json_with(directory.join("missing/x.json"), &options)
             .err()
             .unwrap()
             .kind(),
@@ -483,7 +485,7 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     );
 
     assert_eq!(
-        one.save_json(Path::new("/"), &options)
+        one.save_json_with(Path::new("/"), &options)
             .err()
             .unwrap()
             .kind(),
@@ -491,9 +493,9 @@ fn failed_saves_preserve_the_old_file_and_remove_the_temporary() {
     );
 
     // Success replaces atomically and the old bytes were never partially visible.
-    one.save_json(&path, &options).unwrap();
+    one.save_json_with(&path, &options).unwrap();
     assert_eq!(
-        bits(&Tensor::load_json(&path, &context).unwrap()),
+        bits(&Tensor::load_json_with(&path, &context).unwrap()),
         bits(&one)
     );
     assert_eq!(names(&directory), ["model.json", "occupied"]);
@@ -524,8 +526,11 @@ fn paths_with_spaces_unicode_and_long_names_save_and_load_without_a_leftover() {
 
         for durability in [Durability::Flush, Durability::Sync] {
             let options = JsonOptions::default().with_durability(durability);
-            tensor.save_json(&path, &options).unwrap();
-            assert_eq!(bits(&Tensor::load_json(&path, &context).unwrap()), want);
+            tensor.save_json_with(&path, &options).unwrap();
+            assert_eq!(
+                bits(&Tensor::load_json_with(&path, &context).unwrap()),
+                want
+            );
         }
 
         assert_eq!(names(&directory), [name], "no temporary left in {name}");

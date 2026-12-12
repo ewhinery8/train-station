@@ -1,8 +1,8 @@
 //! Critical construction contracts, including exact wide ranges and deferred owner capture: the
 //! plan rebinding and explicit-key tests live here, the rest in the child modules.
 use train_station::{
-    Arange, BuiltinCpuProvider, CpuExecutionOptions, DispatchMode, Distribution, ErrorKind,
-    GeneratorState, IntegerRange, MemoryPolicy, Runtime, Tensor,
+    BuiltinCpuProvider, CpuExecutionOptions, DispatchMode, Distribution, ErrorKind, GeneratorState,
+    IntegerRange, MemoryPolicy, Runtime, Tensor,
 };
 const KEY: GeneratorState = GeneratorState::new(23).with_counter(7);
 const UNIT: Distribution = Distribution::new(0.0, 1.0);
