@@ -31,6 +31,12 @@ Everything except the first three rows needs the [reference setup](#reference-se
 LibTorch and PyTorch are not in the repository (`/libtorch/` and `/.venv/` are ignored). Download
 them yourself; see [Licensing](#licensing).
 
+1. **LibTorch.** From [pytorch.org](https://pytorch.org/get-started/locally/) choose LibTorch,
+   Linux, C++ and CUDA 13.2, download the shared-with-deps archive for 2.14.0, and unzip it into
+   `libtorch/` at the repository root. `libtorch/libtorch/build-version` must read `2.14.0+cu132`.
+2. **Native shim and environment**, below.
+3. **Python environment** for the PyTorch comparator, below.
+
 | Variable | Meaning |
 |---|---|
 | `TS_LIBTORCH` | LibTorch install prefix (contains `share/cmake/Torch`), for example `libtorch/libtorch` |

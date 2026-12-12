@@ -11,10 +11,22 @@ For a large change, open an issue first so the design can be agreed before the P
 
 ## Setup
 
-- Rust is pinned in `rust-toolchain.toml` (1.98.1 with rustfmt and clippy); rustup installs it on
-  first use. Formatting is `rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]`.
-- Run every command from the repository root. The workspace has no third-party crate dependencies;
-  `tests/zero_dependencies.rs` in the validation crate enforces it.
+Using Train Station needs only Cargo. Developing it needs more only for the tasks below; pick the
+row you need, each includes the ones above it.
+
+| To work on | You need | Guide |
+|---|---|---|
+| The library, its tests and the examples | Rust (pinned in `rust-toolchain.toml`: 1.98.1 with rustfmt and clippy; rustup installs it on first use) | this page |
+| The PyTorch twins and timing comparison | Python 3.12 with `venv` and the PyTorch wheel | [Validation: Python environment](docs/validation.md#python-environment), [PyTorch twins](docs/performance.md#pytorch-twins) |
+| Checking operations against LibTorch, benchmarks | LibTorch 2.14.0 (CUDA 13.2 build), CMake 3.18+, a C++20 compiler, the CUDA 13.2 toolkit (build only) | [Validation: reference setup](docs/validation.md#reference-setup) |
+| The CUDA provider | A CUDA 13 driver and NVRTC 13.x at run time; no toolkit to build | [CUDA](docs/cuda.md) |
+
+- Run every command from the repository root. Builds use the default `target/` directory.
+- Formatting is `rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]`.
+- The workspace has no third-party crate dependencies; `tests/zero_dependencies.rs` in the
+  validation crate enforces it.
+- Run an example: `cargo run --release -p train-station-examples --bin <name>` (the programs are in
+  `crates/train-station-examples/src/bin/`; `scripts/test-examples.sh` runs them all).
 - Optional: `git config commit.template .gitmessage`.
 
 ## Before opening a PR
