@@ -1,9 +1,9 @@
 //! You computed some Tensors and want to keep them in a file, hand them to another program, or
 //! read a file you do not fully trust. This program writes a Tensor as JSON and as binary (text,
-//! bytes, files), shows what a file keeps (dtype, shape, exact bits) and drops (gradient
-//! history, `requires_grad`), stores named Tensors in one archive and loads only some, shows an
+//! bytes, files), shows what a file keeps (dtype, shape, exact bits, `requires_grad`) and drops
+//! (gradient history, `.grad`), stores named Tensors in one archive and loads only some, shows an
 //! oversized and a damaged file refused, and shows the binary is safetensors.
-//! Guide: `docs/tutorials/basics/save_and_load_tensors.md`.
+//! Guide: `docs/training.md#saving-and-loading`.
 use std::fs;
 use std::path::Path;
 
@@ -93,12 +93,13 @@ fn step_3_what_is_kept(report: &mut Report, context: &LoadContext<'_>) -> Result
     ensure(exact, "non-finite floats and wide integers survive exactly")
 }
 
-fn step_4_what_is_dropped(
-    report: &mut Report,
-    context: &LoadContext<'_>,
-) -> Result<(), ExampleError> {
-    say!(report, "step 4: history and requires_grad are not saved");
+fn step_4_what_is_dropped(report: &mut Report, runtime: &Runtime) -> Result<(), ExampleError> {
+    say!(
+        report,
+        "step 4: history and .grad are dropped, requires_grad is kept"
+    );
 
+    let context = LoadContext::new(runtime);
     let weight = Tensor::from_slice(&[1.0f32, 2.0, 3.0])?.requires_grad(true)?;
     let scaled = weight.mul_scalar(2.0f32)?; // has gradient history back to `weight`
     say!(
@@ -108,24 +109,60 @@ fn step_4_what_is_dropped(
         scaled.is_leaf()
     );
 
-    let loaded = Tensor::from_json(&scaled.to_json()?, context)?;
+    let text = scaled.to_json()?;
+    let loaded = Tensor::from_json(&text, &context)?;
     say!(
         report,
-        "after loading: tracks_grad {}; the values are kept: {:?}",
+        "after loading: tracks_grad {}, is_leaf {}; the values are kept: {:?}",
         loaded.tracks_grad(),
+        loaded.is_leaf(),
         loaded.to_vec::<f32>()?
     );
 
-    let leaf = loaded.requires_grad(true)?;
-    leaf.square()?.sum()?.backward()?;
-    let gradient = leaf.grad().map(|gradient| gradient.to_vec::<f32>());
+    // `.grad` is not saved: a leaf with a gradient loads with none.
+    weight.sum()?.backward()?;
+    let reloaded = Tensor::from_json(&weight.to_json()?, &context)?;
+    let saved_gradient = weight
+        .grad()
+        .ok_or_else(|| ExampleError::Check("backward gives the leaf a gradient".into()))?
+        .to_vec::<f32>()?;
     say!(
         report,
-        "requires_grad(true) makes it a new leaf: tracks_grad {}, gradient of sum(x^2) = {:?}",
-        leaf.tracks_grad(),
+        "a saved leaf keeps requires_grad {}; its .grad {saved_gradient:?} is not saved: {:?}",
+        reloaded.tracks_grad(),
+        reloaded
+            .grad()
+            .map(|gradient| gradient.to_vec::<f32>())
+            .transpose()?
+    );
+
+    // The loaded Tensor is already a trainable leaf, unconnected to the saved one.
+    loaded.square()?.sum()?.backward()?;
+    let gradient = loaded.grad().map(|gradient| gradient.to_vec::<f32>());
+    say!(
+        report,
+        "already a leaf: tracks_grad {}, gradient of sum(x^2) = {:?}",
+        loaded.tracks_grad(),
         gradient.transpose()?
     );
-    ensure(leaf.tracks_grad(), "the reloaded Tensor can be trained")
+    ensure(
+        loaded.tracks_grad() && loaded.is_leaf(),
+        "the reloaded Tensor can be trained",
+    )?;
+
+    // Opting out loads plain data, to change it before marking it again.
+    let plain = LoadContext::new(runtime).with_restore_requires_grad(false);
+    let values = Tensor::from_json(&text, &plain)?;
+    say!(
+        report,
+        "with_restore_requires_grad(false) loads plain data: tracks_grad {}; detach() too: {}",
+        values.tracks_grad(),
+        loaded.detach().tracks_grad()
+    );
+    ensure(
+        !values.tracks_grad() && !loaded.detach().tracks_grad(),
+        "plain data records nothing",
+    )
 }
 
 fn step_5_archive(
@@ -229,7 +266,7 @@ fn main() -> Result<(), ExampleError> {
     step_1_json(&mut report, directory, &context)?;
     step_2_binary(&mut report, directory, &context)?;
     step_3_what_is_kept(&mut report, &context)?;
-    step_4_what_is_dropped(&mut report, &context)?;
+    step_4_what_is_dropped(&mut report, &runtime)?;
     step_5_archive(&mut report, directory, &context)?;
     step_6_refused_loads(&mut report, &runtime)?;
     step_7_safetensors(&mut report)?;

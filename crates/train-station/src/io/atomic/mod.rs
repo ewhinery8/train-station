@@ -8,17 +8,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::io::{IoError, IoErrorKind};
 
-/// How far a successful file save must reach before it is reported.
+/// How far a file save must reach before it reports success. Saves write a temporary file next
+/// to the destination and replace the destination with it, so a failed save keeps the old file.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Durability {
     /// Complete write and flush, then replace. A crash may lose or roll back the save.
     #[default]
     Flush,
-    /// Additionally `sync_all` the temporary file before the replacement and, on Unix, the
-    /// parent directory after it. Other platforms (Windows included) have no directory sync in
-    /// the standard library: the file contents are synced before the replacement, but the
-    /// replacement itself is reported without durability confirmation there, so a crash right
-    /// after a successful save may still roll the destination back to its previous contents.
+    /// Additionally sync the temporary file before the replacement and, on Unix, the parent
+    /// directory after it; a failed directory sync is
+    /// [`IoErrorKind::Durability`](crate::io::IoErrorKind::Durability). Other platforms have no
+    /// directory sync in the standard library, so the replacement itself is unconfirmed there
+    /// and a crash right after a successful save may roll the destination back.
     Sync,
 }
 

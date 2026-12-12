@@ -17,6 +17,8 @@ pub enum Mismatch {
     EntryShape,
     /// An entry dtype differs from F32.
     EntryDtype,
+    /// A parameter entry was saved without `requires_grad`, so it would not load trainable.
+    EntryRequiresGrad,
     /// The checkpoint was not taken at the boundary this application resumes from.
     Boundary,
     /// A stored value lies outside the domain of the state it would become.
@@ -40,7 +42,7 @@ pub enum ExampleError {
 impl fmt::Display for ExampleError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Tensor(error) => write!(formatter, "tensor error: {error}"),
+            Self::Tensor(error) => write!(formatter, "{error}"),
             Self::Persistence(error) => write!(formatter, "persistence error: {error}"),
             Self::File(error) => write!(formatter, "file error: {error}"),
             Self::Argument(message) => write!(formatter, "argument error: {message}"),

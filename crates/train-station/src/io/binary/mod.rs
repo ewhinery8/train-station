@@ -1,9 +1,10 @@
-//! Safetensors-framed binary Tensor archives with an optional Train Station profile. The
-//! schema is documented in `docs/binary-v1.md`.
+//! Safetensors-framed binary tensor archives with an optional Train Station profile. The format
+//! is specified in docs/file-formats.md in the repository.
 mod digest;
 mod header;
 mod profile;
 mod read;
+mod requires_grad;
 mod write;
 
 pub use header::SafetensorsDtype;
@@ -15,5 +16,6 @@ pub(in crate::io) use digest::hex_digit;
 pub(in crate::io) use read::read_single;
 pub(in crate::io) use write::to_vec;
 
-/// Entry name used by the single-Tensor `TensorIo` methods.
+/// Entry name of the single tensor in archives written by the binary
+/// [`TensorIo`](crate::io::TensorIo) methods, which read only archives with exactly that entry.
 pub const SINGLE_TENSOR_NAME: &str = "tensor";

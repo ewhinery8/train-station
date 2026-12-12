@@ -2,22 +2,23 @@
 
 You computed some Tensors and want to keep them in a file, hand them to another program, or read a
 file you do not fully trust. The Rust program writes a Tensor as JSON and as binary, shows what a
-file keeps (dtype, shape, exact bits) and drops (gradient history, `requires_grad`), stores named
+file keeps (dtype, shape, exact bits, `requires_grad`) and drops (gradient history, `.grad`), stores named
 Tensors in one archive and loads only some, shows an oversized and a damaged file refused, and
 shows the binary is safetensors. This twin does the same with `torch.save` / `torch.load`
 (`weights_only=True`) and marks the steps where PyTorch has no counterpart.
 
 Rust program: crates/train-station-examples/src/bin/basics/save_and_load_tensors.rs
-Guide:        docs/tutorials/basics/save_and_load_tensors.md
+Guide:        docs/training.md#saving-and-loading
 Run:          .venv/bin/python crates/train-station-examples/pytorch/basics/save_and_load_tensors.py [--output DIR]
 
 Train Station vs PyTorch, as this example shows it:
   * Formats: Train Station writes JSON or safetensors-compatible binary; PyTorch has one format, a
     zip of a pickle plus raw storages. There is no JSON form, so steps 1 and 3 use
     `json.dumps(tensor.tolist())`, which keeps values but not dtype or shape.
-  * What is kept (verified by running, step 4): `requires_grad` IS saved and restored; grad
+  * What is kept (verified by running, step 4): `requires_grad` is saved and restored; grad
     history is dropped (a saved non-leaf loads as a leaf with `grad_fn` None); `.grad` is not
-    saved. Train Station drops `requires_grad` as well and you call `requires_grad(true)` again.
+    saved. Train Station does the same, and its `LoadContext::with_restore_requires_grad(false)`
+    loads plain data, which `torch.load` has no switch for (call `detach()` after loading).
   * Trust: `weights_only=True` restricts unpickling to tensors and plain containers; Train Station
     files hold values only and are never code. Step 6 shows an object file refused.
   * Limits and integrity: no per-tensor byte limit and no digests in `torch.load`; a flipped payload
@@ -133,7 +134,7 @@ def step_3_what_is_kept(report: Report, directory: Path) -> None:
 
 
 def step_4_what_is_dropped(report: Report, directory: Path) -> None:
-    report.say("step 4: history and requires_grad are not saved")
+    report.say("step 4: history and .grad are dropped, requires_grad is kept")
 
     weight = torch.tensor([1.0, 2.0, 3.0], requires_grad=True)
     scaled = weight * 2.0  # has gradient history back to `weight`
@@ -142,10 +143,9 @@ def step_4_what_is_dropped(report: Report, directory: Path) -> None:
     torch.save(scaled, directory / "scaled.pt")
     loaded = torch.load(directory / "scaled.pt", weights_only=True)
     report.say(
-        f"after loading: tracks_grad {loaded.requires_grad}, is_leaf {loaded.is_leaf}, "
-        f"grad_fn {loaded.grad_fn}; the values are kept: {loaded.tolist()}"
+        f"after loading: tracks_grad {loaded.requires_grad}, is_leaf {loaded.is_leaf}; "
+        f"the values are kept: {loaded.tolist()}"
     )
-    report.say("PyTorch difference: history is dropped, but requires_grad is KEPT")
 
     # `.grad` is not saved either: a leaf with a gradient loads with `.grad` None.
     weight.sum().backward()
@@ -163,7 +163,14 @@ def step_4_what_is_dropped(report: Report, directory: Path) -> None:
         f"gradient of sum(x^2) = {loaded.grad.tolist()}"
     )
     ensure(loaded.requires_grad and loaded.grad_fn is None, "the reloaded Tensor can be trained")
-    ensure(not loaded.detach().requires_grad, "detach() gives a Tensor that records nothing")
+
+    # PyTorch: torch.load has no switch to load plain data; detach() after loading is the way.
+    plain = loaded.detach()
+    report.say(
+        "with_restore_requires_grad(false) loads plain data: PyTorch: no equivalent; "
+        f"detach() too: {plain.requires_grad}"
+    )
+    ensure(not plain.requires_grad, "plain data records nothing")
 
 
 def step_5_archive(report: Report, directory: Path) -> None:

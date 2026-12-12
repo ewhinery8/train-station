@@ -1,4 +1,4 @@
-//! Bounded optional document metadata and its writer-side selection.
+//! Optional descriptive metadata of a JSON tensor document.
 use std::io::Write;
 
 use crate::io::json::format::Formatter;
@@ -15,8 +15,13 @@ const APPLICATION: usize = METADATA_FIELDS[3].len();
 const DEVICE: usize = SOURCE_FIELDS[0].len();
 const TRACKING: usize = SOURCE_FIELDS[1].len();
 
-/// Optional descriptive fields. Hints never restore a device, gradient graph or tracking.
-/// An absent metadata member loads as the empty value.
+/// Optional descriptive metadata of a JSON tensor document: a name, tags, source-device and
+/// gradient-tracking hints, and application data.
+///
+/// Loading never restores a device, gradient graph or gradient tracking from it; the writer
+/// records a tensor's `requires_grad` outside the metadata, and loading restores that. A
+/// document without metadata loads as the empty value. Writers include only the fields selected by
+/// [`MetadataFields`].
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct JsonMetadata {
     pub(in crate::io) name: Option<String>,
@@ -28,7 +33,7 @@ pub struct JsonMetadata {
 
 impl JsonMetadata {
     #[inline]
-    /// Creates metadata with no descriptive fields.
+    /// Creates empty metadata.
     pub const fn new() -> Self {
         Self {
             name: None,
@@ -40,7 +45,7 @@ impl JsonMetadata {
     }
 
     #[inline]
-    /// Sets the optional descriptive tensor name.
+    /// Sets the tensor's descriptive name.
     pub fn with_name(mut self, name: impl Into<String>) -> Self {
         self.name = Some(name.into());
         self
@@ -53,22 +58,24 @@ impl JsonMetadata {
         self
     }
 
-    /// Descriptive source device label, such as `cuda:0`.
+    /// Sets the source-device label, such as `cuda:0`. Descriptive only.
     #[inline]
     pub fn with_source_device(mut self, device: impl Into<String>) -> Self {
         self.source_device = Some(device.into());
         self
     }
 
-    /// Descriptive gradient-tracking hint of the saved tensor.
+    /// Sets the gradient-tracking hint: whether the saved tensor required gradients.
+    /// Descriptive only; the restored `requires_grad` comes from the tensor itself.
     #[inline]
     pub const fn with_tracking(mut self, tracking: bool) -> Self {
         self.tracking = Some(tracking);
         self
     }
 
-    /// Application data: ordinary JSON within the writer and reader limits. Numbers whose
-    /// exactness matters beyond binary64 should be strings. Object members are key-sorted.
+    /// Sets application data, any JSON value within the writer and reader limits. Store numbers
+    /// that need more than binary64 precision as strings. Object members are written in key
+    /// order.
     #[inline]
     pub fn with_application(mut self, application: JsonValue) -> Self {
         self.application = Some(application);
@@ -76,51 +83,51 @@ impl JsonMetadata {
     }
 
     #[inline]
-    /// Optional descriptive tensor name.
+    /// The descriptive name.
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
     }
 
     #[inline]
-    /// Descriptive tags in their stored order.
+    /// The tags, in the order supplied.
     pub fn tags(&self) -> &[String] {
         &self.tags
     }
 
     #[inline]
-    /// Saved source-device hint; loading does not restore this placement.
+    /// The source-device hint. Loading does not restore this placement.
     pub fn source_device(&self) -> Option<&str> {
         self.source_device.as_deref()
     }
 
     #[inline]
-    /// Saved tracking hint; loading does not restore a gradient graph.
+    /// The gradient-tracking hint. Loading does not restore a gradient graph.
     pub const fn tracking(&self) -> Option<bool> {
         self.tracking
     }
 
     #[inline]
-    /// Optional application-defined JSON data.
+    /// The application data.
     pub const fn application(&self) -> Option<&JsonValue> {
         self.application.as_ref()
     }
 }
 
-/// Allowlist of supplied metadata fields the writer serializes. Default selects none.
+/// Selects which fields of a [`JsonMetadata`] the writer serializes. The default selects none.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct MetadataFields {
-    /// Serialize the supplied descriptive name.
+    /// Write the name.
     pub name: bool,
-    /// Serialize the supplied tags.
+    /// Write the tags.
     pub tags: bool,
-    /// Source device and tracking hints.
+    /// Write the source-device and tracking hints.
     pub source: bool,
-    /// Serialize the supplied application JSON data.
+    /// Write the application data.
     pub application: bool,
 }
 
 impl MetadataFields {
-    /// Selects every supported descriptive metadata field.
+    /// Selects every field.
     pub const ALL: Self = Self {
         name: true,
         tags: true,

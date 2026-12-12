@@ -8,44 +8,57 @@ use crate::io::limits::limit;
 use crate::io::{IoError, IoErrorKind, Limits, TensorExtent};
 use crate::{Dtype, DtypeIdentity, Element, Runtime, Tensor, TensorBuilder};
 
-/// Stable explicit wire identity; registration validates nonempty names and positive width.
+/// Wire identity of a codec: a stable name, a version and the bytes per element.
+///
+/// Registering a codec requires a nonempty name and version and a positive width.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct CodecIdentity {
-    /// Stable codec name written to the wire format.
+    /// Stable codec name written to the file.
     pub name: &'static str,
-    /// Version of the wire encoding.
+    /// Version of the encoding.
     pub version: &'static str,
-    /// Encoded bytes per logical element, excluding native padding.
+    /// Encoded bytes per element, excluding native padding.
     pub wire_width: usize,
 }
 
-/// Safe typed value conversion. Slices passed by the registry have exactly `ID.wire_width` bytes.
-/// Codec implementations must validate their input and never serialize native padding.
+/// Converts one element type to and from its wire bytes.
+///
+/// The registry always passes slices of exactly `ID.wire_width` bytes. Implementations must
+/// validate their input and never write native padding.
+///
+/// Register an implementation in a [`CodecRegistry`] to save and load a custom dtype.
 pub trait Codec: 'static {
     /// Native element type converted by this codec.
     type Element: Element;
-    /// Explicit name, version and element width of the wire encoding.
+    /// Name, version and element width of the wire encoding.
     const ID: CodecIdentity;
     /// Writes `value` into `bytes`, which has exactly `ID.wire_width` bytes.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::MalformedData`] if `value` has no valid encoding.
     fn encode(value: Self::Element, bytes: &mut [u8]) -> Result<(), IoError>;
     /// Reads one value from `bytes`, which has exactly `ID.wire_width` bytes.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::MalformedData`] if `bytes` is not a valid encoding.
     fn decode(bytes: &[u8]) -> Result<Self::Element, IoError>;
 }
 
-/// Logical payload work; auxiliary bytes exclude Tensor storage and stream-owned buffering.
+/// Work done by one tensor encode or decode. Staging bytes exclude the tensor's own storage and
+/// buffers owned by the stream.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct StreamStats {
-    /// Logical elements processed.
+    /// Elements processed.
     pub elements: usize,
-    /// Canonical payload bytes processed.
+    /// Encoded payload bytes processed.
     pub wire_bytes: usize,
     /// Native address extent of the tensor data.
     pub native_bytes: usize,
-    /// Peak auxiliary wire and typed conversion storage in bytes.
+    /// Peak bytes of wire and typed conversion staging.
     pub peak_staging_bytes: usize,
-    /// Elements processed through typed conversion.
+    /// Elements that went through the codec's typed conversion.
     pub converted_elements: usize,
-    /// Native bytes copied into or from tensor storage.
+    /// Native bytes copied directly into or out of tensor storage.
     pub copied_native_bytes: usize,
 }
 
@@ -56,7 +69,8 @@ type Decode = fn(
     Limits,
 ) -> Result<(Tensor, StreamStats), IoError>;
 
-/// Typed callbacks selected once per tensor; only chunk I/O uses dynamic dispatch.
+/// A registered codec: its wire identity, the dtype it serves and its encode and decode
+/// callbacks. Obtain one from a [`CodecRegistry`].
 pub struct CodecRegistration {
     identity: CodecIdentity,
     dtype: &'static Dtype,
@@ -66,18 +80,26 @@ pub struct CodecRegistration {
 
 impl CodecRegistration {
     #[inline]
-    /// Wire identity validated at registration.
+    /// Wire identity of the codec.
     pub const fn identity(&self) -> CodecIdentity {
         self.identity
     }
 
     #[inline]
-    /// Native dtype served by this registration.
+    /// The dtype this codec serves.
     pub const fn dtype(&self) -> &'static Dtype {
         self.dtype
     }
 
-    /// Encodes logical values. Device storage requires an explicit completed host transfer.
+    /// Encodes the tensor's values in row-major order to `writer`, in chunks of at most
+    /// `limits.spec().chunk_bytes`. `(writer, limits)` is the destination and the write limits.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::Limit`] if the tensor's extent or one element exceeds the limits.
+    /// - [`IoErrorKind::Tensor`] if the tensor is not on a host device, does not match this
+    ///   registration's dtype or cannot be realized.
+    /// - [`IoErrorKind::Io`] if `writer` fails.
+    /// - Any error the codec returns.
     pub fn encode(
         &self,
         tensor: &Tensor,
@@ -105,7 +127,11 @@ impl fmt::Debug for CodecRegistration {
     }
 }
 
-/// Explicit codec registrations; no serialized input loads code or extends this registry.
+/// A set of codecs, looked up by dtype when writing and by serialized name when reading.
+///
+/// Registrations are explicit: a file never loads code or adds to a registry.
+/// [`CodecRegistry::builtins`] holds the built-in dtypes; add codecs for custom dtypes to a
+/// registry of your own.
 #[derive(Default)]
 pub struct CodecRegistry {
     entries: Vec<CodecRegistration>,
@@ -113,14 +139,18 @@ pub struct CodecRegistry {
 
 impl CodecRegistry {
     #[inline]
-    /// Creates an empty caller-owned codec registry.
+    /// Creates an empty registry.
     pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
         }
     }
 
-    /// Registers a typed codec; rejects empty identities, zero width and duplicate names or dtypes.
+    /// Registers codec `C` for its element's dtype.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::MalformedData`] if `C::ID` has an empty name or version or a zero width.
+    /// - [`IoErrorKind::UnsupportedCodec`] if the name or the dtype is already registered.
     pub fn register<C: Codec>(&mut self) -> Result<(), IoError> {
         self.insert::<C>(encode::<C>)
     }
@@ -156,7 +186,8 @@ impl CodecRegistry {
         Ok(())
     }
 
-    /// Immutable process-wide builtin registry; custom registries are caller-owned.
+    /// The process-wide registry of the built-in codecs. It cannot be modified; use
+    /// [`CodecRegistry::new`] for a registry with custom codecs.
     pub fn builtins() -> &'static Self {
         static BUILTINS: OnceLock<CodecRegistry> = OnceLock::new();
         BUILTINS.get_or_init(crate::io::builtin::registry)
@@ -168,7 +199,10 @@ impl CodecRegistry {
             .any(|entry| std::ptr::eq(entry, registration))
     }
 
-    /// Finds the registered codec for a dtype, or returns an unsupported-codec error.
+    /// Finds the codec registered for a dtype.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::UnsupportedCodec`] if no codec is registered for the dtype.
     pub fn for_dtype(&self, identity: DtypeIdentity) -> Result<&CodecRegistration, IoError> {
         self.entries
             .iter()
@@ -181,7 +215,14 @@ impl CodecRegistry {
             })
     }
 
-    /// Resolves borrowed serialized names against explicit registrations without interning them.
+    /// Finds the codec for a serialized `(dtype name, dtype version)` and
+    /// `(codec name, codec version, wire width)`.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::UnsupportedCodec`] if no registration has that dtype and codec name, or
+    ///   the wire width differs from the registered one.
+    /// - [`IoErrorKind::UnsupportedVersion`] if the dtype or codec version differs from the
+    ///   registered one.
     pub fn resolve(
         &self,
         dtype: (&str, &str),

@@ -1,4 +1,4 @@
-//! Owned JSON values independent of the persistence reader and writer.
+//! Owned JSON values, usable independently of tensor persistence.
 use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
@@ -20,15 +20,20 @@ pub struct JsonNumber {
 }
 
 impl JsonNumber {
-    /// Accepts one number without surrounding whitespace, preserving its spelling.
-    /// Magnitude and precision are unrestricted; a finite binary64 conversion is optional.
+    /// Validates `lexeme` as one RFC 8259 number without surrounding whitespace and keeps its
+    /// spelling. Magnitude and precision are unrestricted; the binary64 conversion may be
+    /// unavailable.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::MalformedData`](crate::io::IoErrorKind::MalformedData) if `lexeme` is not
+    /// a valid JSON number.
     pub fn try_new(lexeme: String) -> Result<Self, IoError> {
         validate_number(&lexeme)?;
         Ok(Self::validated(lexeme))
     }
 
-    /// Uses Rust's shortest round-tripping decimal, preserving negative zero.
-    /// Non-finite values have no JSON number representation.
+    /// Creates a number from the shortest decimal that round-trips `value`, preserving negative
+    /// zero. Returns `None` for NaN and infinities, which have no JSON representation.
     pub fn from_f64(value: f64) -> Option<Self> {
         value
             .is_finite()
@@ -36,12 +41,13 @@ impl JsonNumber {
     }
 
     #[inline]
-    /// Exact validated number lexeme retained at construction.
+    /// The number's exact spelling.
     pub const fn as_str(&self) -> &str {
         self.lexeme.as_str()
     }
 
-    /// Exact integer conversion. Fraction and exponent forms return `None`.
+    /// The value as an `i64`, or `None` for a fraction or exponent form or an out-of-range
+    /// integer.
     #[inline]
     pub const fn as_i64(&self) -> Option<i64> {
         match self.integer {
@@ -51,7 +57,8 @@ impl JsonNumber {
         }
     }
 
-    /// Exact unsigned integer conversion. A leading minus, fraction, or exponent returns `None`.
+    /// The value as a `u64`, or `None` for a leading minus, a fraction or exponent form, or an
+    /// out-of-range integer.
     #[inline]
     pub const fn as_u64(&self) -> Option<u64> {
         match self.integer {
@@ -60,8 +67,8 @@ impl JsonNumber {
         }
     }
 
-    /// Nearest-even binary64 conversion, including signed underflow to zero.
-    /// Returns `None` if rounding overflows to infinity; the lexeme is still retained.
+    /// The value rounded to the nearest binary64, with underflow to a signed zero. Returns
+    /// `None` if it overflows to infinity; the spelling is still kept.
     #[inline]
     pub const fn as_f64(&self) -> Option<f64> {
         if self.float.is_finite() {
@@ -168,9 +175,17 @@ pub enum JsonValue {
 }
 
 impl JsonValue {
-    /// Reads one complete JSON value under the document, metadata and nesting limits.
-    /// Normalizes numbers: integer `-0` becomes `0`, and
-    /// exponents use lowercase `e` with an explicit sign. Construction preserves lexemes.
+    /// Parses one JSON value from `reader`, rejecting trailing content. Document size, metadata
+    /// size, name length and nesting are checked against `limits`.
+    ///
+    /// Numbers are normalized: integer `-0` becomes `0` and exponents use a lowercase `e` with
+    /// an explicit sign. Numbers built in code keep their spelling.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::MalformedData`](crate::io::IoErrorKind::MalformedData) if the input is
+    ///   not one valid JSON value.
+    /// - [`IoErrorKind::Limit`](crate::io::IoErrorKind::Limit) if it exceeds the limits.
+    /// - [`IoErrorKind::Io`](crate::io::IoErrorKind::Io) if `reader` fails.
     pub fn read(reader: impl std::io::Read, limits: crate::io::Limits) -> Result<Self, IoError> {
         let mut lexer = super::lexer::Lexer::new(reader, limits);
         let mut state = super::parse::State::new(limits);
@@ -179,7 +194,11 @@ impl JsonValue {
         Ok(value)
     }
 
-    /// Writes exact number lexemes and sorted object members in the requested layout.
+    /// Writes the value to `writer` in the given layout, with exact number spellings and
+    /// object members in key order.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::Io`](crate::io::IoErrorKind::Io) if `writer` fails.
     pub fn write(
         &self,
         writer: impl std::io::Write,
@@ -322,8 +341,11 @@ impl Index<usize> for JsonValue {
 }
 
 impl IndexMut<&str> for JsonValue {
-    /// Inserts a missing member as `Null`, promoting `Null` to an object.
-    /// Panics when the value is neither an object nor `Null`.
+    /// Returns the member `name`, inserting it as `Null` if missing. A `Null` value becomes an
+    /// empty object first.
+    ///
+    /// # Panics
+    /// Panics if the value is neither an object nor `Null`.
     fn index_mut(&mut self, name: &str) -> &mut Self {
         if self.is_null() {
             *self = Self::Object(JsonObject::new());
@@ -336,7 +358,10 @@ impl IndexMut<&str> for JsonValue {
 }
 
 impl IndexMut<usize> for JsonValue {
-    /// Panics on a nonarray or out-of-range index.
+    /// Returns the array element at `index`.
+    ///
+    /// # Panics
+    /// Panics if the value is not an array or `index` is out of range.
     #[inline]
     fn index_mut(&mut self, index: usize) -> &mut Self {
         &mut self

@@ -8,8 +8,8 @@ mod read;
 mod schema;
 
 pub(crate) use crate::checkpoint::archive::{
-    check_entries, expect_field, field, load_entries, open_archive, parsed, parsed_steps, rejected,
-    steps_text, write_options,
+    check_entries, check_trainable, expect_field, field, load_entries, open_archive, parsed,
+    parsed_steps, rejected, steps_text, write_options,
 };
 pub use crate::checkpoint::read::{load_inference, restore_checkpoint};
 pub use crate::checkpoint::schema::{FORMAT, RNG_ALGORITHM, VERSION};

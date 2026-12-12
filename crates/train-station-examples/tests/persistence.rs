@@ -1,5 +1,5 @@
 //! Tensor persistence through the tutorials' public paths: exact values, required fields,
-//! selected metadata, selective archive loading, limits and digests, and untracked reloads.
+//! selected metadata, selective archive loading, limits and digests, and restored `requires_grad`.
 mod support;
 
 use std::fs;
@@ -292,7 +292,7 @@ fn limits_reject_before_loading_and_digests_catch_flipped_bytes() {
 }
 
 #[test]
-fn loaded_tensors_are_untracked_and_new_leaves_record() {
+fn requires_grad_is_restored_on_a_new_leaf_unless_the_context_opts_out() {
     let runtime = default_runtime().unwrap();
     let context = context_for(&runtime);
 
@@ -302,8 +302,17 @@ fn loaded_tensors_are_untracked_and_new_leaves_record() {
         .unwrap();
     let text = source.to_json().unwrap();
     let loaded = Tensor::from_json(&text, &context).unwrap();
+    assert!(loaded.tracks_grad() && loaded.is_leaf() && loaded.grad().is_none());
 
-    let error = loaded
+    loaded.square().unwrap().sum().unwrap().backward().unwrap();
+    assert_eq!(values(&loaded.grad().unwrap()), [2.0, 4.0]);
+    assert!(
+        source.grad().is_none(),
+        "the original leaf is not connected to the new one"
+    );
+
+    let plain = Tensor::from_json(&text, &context.with_restore_requires_grad(false)).unwrap();
+    let error = plain
         .square()
         .unwrap()
         .sum()
@@ -311,18 +320,13 @@ fn loaded_tensors_are_untracked_and_new_leaves_record() {
         .backward()
         .err()
         .unwrap();
-
     assert_eq!(
         error.kind(),
         ErrorKind::Gradient,
-        "no tracking is restored from a file"
+        "the opt-out loads plain data"
     );
 
-    let leaf = loaded.requires_grad(true).unwrap();
+    let leaf = plain.requires_grad(true).unwrap();
     leaf.square().unwrap().sum().unwrap().backward().unwrap();
     assert_eq!(values(&leaf.grad().unwrap()), [2.0, 4.0]);
-    assert!(
-        source.grad().is_none(),
-        "the original leaf is not connected to the new one"
-    );
 }

@@ -143,13 +143,38 @@ pub(crate) fn check_entries(
     Ok(())
 }
 
-/// Loads exactly `expected`, in order, as fresh untracked CPU tensors.
+/// Header-only check that every entry in `parameters` was saved requiring gradients, so it loads
+/// as a trainable leaf.
+pub(crate) fn check_trainable(
+    archive: &Archive<File>,
+    parameters: impl IntoIterator<Item = impl AsRef<str>>,
+) -> Result<(), ExampleError> {
+    for name in parameters {
+        let name = name.as_ref();
+        if !archive
+            .entry(name)
+            .is_some_and(|entry| entry.requires_grad())
+        {
+            return Err(rejected(
+                Mismatch::EntryRequiresGrad,
+                format!("parameter `{name}` was not saved with requires_grad"),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+/// Loads exactly `expected`, in order, as fresh CPU leaves. With `restore_requires_grad` an entry
+/// saved while it required gradients comes back as a trainable leaf; without it every entry is
+/// plain data.
 pub(crate) fn load_entries(
     archive: &mut Archive<File>,
     expected: &[(String, Vec<usize>)],
+    restore_requires_grad: bool,
 ) -> Result<Vec<Tensor>, ExampleError> {
     let runtime = default_runtime()?;
-    let context = LoadContext::new(&runtime);
+    let context = LoadContext::new(&runtime).with_restore_requires_grad(restore_requires_grad);
 
     let names: Vec<&str> = expected.iter().map(|(name, _)| name.as_str()).collect();
     let loaded = archive.load(&names, &context)?;

@@ -8,11 +8,12 @@ use crate::io::binary::profile::{
     ApplicationFields, ArchiveProfile, DIGEST_KEY, Extended, MANIFEST_KEY, PROFILE_KEY,
     PROFILE_VERSION, RESERVED_PREFIX, parse_digests, parse_manifest, sort_unique,
 };
+use crate::io::binary::requires_grad::{self, REQUIRES_GRAD_KEY};
 use crate::io::json::Kind;
 use crate::io::limits::limit;
 use crate::io::{CodecRegistration, CodecRegistry, IoError, IoErrorKind, Limits};
 
-/// How an extended entry's logical values are encoded inside its opaque `U8` payload.
+/// How an extended entry's values are encoded inside its `U8` payload.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct ExtendedEncoding {
     codec_name: Box<str>,
@@ -22,13 +23,13 @@ pub struct ExtendedEncoding {
 
 impl ExtendedEncoding {
     #[inline]
-    /// Codec name declared by the extended-entry manifest.
+    /// Codec name declared in the manifest.
     pub fn codec_name(&self) -> &str {
         &self.codec_name
     }
 
     #[inline]
-    /// Codec version declared by the extended-entry manifest.
+    /// Codec version declared in the manifest.
     pub fn codec_version(&self) -> &str {
         &self.codec_version
     }
@@ -46,10 +47,11 @@ impl ExtendedEncoding {
 pub enum Encoding {
     /// An ordinary safetensors entry whose code names the logical dtype.
     Safetensors(SafetensorsDtype),
-    /// A physical `U8` entry carrying canonical codec bytes of another logical type.
+    /// A physical `U8` entry carrying the codec bytes of another dtype.
     Extended(ExtendedEncoding),
-    /// A recognized safetensors dtype without a Train Station logical type. The raw code is
-    /// [`EntryMetadata::dtype_name`]; selecting this entry fails with `UnsupportedCodec`.
+    /// A safetensors dtype that has no Train Station dtype. [`EntryMetadata::dtype_name`] is the
+    /// raw code. Loading this entry fails with
+    /// [`IoErrorKind::UnsupportedCodec`](crate::io::IoErrorKind::UnsupportedCodec).
     UnsupportedSafetensors,
 }
 
@@ -63,16 +65,18 @@ pub struct EntryMetadata {
     encoding: Encoding,
     pub(super) range: (usize, usize),
     pub(super) digest: Option<[u8; DIGEST_BYTES]>,
+    pub(super) requires_grad: bool,
 }
 
 impl EntryMetadata {
     #[inline]
-    /// Exact entry name declared in the header.
+    /// The entry's name.
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Logical shape (the physical shape of an extended entry is its byte count).
+    /// The tensor's shape. An extended entry's stored shape is its byte count; this is the
+    /// logical shape.
     #[inline]
     pub fn shape(&self) -> &[usize] {
         &self.shape
@@ -92,27 +96,49 @@ impl EntryMetadata {
     }
 
     #[inline]
-    /// Physical encoding established when the header was validated.
+    /// How the entry is stored.
     pub const fn encoding(&self) -> &Encoding {
         &self.encoding
     }
 
-    /// Payload range, relative to the first payload byte.
+    /// The entry's byte range in the payload, relative to the first payload byte.
     #[inline]
     pub const fn wire_range(&self) -> Range<usize> {
         self.range.0..self.range.1
     }
 
     #[inline]
-    /// Bytes in this entry's declared wire payload range.
+    /// Bytes in the entry's payload range.
     pub const fn wire_bytes(&self) -> usize {
         self.range.1 - self.range.0
     }
 
-    /// Declared SHA-256 of exactly the wire range, if the archive declares one.
+    /// The SHA-256 the archive declares for the entry's payload range, if any. It is not
+    /// verified until the entry is loaded.
     #[inline]
     pub const fn sha256(&self) -> Option<&[u8; DIGEST_BYTES]> {
         self.digest.as_ref()
+    }
+
+    /// Whether the entry was saved while it required gradients. Loading restores it unless the
+    /// context opts out with
+    /// [`LoadContext::with_restore_requires_grad`](crate::io::LoadContext::with_restore_requires_grad).
+    #[inline]
+    pub const fn requires_grad(&self) -> bool {
+        self.requires_grad
+    }
+
+    /// Whether the logical dtype can require gradients, when that is known from the header
+    /// alone. `None` for a custom dtype, which only its registered codec describes. The
+    /// unsupported safetensors codes are all floating formats.
+    pub(super) fn differentiable(&self) -> Option<bool> {
+        let kind = match &self.encoding {
+            Encoding::Safetensors(code) => code.kind(),
+            Encoding::Extended(_) => Kind::from_spelling(&self.dtype_name)?,
+            Encoding::UnsupportedSafetensors => return Some(true),
+        };
+
+        Some(kind.dtype().caps().is_differentiable())
     }
 }
 
@@ -121,18 +147,19 @@ pub(super) struct Metadata {
     pub(super) profile: ArchiveProfile,
     manifest: Vec<Extended>,
     pub(super) digests: Vec<(String, [u8; DIGEST_BYTES])>,
+    pub(super) requires_grad: Vec<String>,
 }
 
-/// Splits `__metadata__` into application fields and the reserved profile, manifest and digest
-/// declarations; marker, manifest and unknown reserved names must be consistent.
+/// Splits `__metadata__` into application fields and the reserved profile, manifest, digest and
+/// `requires_grad` declarations; marker, manifest and unknown reserved names must be consistent.
 pub(super) fn metadata(
     raw: Option<Vec<(String, String)>>,
     limits: &Limits,
 ) -> Result<Metadata, IoError> {
     let mut pairs = raw.unwrap_or_default();
     sort_unique(&mut pairs, "metadata field")?;
-    let (mut application, mut marker, mut manifest, mut digests) =
-        (ApplicationFields::new(), None, None, None);
+    let (mut application, mut marker, mut manifest, mut digests, mut requires_grad) =
+        (ApplicationFields::new(), None, None, None, None);
 
     for (key, value) in pairs {
         limits.check_name(&key)?;
@@ -145,6 +172,7 @@ pub(super) fn metadata(
             PROFILE_KEY => marker = Some(value),
             MANIFEST_KEY => manifest = Some(value),
             DIGEST_KEY => digests = Some(value),
+            REQUIRES_GRAD_KEY => requires_grad = Some(value),
             _ => {
                 return Err(IoError::malformed(
                     "unknown reserved train_station. metadata field",
@@ -155,6 +183,9 @@ pub(super) fn metadata(
 
     let digests = digests
         .map(|text| parse_digests(&text, limits))
+        .transpose()?;
+    let requires_grad = requires_grad
+        .map(|text| requires_grad::parse(&text, limits))
         .transpose()?;
 
     let (profile, manifest) = match (marker, manifest) {
@@ -180,6 +211,7 @@ pub(super) fn metadata(
         profile,
         manifest,
         digests: digests.unwrap_or_default(),
+        requires_grad: requires_grad.unwrap_or_default(),
     })
 }
 
@@ -313,6 +345,7 @@ fn safetensors_entry(row: Row) -> Result<EntryMetadata, IoError> {
         encoding,
         range: row.range,
         digest: None,
+        requires_grad: false,
     })
 }
 
@@ -365,6 +398,7 @@ fn entry(row: Row, extended: Option<&Extended>, limits: &Limits) -> Result<Entry
         }),
         range: row.range,
         digest: None,
+        requires_grad: false,
     })
 }
 

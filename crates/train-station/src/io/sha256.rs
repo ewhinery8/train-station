@@ -1,11 +1,4 @@
-//! SHA-256 derived from FIPS 180-4, §§4.1.2, 4.2.2, 5 and 6.2.
-//!
-//! Arithmetic: both bodies consume 64 payload bytes and perform 64 rounds per block.
-//! Portable uses a 256-byte message schedule; SHA-NI uses a 64-byte vector ring,
-//! 32 SHA256RNDS2 instructions and 12 each of SHA256MSG1/SHA256MSG2 per block.
-//! Both read 256 constant bytes per block. Portable reads/writes the 32-byte chaining
-//! state per block; SHA-NI retains it in registers across a compression call's blocks.
-//! These are logical traffic counts, not measured DRAM traffic.
+//! SHA-256 as specified in FIPS 180-4, with a portable body and an x86-64 SHA-NI body.
 
 const INITIAL_STATE: [u32; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
@@ -22,12 +15,26 @@ const ROUND_CONSTANTS: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-/// Streaming SHA-256 of byte messages, with a 32-byte big-endian digest.
+/// Streaming SHA-256 hasher producing a 32-byte digest.
 ///
-/// Uses portable integer arithmetic by default. `try_new_sha_ni` explicitly selects
-/// SHA-NI when runtime detection permits it; default promotion awaits measurement.
-/// No allocation or helper threads are needed. As in FIPS 180-4, messages must
-/// contain fewer than 2^64 bits.
+/// Portable integer arithmetic is the default; [`Sha256::try_new_sha_ni`] opts in to the x86-64
+/// SHA extensions when the CPU has them. Both produce the same digest. Hashing allocates
+/// nothing and starts no threads. As in FIPS 180-4, a message must be shorter than 2^64 bits.
+///
+/// Archives use it for the digests recorded by
+/// [`ArchiveOptions::with_digests`](crate::io::ArchiveOptions::with_digests).
+///
+/// # Examples
+///
+/// ```
+/// use train_station::io::Sha256;
+///
+/// let mut hasher = Sha256::new();
+/// hasher.update(b"ab");
+/// hasher.update(b"c");
+/// assert_eq!(hasher.finalize(), Sha256::digest(b"abc"));
+/// assert_eq!(Sha256::digest(b"abc")[..4], [0xba, 0x78, 0x16, 0xbf]);
+/// ```
 #[derive(Clone, Debug)]
 pub struct Sha256 {
     state: [u32; 8],
@@ -38,14 +45,14 @@ pub struct Sha256 {
 }
 
 impl Sha256 {
-    /// Starts a stream using portable compression.
+    /// Starts a stream using portable arithmetic.
     #[inline]
     pub const fn new() -> Self {
         Self::new_portable()
     }
 
-    /// Selects SHA-NI once for this stream, if x86-64 `sha` and `sse4.1` are available.
-    /// Returns `None` on other targets or when either feature is unavailable.
+    /// Starts a stream that uses the x86-64 SHA extensions, or returns `None` on other targets
+    /// and on CPUs without the `sha` and `sse4.1` features.
     pub fn try_new_sha_ni() -> Option<Self> {
         #[cfg(target_arch = "x86_64")]
         if std::arch::is_x86_feature_detected!("sha")
@@ -60,7 +67,7 @@ impl Sha256 {
         None
     }
 
-    /// Forces portable compression even on hosts supporting SHA-NI.
+    /// Starts a stream using portable arithmetic even on hosts that support SHA-NI.
     #[inline]
     pub const fn new_portable() -> Self {
         Self {
@@ -72,14 +79,14 @@ impl Sha256 {
         }
     }
 
-    /// Hashes a complete byte message.
+    /// Hashes a complete message with portable arithmetic.
     pub fn digest(bytes: &[u8]) -> [u8; 32] {
         let mut hasher = Self::new();
         hasher.update(bytes);
         hasher.finalize()
     }
 
-    /// Appends bytes; empty updates leave the stream unchanged.
+    /// Appends bytes to the message.
     pub fn update(&mut self, mut bytes: &[u8]) {
         self.length_bytes = self.length_bytes.wrapping_add(bytes.len() as u64);
 
@@ -108,7 +115,7 @@ impl Sha256 {
         self.buffered = tail.len();
     }
 
-    /// Consumes this stream, applying SHA-256 padding exactly once.
+    /// Finishes the message and returns its digest.
     pub fn finalize(mut self) -> [u8; 32] {
         let length_bits = self.length_bytes.wrapping_mul(8).to_be_bytes();
         self.buffer[self.buffered] = 0x80;

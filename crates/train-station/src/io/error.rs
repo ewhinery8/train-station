@@ -1,15 +1,18 @@
-//! The persistence error type and its stable failure categories.
+//! The persistence error type and its failure categories.
 use std::{error::Error, fmt, io};
 
 use crate::TensorError;
 
-/// Stable persistence error category; resource limits differ from malformed input.
+/// Category of an [`IoError`]. Exceeding a resource limit is distinct from malformed input.
+///
+/// New categories may be added, so matches need a wildcard arm.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum IoErrorKind {
     /// An operating-system or reader/writer failure (open, read, write, seek).
     Io,
-    /// A Tensor-library failure while building or observing a tensor.
+    /// A [`TensorError`] while building or observing a tensor, such as a tensor that is not on
+    /// a host device.
     Tensor,
     /// The document or archive is not well formed or violates its format.
     MalformedData,
@@ -17,17 +20,19 @@ pub enum IoErrorKind {
     UnsupportedVersion,
     /// The dtype, codec or encoding is unknown or not registered.
     UnsupportedCodec,
-    /// The input is within the format but exceeds a configured resource limit.
+    /// The input is valid but exceeds a configured resource limit.
     Limit,
-    /// The data changed between passes, ended early or failed its digest check.
+    /// The source changed during a load, ended early or failed its digest check.
     Integrity,
     /// Replacing the destination file failed; the old file is kept.
     FileCommit,
-    /// The file was replaced but the durability sync could not be confirmed.
+    /// The file was replaced but the sync requested by
+    /// [`Durability::Sync`](crate::io::Durability::Sync) could not be confirmed.
     Durability,
 }
 
-/// Sendable, shareable persistence failure retaining underlying I/O or Tensor errors.
+/// Persistence failure that keeps its underlying I/O or tensor error as its
+/// [`source`](std::error::Error::source). It is `Send + Sync`.
 #[derive(Debug)]
 pub struct IoError {
     kind: IoErrorKind,
@@ -51,7 +56,8 @@ impl IoError {
         Self::new(IoErrorKind::MalformedData, message)
     }
 
-    /// Classifies an underlying I/O/Tensor/application failure without losing its source.
+    /// Classifies an underlying failure as `kind`, keeping it as the error's source. The message
+    /// is the source's display text.
     pub fn with_source(kind: IoErrorKind, source: impl Error + Send + Sync + 'static) -> Self {
         Self {
             kind,

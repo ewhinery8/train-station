@@ -1,5 +1,5 @@
-//! Archive reader: bounded header inspection with complete structural validation, then
-//! selected payload ranges decoded through the crate's codec load sessions.
+//! Archive reader: validates the whole header on open, then decodes only the selected payload
+//! ranges.
 mod metadata;
 mod options;
 
@@ -18,9 +18,38 @@ use crate::io::binary::read::metadata::{bind, metadata, resolve, rows};
 use crate::io::limits::limit;
 use crate::io::{CodecRegistration, IoError, IoErrorKind, Limits, LoadContext};
 
-/// An opened archive. Opening reads only the length prefix and the bounded header; every load
-/// seeks to and reads exactly the selected ranges. Neither a path nor a seekable reader implies
-/// an immutable file: each load rechecks the extent and every range read.
+/// An opened safetensors-framed archive (`safetensors.safe_open`).
+///
+/// Opening reads and validates only the header, so entry names, dtypes, shapes, declared digests
+/// and saved `requires_grad` flags are available without reading any payload. Loading seeks to and reads exactly the
+/// selected entries. Neither a path nor a seekable reader implies an immutable file: each load
+/// rechecks the archive's extent and every range it reads.
+///
+/// The format is specified in docs/file-formats.md in the repository.
+///
+/// # Examples
+///
+/// ```
+/// use train_station::io::{Archive, ArchiveOptions, Limits, LoadContext, save_archive};
+/// use train_station::{BuiltinCpuProvider, Runtime, Tensor};
+///
+/// let runtime = Runtime::builder().install(BuiltinCpuProvider)?.build()?;
+/// let weight = runtime.enter(|| Tensor::from_slice(&[1.0_f32, 2.0])?.requires_grad(true))?;
+/// let bias = runtime.enter(|| Tensor::from_slice(&[0.5_f32]))?;
+/// let path = std::env::temp_dir().join("train_station_archive_doc.safetensors");
+///
+/// save_archive(&path, &[("weight", &weight), ("bias", &bias)], &ArchiveOptions::default())?;
+/// let mut archive = Archive::open_file(&path, Limits::default())?;
+/// assert_eq!(archive.entries().len(), 2);
+/// assert!(archive.entry("weight").unwrap().requires_grad());
+///
+/// let loaded = archive.load(&["weight"], &LoadContext::new(&runtime))?;
+/// assert_eq!(loaded[0].0, "weight");
+/// assert_eq!(loaded[0].1.to_vec::<f32>()?, [1.0, 2.0]);
+/// assert!(loaded[0].1.tracks_grad() && loaded[0].1.is_leaf());
+/// std::fs::remove_file(&path)?;
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub struct Archive<R> {
     reader: R,
     payload_start: u64,
@@ -36,6 +65,14 @@ pub struct Archive<R> {
     /// Entry positions sorted by name.
     order: Vec<u32>,
     metadata: ArchiveMetadata,
+}
+
+fn not_differentiable(entry: &EntryMetadata) -> IoError {
+    IoError::malformed(format!(
+        "entry `{}` requires gradients but its dtype `{}` cannot",
+        entry.name,
+        entry.dtype_name()
+    ))
 }
 
 /// An early end of input after the extent was measured means the source changed or is cut.
@@ -55,13 +92,30 @@ fn truncation(error: IoError) -> IoError {
 }
 
 impl<R: Read + Seek> Archive<R> {
-    /// Opens with `limits` and default strictness.
+    /// Opens an archive from a seekable reader with `limits` and default strictness.
+    ///
+    /// # Errors
+    /// The errors of [`Archive::open_with`].
     pub fn open(reader: R, limits: Limits) -> Result<Self, IoError> {
         Self::open_with(reader, &ArchiveReadOptions::new(limits))
     }
 
-    /// Reads the archive starting at the reader's current position through its end, validating
-    /// the header, profile, ranges and digest declarations; no payload byte is read.
+    /// Opens an archive that runs from the reader's current position to its end, validating the
+    /// header, profile, payload ranges and digest declarations. No payload byte is read.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::Io`] if reading or seeking fails.
+    /// - [`IoErrorKind::MalformedData`] if the archive is shorter than its header length, the
+    ///   header is invalid, names repeat, ranges are inconsistent, profile metadata, digest or
+    ///   `requires_grad` declarations are inconsistent, a built-in entry that cannot require
+    ///   gradients is declared to, or the profile does not satisfy
+    ///   [`ArchiveReadOptions::require_profile`].
+    /// - [`IoErrorKind::UnsupportedVersion`] for a profile or manifest version this crate does
+    ///   not read.
+    /// - [`IoErrorKind::UnsupportedCodec`] for a safetensors dtype code that is not recognized.
+    /// - [`IoErrorKind::Limit`] if the archive exceeds the options' limits.
+    /// - [`IoErrorKind::Integrity`] if the reader ends earlier than the size measured when
+    ///   opening began.
     pub fn open_with(mut reader: R, options: &ArchiveReadOptions) -> Result<Self, IoError> {
         let limits = options.limits();
         let base = reader.stream_position()?;
@@ -156,7 +210,26 @@ impl<R: Read + Seek> Archive<R> {
         };
 
         archive.declare(parsed.digests)?;
+        archive.mark(&parsed.requires_grad)?;
         Ok(archive)
+    }
+
+    /// Attaches the `requires_grad` declarations; each must name an entry whose dtype, when the
+    /// header alone determines it, can require gradients.
+    fn mark(&mut self, names: &[String]) -> Result<(), IoError> {
+        for name in names {
+            let position = self.position(name).ok_or_else(|| {
+                IoError::malformed("requires_grad declared for a tensor that does not exist")
+            })?;
+
+            let entry = &mut self.entries[position];
+            if entry.differentiable() == Some(false) {
+                return Err(not_differentiable(entry));
+            }
+            entry.requires_grad = true;
+        }
+
+        Ok(())
     }
 
     /// Attaches structurally validated digest declarations; each must name an entry.
@@ -173,19 +246,19 @@ impl<R: Read + Seek> Archive<R> {
         Ok(())
     }
 
-    /// Entries in payload order.
+    /// The entries in payload order.
     #[inline]
     pub fn entries(&self) -> &[EntryMetadata] {
         &self.entries
     }
 
     #[inline]
-    /// Archive metadata available without reading payloads.
+    /// The archive-level metadata: profile, application fields and declared digests.
     pub const fn metadata(&self) -> &ArchiveMetadata {
         &self.metadata
     }
 
-    /// Looks up an entry by its exact name without reading its payload.
+    /// Looks up an entry by its exact name. No payload is read.
     pub fn entry(&self, name: &str) -> Option<&EntryMetadata> {
         self.position(name).map(|position| &self.entries[position])
     }
@@ -197,9 +270,29 @@ impl<R: Read + Seek> Archive<R> {
             .map(|position| self.order[position] as usize)
     }
 
-    /// Loads exactly `names`, in that order. Repeated or missing names fail before any read or
-    /// allocation, the aggregate decoded budget is checked before the first payload byte, and
-    /// the batch is returned only if every Tensor is complete and every declared digest holds.
+    /// Loads the entries named in `names`, in that order, and returns each with its name
+    /// (`safetensors.safe_open` followed by `get_tensor`).
+    ///
+    /// Each entry is a fresh leaf with no gradient. An entry saved while it required gradients
+    /// loads requiring them unless `context` opts out with
+    /// [`LoadContext::with_restore_requires_grad`].
+    ///
+    /// Selection errors and the aggregate size limits are checked before any payload is read. The
+    /// entries are returned only if every tensor loads completely and every declared digest
+    /// matches.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::MalformedData`] if a name is missing from the archive or repeated, a
+    ///   payload is not a valid encoding, or a selected custom-dtype entry is declared to require
+    ///   gradients but its dtype cannot.
+    /// - [`IoErrorKind::UnsupportedCodec`] if an entry's dtype or codec is unsupported or not
+    ///   registered in `context`; [`IoErrorKind::UnsupportedVersion`] if its codec version is.
+    /// - [`IoErrorKind::Limit`] if the selection or an extent exceeds the open or context limits.
+    /// - [`IoErrorKind::Integrity`] if a digest does not match, a required digest is missing, or
+    ///   the archive was truncated or changed since it was opened.
+    /// - [`IoErrorKind::Io`] if reading or seeking fails.
+    /// - [`IoErrorKind::Tensor`] if a tensor cannot be built, or a saved `requires_grad` cannot be
+    ///   restored because the runtime's catalog has no gradient support.
     pub fn load(
         &mut self,
         names: &[&str],
@@ -225,6 +318,9 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     /// Loads and verifies every entry, in payload order.
+    ///
+    /// # Errors
+    /// The errors of [`Archive::load`], except that no name can be missing or repeated.
     pub fn load_all(
         &mut self,
         context: &LoadContext<'_>,
@@ -285,6 +381,7 @@ impl<R: Read + Seek> Archive<R> {
                 ));
             }
 
+            let tensor = context.restore(tensor, entry.requires_grad)?;
             loaded.push((entry.name.to_string(), tensor));
         }
 
@@ -303,6 +400,10 @@ impl<R: Read + Seek> Archive<R> {
         for &index in selected {
             let entry = &self.entries[index];
             let registration = resolve(context.registry(), entry)?;
+
+            if entry.requires_grad && !registration.dtype().caps().is_differentiable() {
+                return Err(not_differentiable(entry));
+            }
 
             if self.require_digests && entry.digest.is_none() {
                 return Err(IoError::new(
@@ -329,7 +430,11 @@ impl<R: Read + Seek> Archive<R> {
 }
 
 impl Archive<File> {
-    /// Opens a file; the file handle is the reader.
+    /// Opens the archive file at `path` with `limits` and default strictness.
+    ///
+    /// # Errors
+    /// The errors of [`Archive::open`]; a file that cannot be opened is
+    /// [`IoErrorKind::Io`].
     pub fn open_file(path: impl AsRef<Path>, limits: Limits) -> Result<Self, IoError> {
         Self::open(File::open(path)?, limits)
     }

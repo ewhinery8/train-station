@@ -1,5 +1,5 @@
 //! Profile marker, extended-entry manifest, digest declarations and application fields.
-//! The schema is documented in `docs/binary-v1.md`.
+//! The format is specified in docs/file-formats.md in the repository.
 use std::io::Read;
 
 use crate::io::json::lexer::Lexer;
@@ -14,7 +14,7 @@ pub(in crate::io) const DIGEST_KEY: &str = "train_station.sha256";
 pub(in crate::io) const PROFILE_VERSION: &str = "1";
 pub(in crate::io) const MANIFEST_VERSION: u64 = 1;
 
-/// Wire profile of an archive.
+/// Wire profile of an archive: plain safetensors or safetensors plus Train Station metadata.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum ArchiveProfile {
@@ -27,15 +27,16 @@ pub enum ArchiveProfile {
     TrainStationV1,
 }
 
-/// A reader's expectation of the archive profile; the default accepts both.
+/// The archive profile a reader requires; the default accepts both.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub enum ProfileRequirement {
     #[default]
     /// Accepts either archive profile.
     Any,
-    /// Reject archives carrying the Train Station profile marker.
+    /// Accepts only plain safetensors, rejecting archives with the Train Station profile marker.
     Portable,
-    /// Reject archives without the marker (plain safetensors, or metadata stripped).
+    /// Accepts only archives with the profile marker, rejecting plain safetensors and archives
+    /// whose metadata was stripped.
     TrainStationV1,
 }
 
@@ -52,8 +53,8 @@ impl ProfileRequirement {
     }
 }
 
-/// Bounded application string fields, kept sorted by key. The `train_station.` namespace is
-/// reserved for profile, manifest and integrity fields and is rejected here.
+/// Application string fields of an archive header, kept sorted by key. The `train_station.`
+/// prefix is reserved for profile, manifest and digest fields; keys using it are rejected.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ApplicationFields {
     fields: Vec<(String, String)>,
@@ -66,7 +67,10 @@ impl ApplicationFields {
         Self { fields: Vec::new() }
     }
 
-    /// Sets `key`, returning the previous value. Reserved names are an error.
+    /// Sets field `key` to `value` and returns the previous value, if any.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::MalformedData`] if `key` starts with the reserved `train_station.` prefix.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -229,7 +233,10 @@ pub(super) fn parse_digests(
         .collect()
 }
 
-fn bounded_name<R: Read>(lexer: &mut Lexer<R>, maximum: usize) -> Result<String, IoError> {
+pub(super) fn bounded_name<R: Read>(
+    lexer: &mut Lexer<R>,
+    maximum: usize,
+) -> Result<String, IoError> {
     lexer.string(maximum).map_err(|error| {
         if error.kind() == IoErrorKind::Limit && error.to_string() == "decoded token exceeds policy"
         {
@@ -240,7 +247,7 @@ fn bounded_name<R: Read>(lexer: &mut Lexer<R>, maximum: usize) -> Result<String,
     })
 }
 
-fn parse_text<T>(
+pub(super) fn parse_text<T>(
     text: &str,
     policy: (&str, &Limits),
     parse: impl FnOnce(&mut Lexer<&[u8]>) -> Result<T, IoError>,
@@ -494,7 +501,7 @@ pub(super) fn parse_manifest(text: &str, limits: &Limits) -> Result<Vec<Extended
         .collect()
 }
 
-fn json_string(out: &mut String, text: &str) {
+pub(super) fn json_string(out: &mut String, text: &str) {
     let mut bytes = Vec::new();
     crate::io::json::format::write_string(&mut bytes, text).expect("writing to a Vec cannot fail");
     out.push_str(std::str::from_utf8(&bytes).expect("escaped JSON is UTF-8"));

@@ -10,7 +10,8 @@ use train_station::Tensor;
 use train_station::io::{ApplicationFields, save_archive};
 
 use crate::checkpoint::{
-    check_entries, expect_field, load_entries, open_archive, parsed_steps, write_options,
+    check_entries, check_trainable, expect_field, load_entries, open_archive, parsed_steps,
+    write_options,
 };
 use crate::error::ExampleError;
 use crate::store::Parameters;
@@ -72,8 +73,10 @@ pub fn save_model(
     Ok(())
 }
 
-/// Validates `path` against `manifest`, the store's names and shapes, and the `extras`
-/// `(name, shape)` list; then replaces the store's values and returns the extras in order.
+/// Validates `path` against `manifest`, the store's names and shapes, the `extras`
+/// `(name, shape)` list, and that every parameter was saved requiring gradients; then replaces
+/// the store's values and returns the extras in order. Parameters come back as new trainable
+/// leaves; buffers and extras load as they were saved.
 pub fn load_model(
     path: &Path,
     manifest: &Manifest,
@@ -91,7 +94,8 @@ pub fn load_model(
     }
 
     check_entries(&archive, &expected)?;
-    let mut loaded = load_entries(&mut archive, &expected)?;
+    check_trainable(&archive, store.names())?;
+    let mut loaded = load_entries(&mut archive, &expected, true)?;
     let extra_tensors = loaded.split_off(loaded.len() - extras.len());
     store.assign(loaded)?;
 

@@ -1,12 +1,13 @@
 """PyTorch twin of the `save_and_load_models` example: keep a trained model, then resume it.
 
 Trains a CNN (convolution, batch norm with running statistics, max pool, linear head) with AdamW;
-saves an inference artifact (`state_dict`: parameters and buffers) and a training checkpoint (adds
+saves an inference artifact (`state_dict`: parameters and buffers, whose parameters load back
+trainable) and a training checkpoint (adds
 optimizer state, gradients, the generator state and counters); resumes bit for bit; and shows a
 damaged checkpoint refused before anything changes.
 
 Rust program: crates/train-station-examples/src/bin/models_and_training/save_and_load_models.rs
-Guide:        docs/tutorials/models_and_training/save_and_load_models.md
+Guide:        docs/training.md#models-and-checkpoints
 Run:          .venv/bin/python \
                 crates/train-station-examples/pytorch/models_and_training/save_and_load_models.py \
                 [--output DIR]   (default: <temp>/train-station-examples/save_and_load_models/pytorch)
@@ -26,6 +27,9 @@ Train Station vs PyTorch in this example:
     SHA-256 digest, and `check_checkpoint` validates them before the live run changes.
   * `load_state_dict(strict=True)` checks names and shapes but copies with a cast, so an F64 weight
     loads into an F32 parameter without error; the dtype check is explicit here.
+  * `requires_grad` is saved by both. `state_dict()` detaches by default, so the inference artifact
+    uses `state_dict(keep_vars=True)` to keep it, as Train Station's archive does for its
+    parameter Tensors.
   * AdamW's step counts live in `optimizer.state_dict()` as one tensor per parameter and the
     random key is `Generator.get_state()`, an opaque byte tensor; Train Station keeps both as
     integers in the manifest. Batch norm adds a third buffer, `num_batches_tracked`.
@@ -264,8 +268,20 @@ def step_2_inference(report: Report, directory: Path, run: Run) -> None:
     report.say("step 2: inference artifact")
 
     path = directory / "inference.pt"
-    torch.save(run.model.state_dict(), path)
+    # keep_vars=True saves the parameters themselves, so requires_grad is kept; the default
+    # state_dict() detaches them and the file would hold plain values only.
+    torch.save(run.model.state_dict(keep_vars=True), path)
     report.say(f"inference.pt: {path.stat().st_size} bytes")
+
+    loaded = torch.load(path, weights_only=True)
+    trainable = sum(tensor.requires_grad for tensor in loaded.values())
+    report.say(
+        f"loaded with requires_grad restored: {trainable} of {len(loaded)} Tensors (the parameters)"
+    )
+    ensure(
+        trainable == len(list(run.model.parameters())),
+        "every parameter, and nothing else, loads trainable",
+    )
 
     served = Run(seed=0)  # new objects with other values; strict=True checks names and shapes
     served.model.load_state_dict(torch.load(path, weights_only=True))

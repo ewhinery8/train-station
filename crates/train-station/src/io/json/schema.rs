@@ -14,8 +14,16 @@ pub(in crate::io) const ENCODING_VALUES: &str = "values";
 pub(in crate::io) const ENCODING_HEX: &str = "hex";
 pub(in crate::io) const BITS_PREFIX: &str = "bits:";
 
-pub(in crate::io) const ROOT_FIELDS: [&str; 8] = [
-    "format", "version", "dtype", "shape", "encoding", "codec", "data", "metadata",
+pub(in crate::io) const ROOT_FIELDS: [&str; 9] = [
+    "format",
+    "version",
+    "dtype",
+    "shape",
+    "encoding",
+    "codec",
+    "data",
+    "metadata",
+    "requires_grad",
 ];
 pub(in crate::io) const REQUIRED_ROOT: u32 = 0b0101_1111;
 pub(in crate::io) const FORMAT_FIELD: usize = 0;
@@ -26,6 +34,7 @@ pub(in crate::io) const ENCODING_FIELD: usize = 4;
 pub(in crate::io) const CODEC_FIELD: usize = 5;
 pub(in crate::io) const DATA_FIELD: usize = 6;
 pub(in crate::io) const METADATA_FIELD: usize = 7;
+pub(in crate::io) const REQUIRES_GRAD_FIELD: usize = 8;
 pub(in crate::io) const DTYPE_OBJECT_FIELDS: [&str; 2] = ["name", "version"];
 pub(in crate::io) const CODEC_OBJECT_FIELDS: [&str; 3] = ["name", "version", "wire_width"];
 pub(in crate::io) const METADATA_FIELDS: [&str; 4] = ["name", "tags", "source", "application"];

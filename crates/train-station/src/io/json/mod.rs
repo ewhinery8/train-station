@@ -1,4 +1,5 @@
-//! Version-1 JSON Tensor persistence. The schema is documented in `docs/json-v1.md`.
+//! Version-1 JSON tensor persistence. The format is specified in docs/file-formats.md in the
+//! repository.
 mod emit;
 pub(in crate::io) mod format;
 mod header;

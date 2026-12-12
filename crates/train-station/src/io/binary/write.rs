@@ -1,5 +1,5 @@
-//! Archive writer: validate and plan the whole batch (no destination byte yet), then stream
-//! the header and each payload through the crate's codecs in bounded chunks.
+//! Archive writer: validates the whole batch before any byte is written, then streams the
+//! header and each payload through the codecs in bounded chunks.
 use std::io::{BufWriter, Cursor, Seek, SeekFrom, Write};
 use std::path::Path;
 
@@ -21,8 +21,15 @@ use super::profile::{
     PROFILE_VERSION, emit_manifest,
 };
 
-/// Writer settings; defaults write the Train Station v1 profile with built-in codecs and no
-/// digests. Every setting is validated before the first byte is written.
+/// Settings for writing an archive: limits, codec registry, durability, profile, digests and
+/// application fields.
+///
+/// Every entry that requires gradients is recorded in `__metadata__`, in either profile, so it
+/// loads requiring them; save [`Tensor::detach`] to write plain data.
+///
+/// The defaults write the [`ArchiveProfile::TrainStationV1`] profile with the built-in codecs,
+/// default limits, [`Durability::Flush`], no digests and no application fields. Every setting is
+/// checked before the first byte is written.
 #[derive(Clone, Debug)]
 pub struct ArchiveOptions<'a> {
     write: WriteOptions,
@@ -40,7 +47,7 @@ impl Default for ArchiveOptions<'static> {
 }
 
 impl<'a> ArchiveOptions<'a> {
-    /// Options using `registry` to resolve each saved dtype's explicit codec.
+    /// The default options with `registry` in place of the built-in codec registry.
     pub fn new(registry: &'a CodecRegistry) -> Self {
         Self {
             write: WriteOptions::default(),
@@ -52,7 +59,8 @@ impl<'a> ArchiveOptions<'a> {
         }
     }
 
-    /// Bounds rank, extents, conversion staging, header and entry count.
+    /// Sets the limits applied while writing: rank, extent, conversion staging, header size and
+    /// entry count.
     #[inline]
     pub const fn with_write_options(mut self, write: WriteOptions) -> Self {
         self.write = write;
@@ -60,13 +68,14 @@ impl<'a> ArchiveOptions<'a> {
     }
 
     #[inline]
-    /// Selects the explicit registry used to encode each tensor.
+    /// Selects the codec registry used to encode each tensor's dtype.
     pub const fn with_registry(mut self, registry: &'a CodecRegistry) -> Self {
         self.registry = registry;
         self
     }
 
-    /// Used by `save_archive` and `save_binary` only.
+    /// Sets the durability of [`save_archive`] and
+    /// [`TensorIo::save_binary`](crate::io::TensorIo::save_binary); other writers ignore it.
     #[inline]
     pub const fn with_durability(mut self, durability: Durability) -> Self {
         self.durability = durability;
@@ -74,20 +83,21 @@ impl<'a> ArchiveOptions<'a> {
     }
 
     #[inline]
-    /// Selects plain safetensors or the Train Station v1 profile.
+    /// Selects plain safetensors ([`ArchiveProfile::Portable`]) or the Train Station v1
+    /// profile. Portable archives hold only dtypes that have a safetensors code.
     pub const fn with_profile(mut self, profile: ArchiveProfile) -> Self {
         self.profile = profile;
         self
     }
 
-    /// Records a SHA-256 digest of every entry's canonical wire bytes.
+    /// Records a SHA-256 digest of every entry's encoded bytes, which readers verify on load.
     #[inline]
     pub const fn with_digests(mut self, digests: bool) -> Self {
         self.digests = digests;
         self
     }
 
-    /// Application string fields written to `__metadata__` beside the reserved fields.
+    /// Sets the application string fields written to the archive's `__metadata__` header member.
     #[inline]
     pub fn with_application(mut self, application: ApplicationFields) -> Self {
         self.application = application;
@@ -95,43 +105,43 @@ impl<'a> ArchiveOptions<'a> {
     }
 
     #[inline]
-    /// Resource policy applied before writing the archive.
+    /// The write limits.
     pub const fn write_options(&self) -> WriteOptions {
         self.write
     }
 
     #[inline]
-    /// Registry used to resolve the saved tensors' codecs.
+    /// The codec registry.
     pub const fn registry(&self) -> &'a CodecRegistry {
         self.registry
     }
 
     #[inline]
-    /// Durability requested for atomic file saves.
+    /// The durability used by file saves.
     pub const fn durability(&self) -> Durability {
         self.durability
     }
 
     #[inline]
-    /// Wire profile selected for the archive.
+    /// The archive profile.
     pub const fn profile(&self) -> ArchiveProfile {
         self.profile
     }
 
     #[inline]
-    /// Whether to record a digest of every entry's canonical wire bytes.
+    /// Whether digests are recorded.
     pub const fn digests(&self) -> bool {
         self.digests
     }
 
     #[inline]
-    /// Application string fields written beside reserved archive metadata.
+    /// The application fields.
     pub const fn application(&self) -> &ApplicationFields {
         &self.application
     }
 }
 
-/// One validated entry: the borrowed tensor is the immutable snapshot (see `docs/binary-v1.md`).
+/// One validated entry: the borrowed tensor is the immutable snapshot of the batch.
 struct Entry<'t, 'r> {
     name: &'t str,
     tensor: &'t Tensor,
@@ -139,6 +149,7 @@ struct Entry<'t, 'r> {
     /// `None`: opaque `U8` entry described by the manifest.
     code: Option<SafetensorsDtype>,
     wire_bytes: usize,
+    requires_grad: bool,
 }
 
 impl Entry<'_, '_> {
@@ -237,6 +248,7 @@ fn entry<'t, 'r>(
         registration,
         code,
         wire_bytes,
+        requires_grad: crate::io::json::write::requires_grad(tensor),
     })
 }
 
@@ -417,6 +429,14 @@ fn fields(
         });
     }
 
+    fields.extend(super::requires_grad::field(
+        entries
+            .iter()
+            .filter(|entry| entry.requires_grad)
+            .map(|entry| entry.name)
+            .collect(),
+    ));
+
     if options.digests() {
         let mut names: Vec<String> = entries.iter().map(|entry| entry.name.to_owned()).collect();
         names.sort();
@@ -451,9 +471,23 @@ fn slot_per_entry(entries: &[Entry<'_, '_>], fields: &[Field], slots: &[usize]) 
         .collect()
 }
 
-/// Streams the archive into `writer` in bounded chunks. A failed generic writer may hold a
-/// partial archive; use [`save_archive`] for all-or-nothing file replacement. With digests the
-/// payload is traversed twice (hash, then write).
+/// Writes the named tensors to `writer` as a safetensors-framed archive
+/// (`safetensors.torch.save`). The names of tensors that require gradients are recorded so they
+/// load requiring them (`torch.save`).
+///
+/// The archive is validated in full before the first byte is written. A writer that fails
+/// midway may hold a partial archive; use [`save_archive`] for all-or-nothing file replacement.
+/// With digests the payload is traversed twice.
+///
+/// # Errors
+/// - [`IoErrorKind::MalformedData`] if an entry name is repeated or is `__metadata__`.
+/// - [`IoErrorKind::Tensor`] if a tensor is not on a host device or cannot be realized.
+/// - [`IoErrorKind::UnsupportedCodec`] if the registry has no codec for a dtype or does not
+///   bind the built-in codec, the profile is [`ArchiveProfile::Portable`] and a dtype has no
+///   safetensors code, or a custom dtype name collides with a built-in spelling.
+/// - [`IoErrorKind::Limit`] if the entry count, a name, a rank, an extent, the header or the
+///   archive size exceeds the write limits.
+/// - [`IoErrorKind::Io`] if `writer` fails.
 pub fn write_archive<W: Write>(
     writer: W,
     entries: &[(&str, &Tensor)],
@@ -467,9 +501,17 @@ pub fn write_archive<W: Write>(
     Ok(())
 }
 
-/// Atomically replaces `path`: a failure before the replacement keeps the old file and removes
-/// the temporary; `IoErrorKind::Durability` means committed but unconfirmed. With digests the
-/// payload is traversed once and the digest fields are patched before publication.
+/// Atomically replaces the file at `path` with an archive of the named tensors
+/// (`safetensors.torch.save_file`).
+///
+/// A failure before the replacement keeps the old file and removes the temporary file.
+///
+/// # Errors
+/// The errors of [`write_archive`], where [`IoErrorKind::Io`] also covers failing to create the
+/// temporary file, and:
+/// - [`IoErrorKind::FileCommit`] if replacing the destination failed; the old file is kept.
+/// - [`IoErrorKind::Durability`] if the file was replaced but the sync requested by
+///   [`Durability::Sync`] could not be confirmed.
 pub fn save_archive(
     path: impl AsRef<Path>,
     entries: &[(&str, &Tensor)],

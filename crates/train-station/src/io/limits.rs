@@ -1,31 +1,38 @@
-//! Resource limits for decoding and the checked extent of one decoded tensor.
+//! Resource limits for reading and writing, and the checked extent of one tensor.
 use crate::io::{IoError, IoErrorKind};
 use crate::{Dtype, Layout};
 
-/// Finite policy bounds. Defaults are estimates, explicitly adjustable by applications.
+/// The bounds of a [`Limits`] policy. Every boundary is inclusive.
+///
+/// The defaults are conservative estimates, not format limits; applications that read untrusted
+/// data should set their own. Defaults: `rank` 64, `entries` 4096, `name_bytes` 4096,
+/// `metadata_bytes` 16 MiB, `tensor_bytes` 256 MiB, `selected_bytes` 256 MiB, `encoded_bytes`
+/// 1 GiB, `chunk_bytes` 64 KiB, `depth` 64.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct LimitsSpec {
     /// Maximum axes per tensor.
     pub rank: usize,
-    /// Maximum manifest/archive entries (including unselected entries).
+    /// Maximum entries per document or archive, including entries that are not selected.
     pub entries: usize,
-    /// Maximum decoded UTF-8 bytes per entry name; binary headers also bound metadata keys.
-    /// Binary loads apply this to the whole header, including unselected entries.
+    /// Maximum decoded UTF-8 bytes per name. Binary archives also apply it to metadata keys and,
+    /// on load, to every name in the header, including entries that are not selected.
     pub name_bytes: usize,
-    /// Maximum total decoded metadata/header/index bytes per document or archive.
+    /// Maximum total decoded metadata and header bytes per document or archive.
     pub metadata_bytes: usize,
-    /// Maximum native address extent per decoded tensor, including dtype stride padding.
+    /// Maximum native address extent in bytes per tensor, including dtype stride padding.
     pub tensor_bytes: usize,
-    /// Maximum sum of selected decoded native address extents per load session.
-    /// Pool class/VM backing charges remain independently bounded by MemoryPolicy.
+    /// Maximum sum of the native address extents of the tensors loaded in one session. Memory
+    /// pool charges are bounded separately by the runtime's memory policy.
     pub selected_bytes: usize,
-    /// Maximum complete encoded document/archive extent, not bytes reread across passes.
+    /// Maximum encoded size of a whole document or archive. Bytes reread by a second pass are
+    /// not counted again.
     pub encoded_bytes: usize,
-    /// Maximum simultaneous wire and typed conversion storage in bytes, excluding tensors.
+    /// Maximum bytes of wire and typed conversion staging held at once, excluding the tensors
+    /// themselves.
     pub chunk_bytes: usize,
-    /// Maximum document nesting depth, including application metadata containers.
-    /// Binary headers count the root as one, metadata objects as two and tensor arrays as
-    /// three; JSON encoded inside metadata strings does not add header depth.
+    /// Maximum nesting depth, including application metadata containers. A binary header counts
+    /// its root as one, metadata objects as two and tensor arrays as three; JSON text inside a
+    /// metadata string adds no depth.
     pub depth: usize,
 }
 
@@ -45,14 +52,18 @@ impl Default for LimitsSpec {
     }
 }
 
-/// Checked immutable resource policy; intersect reader and later load policies.
+/// A validated, immutable resource policy. [`Limits::intersection`] combines a reader's policy
+/// with a load context's, keeping the tighter bound of each.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Limits {
     spec: LimitsSpec,
 }
 
 impl Limits {
-    /// Checks conversion capacity and arithmetic-addressable byte bounds.
+    /// Validates `spec` and wraps it.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::Limit`] if `chunk_bytes` is zero or any byte limit exceeds `isize::MAX`.
     pub fn try_new(spec: LimitsSpec) -> Result<Self, IoError> {
         if spec.chunk_bytes == 0
             || [
@@ -73,7 +84,7 @@ impl Limits {
     }
 
     #[inline]
-    /// Checked bounds of this immutable resource policy.
+    /// The bounds of this policy.
     pub const fn spec(&self) -> LimitsSpec {
         self.spec
     }
@@ -84,7 +95,7 @@ impl Limits {
         self.spec.chunk_bytes.min(64 << 10)
     }
 
-    /// Retains the tighter bound for every reader/load policy dimension.
+    /// Returns the policy that keeps the tighter bound of each field.
     pub fn intersection(self, other: Self) -> Self {
         let left = self.spec;
         let right = other.spec;
@@ -104,7 +115,11 @@ impl Limits {
         }
     }
 
-    /// Checks complete encoded bytes, metadata bytes and entry count against policy.
+    /// Checks a document's encoded size, metadata size and entry count against the limits;
+    /// `metadata` is `(metadata_bytes, entries)`.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::Limit`] if any of them exceeds its limit.
     pub fn check_document(
         &self,
         encoded_bytes: usize,
@@ -121,7 +136,10 @@ impl Limits {
         Ok(())
     }
 
-    /// Rejects a decoded UTF-8 name longer than the name-byte limit.
+    /// Checks a decoded name against `name_bytes`.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::Limit`] if the name is longer than `name_bytes`.
     pub fn check_name(&self, name: &str) -> Result<(), IoError> {
         if name.len() > self.spec.name_bytes {
             return Err(limit("decoded name exceeds policy"));
@@ -129,7 +147,10 @@ impl Limits {
         Ok(())
     }
 
-    /// Rejects document nesting above the depth limit.
+    /// Checks a nesting depth against `depth`.
+    ///
+    /// # Errors
+    /// [`IoErrorKind::Limit`] if `depth` is above the limit.
     pub fn check_depth(&self, depth: usize) -> Result<(), IoError> {
         if depth > self.spec.depth {
             return Err(limit("document nesting exceeds policy"));
@@ -137,7 +158,11 @@ impl Limits {
         Ok(())
     }
 
-    /// Checks overflow and a payload range against its admitted complete archive extent.
+    /// Checks that the payload range `(offset, bytes)` lies within an archive of `extent` bytes.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::Limit`] if `extent` exceeds `encoded_bytes`.
+    /// - [`IoErrorKind::MalformedData`] if the range overflows or ends beyond `extent`.
     pub fn check_range(
         &self,
         (offset, bytes): (usize, usize),
@@ -150,7 +175,13 @@ impl Limits {
         Ok(())
     }
 
-    /// Checks shape, native extent and wire extent against rank and per-tensor limits.
+    /// Computes the element count and byte extents of a tensor of `shape` with the given dtype
+    /// and codec wire width, and checks them against the limits.
+    ///
+    /// # Errors
+    /// - [`IoErrorKind::Limit`] if the rank exceeds `rank`, the wire width is zero, the native
+    ///   extent exceeds `tensor_bytes` or the wire extent exceeds `encoded_bytes`.
+    /// - [`IoErrorKind::Tensor`] if the shape's extent overflows.
     pub fn tensor_extent(
         &self,
         shape: &[usize],
@@ -183,7 +214,8 @@ impl Limits {
     }
 }
 
-/// Checked logical count and native/wire byte extents, cached after shape binding.
+/// The element count and the native and wire byte extents of one tensor, as computed by
+/// [`Limits::tensor_extent`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct TensorExtent {
     elements: usize,
@@ -193,7 +225,7 @@ pub struct TensorExtent {
 
 impl TensorExtent {
     #[inline]
-    /// Logical element count established during shape binding.
+    /// Number of elements.
     pub const fn elements(self) -> usize {
         self.elements
     }
@@ -205,7 +237,7 @@ impl TensorExtent {
     }
 
     #[inline]
-    /// Canonical wire payload extent in bytes.
+    /// Size of the encoded payload in bytes.
     pub const fn wire_bytes(self) -> usize {
         self.wire_bytes
     }

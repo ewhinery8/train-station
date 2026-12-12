@@ -1,13 +1,13 @@
-"""Hand-written, stdlib-only safetensors reader/writer used as an independent oracle for step 101.
+"""Hand-written, stdlib-only safetensors reader/writer used as an independent oracle.
 
 This is NOT the upstream safetensors reader. It is written from the published format text
 (https://github.com/huggingface/safetensors#format, audited against safetensors 0.8.0
-`safetensors/src/tensor.rs`) and the Train Station v1 profile in crates/train-station/docs/
-binary-v1.md. It shares no code with the Rust crate.
+`safetensors/src/tensor.rs`) and the Train Station v1 profile in docs/file-formats.md. It shares
+no code with the Rust crate.
 
-Preserved from the step-101 oracle introduced in commit 268a72a2.
-
-  python3 -I spec_oracle.py write DIR   write the permanent fixtures
+  python3 -I spec_oracle.py write DIR   write the permanent fixtures (the two *-requires-grad
+                                        files are committed under fixtures/binary/v1-requires-grad/,
+                                        the rest under fixtures/binary/v1/)
   python3 -I spec_oracle.py read FILE   strictly parse FILE, print JSON, exit 1 if invalid
 """
 
@@ -71,6 +71,8 @@ WIDTH = dict(
     u128=16,
     c128=16,
 )
+# logical dtypes that can require gradients (real floating and complex)
+DIFFERENTIABLE = {"f16", "bf16", "f32", "f64", "c64", "c128"}
 
 
 class Invalid(Exception):
@@ -153,6 +155,7 @@ def interpret(header: dict, metadata: dict | None, payload: bytes) -> dict:
     marker = metadata.pop("train_station.profile", None)
     manifest_text = metadata.pop("train_station.manifest", None)
     digest_text = metadata.pop("train_station.sha256", None)
+    requires_grad_text = metadata.pop("train_station.requires_grad", None)
     reserved = [k for k in metadata if k.startswith("train_station.")]
     if reserved:
         raise Invalid("unknown reserved field %r" % reserved)
@@ -171,6 +174,13 @@ def interpret(header: dict, metadata: dict | None, payload: bytes) -> dict:
     digests = (
         json.loads(digest_text, object_pairs_hook=unique_pairs) if digest_text is not None else {}
     )
+    requires_grad = []
+    if requires_grad_text is not None:
+        requires_grad = json.loads(requires_grad_text, object_pairs_hook=unique_pairs)
+        if not isinstance(requires_grad, list) or not all(isinstance(n, str) for n in requires_grad):
+            raise Invalid("requires_grad is not an array of names")
+        if len(set(requires_grad)) != len(requires_grad):
+            raise Invalid("repeated requires_grad name")
     entries = {}
     for name, info in sorted(header.items()):
         begin, end = info["data_offsets"]
@@ -196,6 +206,11 @@ def interpret(header: dict, metadata: dict | None, payload: bytes) -> dict:
         else:
             code = next(k for k, v in LOGICAL.items() if v == info["dtype"])
             entry.update(logical_dtype=code, logical_shape=info["shape"], extended=False)
+        entry["requires_grad"] = name in requires_grad
+        # A custom dtype's capability is known only to its registered codec, not to this oracle.
+        known = entry["logical_dtype"] in WIDTH
+        if entry["requires_grad"] and known and entry["logical_dtype"] not in DIFFERENTIABLE:
+            raise Invalid("%r requires gradients but its dtype cannot" % name)
         if name in digests:
             if hashlib.sha256(wire).hexdigest() != digests[name]:
                 raise Invalid("digest mismatch for %r" % name)
@@ -203,8 +218,9 @@ def interpret(header: dict, metadata: dict | None, payload: bytes) -> dict:
         entries[name] = entry
     unknown = set(manifest) - set(header)
     unknown |= set(digests) - set(header)
+    unknown |= set(requires_grad) - set(header)
     if unknown:
-        raise Invalid("orphan manifest or digest names %r" % sorted(unknown))
+        raise Invalid("orphan manifest, digest or requires_grad names %r" % sorted(unknown))
     return {
         "profile": "train_station_v1" if marker is not None else "portable",
         "application": dict(sorted(metadata.items())),
@@ -351,6 +367,26 @@ def write_all(directory: str) -> None:
     )
 
     save("empty-archive.safetensors", struct.pack("<Q", 8) + b"{}      ")
+
+    # requires_grad lists names in any order; the reader must not care.
+    table = dict(VALUES, **WIDE)
+    entries, manifest = build(["f32", "c128", "i64", "scalar"], table)
+    metadata = {
+        "train_station.profile": "1",
+        "train_station.manifest": json.dumps({"version": 1, "entries": manifest}),
+        "train_station.requires_grad": json.dumps(["scalar", "f32", "c128"]),
+    }
+    save(
+        "v1-requires-grad.safetensors",
+        assemble(encode_header(entries, metadata), b"".join(e[3] for e in entries)),
+    )
+
+    entries, _ = build(["f32", "bf16", "i32"], VALUES)
+    metadata = {"note": "portable", "train_station.requires_grad": json.dumps(["bf16", "f32"])}
+    save(
+        "portable-requires-grad.safetensors",
+        assemble(encode_header(entries, metadata), b"".join(e[3] for e in entries)),
+    )
 
 
 def main(argv: list[str]) -> int:

@@ -16,7 +16,8 @@ pub(in crate::io) const LENGTH_BYTES: usize = 8;
 /// Header member holding the free-form string-to-string map.
 pub(in crate::io) const METADATA_KEY: &str = "__metadata__";
 
-/// Element types that have a native safetensors code and exactly the Train Station codec bytes.
+/// Dtypes that have a native safetensors code. Their file bytes are the little-endian built-in
+/// codec bytes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[non_exhaustive]
 pub enum SafetensorsDtype {
@@ -67,7 +68,8 @@ const ALL: [SafetensorsDtype; 14] = [
     SafetensorsDtype::Bf16,
 ];
 impl SafetensorsDtype {
-    /// The code written to the header, exactly as the upstream specification spells it.
+    /// The code written in the archive header, spelled as the safetensors specification
+    /// spells it, for example `BF16`.
     #[inline]
     pub const fn code(self) -> &'static str {
         match self {

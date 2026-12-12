@@ -1,14 +1,16 @@
 //! You trained a model and need to keep it: to serve predictions, or to stop and continue later.
 //! This program trains a CNN (a convolution, batch normalization with running statistics,
-//! a linear head) with AdamW; saves an inference artifact (parameters and buffers) and a
-//! training checkpoint (adds optimizer state, gradients, random key and counters); resumes
-//! bit for bit; and shows a damaged checkpoint refused. The training run itself is
-//! `support/run.rs`. Guide: `docs/tutorials/models_and_training/save_and_load_models.md`.
+//! a linear head) with AdamW; saves an inference artifact (parameters and buffers) whose
+//! parameters load back trainable (`requires_grad` is saved) and a training checkpoint (adds
+//! optimizer state, gradients, random key and counters); resumes bit for bit; and shows a
+//! damaged checkpoint refused. The training run itself is
+//! `support/run.rs`. Guide: `docs/training.md#models-and-checkpoints`.
 use std::fs;
 use std::path::Path;
 use std::vec::IntoIter;
 
-use train_station::{GeneratorState, Tensor};
+use train_station::io::{Archive, Limits, LoadContext};
+use train_station::{GeneratorState, Tensor, default_runtime};
 use train_station_examples::artifact::{Manifest, load_model, read_words, save_model};
 use train_station_examples::data::{Stream, bits};
 use train_station_examples::models::Architecture;
@@ -134,6 +136,25 @@ fn step_2_inference(report: &mut Report, dir: &Path, run: &mut Run) -> Result<()
     save_model(&path, &identity(), (&run.store, &[]))?;
     let size = fs::metadata(&path)?.len();
     say!(report, "inference.tsb: {size} bytes");
+
+    // The file records requires_grad: the parameters load as new trainable leaves, the
+    // running statistics as plain values. No `requires_grad(true)` is needed after loading.
+    let runtime = default_runtime()?;
+    let loaded =
+        Archive::open_file(&path, Limits::default())?.load_all(&LoadContext::new(&runtime))?;
+    let trainable = loaded
+        .iter()
+        .filter(|(_, tensor)| tensor.tracks_grad())
+        .count();
+    say!(
+        report,
+        "loaded with requires_grad restored: {trainable} of {} Tensors (the parameters)",
+        loaded.len()
+    );
+    ensure(
+        trainable == run.store.names().len(),
+        "every parameter, and nothing else, loads trainable",
+    )?;
 
     let mut served = Run::new(MODEL, Initializer::Blank)?; // new objects with zero values
     load_model(&path, &identity(), (&mut served.store, &[]))?;

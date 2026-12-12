@@ -17,7 +17,8 @@ use train_station::io::{
 
 use binary_support::{
     PORTABLE, Padded, Row, WIDE, archive, borrowed, fixture, from_wire, hex, padded_registry,
-    padded_runtime, padded_tensor, scratch, table_tensors, to_hex, width, wire_of,
+    padded_runtime, padded_tensor, requires_grad_fixture, scratch, table_tensors, to_hex, width,
+    wire_of,
 };
 
 fn python() -> OsString {
@@ -216,6 +217,32 @@ fn independent_reader_accepts_what_the_crate_writes_and_the_crate_reads_what_it_
         Some("fields-padded")
     );
 
+    // Entries that require gradients are listed for the reader in either profile.
+    for (label, profile) in [
+        ("v1-requires-grad", ArchiveProfile::TrainStationV1),
+        ("portable-requires-grad", ArchiveProfile::Portable),
+    ] {
+        let tensors: Vec<_> = table_tensors(&PORTABLE[9..])
+            .into_iter()
+            .map(|(name, tensor)| match name {
+                "f32" | "bf16" => (name, tensor.requires_grad(true).unwrap()),
+                _ => (name, tensor),
+            })
+            .collect();
+        let path = directory.join(format!("{label}.safetensors"));
+        let options = ArchiveOptions::default().with_profile(profile);
+        save_archive(&path, &borrowed(&tensors), &options).unwrap();
+
+        let described = read(&path);
+        for (name, tensor) in &tensors {
+            assert_eq!(
+                described["entries"][*name]["requires_grad"].as_bool(),
+                Some(tensor.tracks_grad()),
+                "{label}/{name}"
+            );
+        }
+    }
+
     // Reverse direction: the independent writer's files are byte-identical to the committed
     // permanent fixtures and load through the crate.
     let produced = scratch("oracle-write");
@@ -232,14 +259,17 @@ fn independent_reader_accepts_what_the_crate_writes_and_the_crate_reads_what_it_
         "v1-digests",
         "v1-custom",
         "empty-archive",
+        "v1-requires-grad",
+        "portable-requires-grad",
     ] {
         let file = format!("{name}.safetensors");
         let bytes = std::fs::read(produced.join(&file)).unwrap();
-        assert_eq!(
-            bytes,
-            fixture(&file),
-            "{file} is reproducible from the oracle"
-        );
+        let committed = if name.ends_with("requires-grad") {
+            requires_grad_fixture(&file)
+        } else {
+            fixture(&file)
+        };
+        assert_eq!(bytes, committed, "{file} is reproducible from the oracle");
 
         if name != "v1-custom" {
             let mut archive = Archive::open(Cursor::new(bytes), Limits::default()).unwrap();
@@ -248,7 +278,7 @@ fn independent_reader_accepts_what_the_crate_writes_and_the_crate_reads_what_it_
         }
     }
 
-    println!("oracle exchange: ran (5 + 1 crate-written, 6 oracle-written files)");
+    println!("oracle exchange: ran (5 + 1 + 2 crate-written, 8 oracle-written files)");
     let _ = std::fs::remove_dir_all(&directory);
     let _ = std::fs::remove_dir_all(&produced);
 }
@@ -325,6 +355,20 @@ fn independent_reader_and_the_crate_agree_on_rejection() {
         (
             "unknown reserved",
             archive(r#"{"__metadata__":{"train_station.x":"1"}}"#, &[]),
+        ),
+        (
+            "requires_grad on an integer",
+            archive(
+                r#"{"__metadata__":{"train_station.requires_grad":"[\"a\"]"},"a":{"dtype":"I32","shape":[1],"data_offsets":[0,4]}}"#,
+                &[0; 4],
+            ),
+        ),
+        (
+            "requires_grad on a missing tensor",
+            archive(
+                r#"{"__metadata__":{"train_station.requires_grad":"[\"b\"]"},"a":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#,
+                &[0; 4],
+            ),
         ),
         ("leading space", archive(r#" {}"#, &[])),
         ("tab after brace", archive("{}\t", &[])),
@@ -459,6 +503,30 @@ fn upstream_safetensors_exchanges_every_portable_dtype_in_both_directions() {
         false,
     );
 
+    // Upstream accepts the profile-independent requires_grad field as ordinary string metadata.
+    let flagged = upstream(&[
+        Path::new("read"),
+        &fixtures
+            .with_file_name("v1-requires-grad")
+            .join("portable-requires-grad.safetensors"),
+    ]);
+    assert_eq!(flagged["entries"].as_object().unwrap().len(), 3);
+
+    let trainable: Vec<_> = PORTABLE
+        .iter()
+        .map(|&row @ (name, dtype, _, _)| {
+            let (shape, wire) = portable_value(row, false);
+            let tensor = from_wire(dtype, &shape, &wire);
+            match dtype {
+                "f32" | "bf16" => (name, tensor.requires_grad(true).unwrap()),
+                _ => (name, tensor),
+            }
+        })
+        .collect();
+    let path = directory.join("crate-requires-grad.safetensors");
+    save_archive(&path, &borrowed(&trainable), &options).unwrap();
+    check_upstream_entries(&upstream(&[Path::new("read"), &path]), false);
+
     let empty = upstream(&[
         Path::new("read"),
         &fixtures.join("empty-archive.safetensors"),
@@ -499,7 +567,7 @@ fn upstream_safetensors_exchanges_every_portable_dtype_in_both_directions() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("SafetensorError"));
 
     println!(
-        "safetensors 0.8.0: ran; 2 crate-written and 2 upstream-written files, all 14 portable dtypes per file; 2 permanent fixtures; 1 malformed control"
+        "safetensors 0.8.0: ran; 3 crate-written and 2 upstream-written files, all 14 portable dtypes per file; 3 permanent fixtures; 1 malformed control"
     );
 
     std::fs::remove_dir_all(directory).unwrap();

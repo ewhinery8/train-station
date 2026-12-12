@@ -1,4 +1,21 @@
-//! Bounded typed persistence primitives. Formats and application schemas are separate.
+//! Saving and loading tensors as JSON or safetensors-framed binary (`torch.save` /
+//! `torch.load`, `safetensors`). Available with the `io` feature.
+//!
+//! - [`TensorIo`] saves and loads one tensor, to a path, a writer or memory, as JSON or binary.
+//! - [`save_archive`], [`write_archive`] and [`Archive`] hold several named tensors in one
+//!   binary archive and load any subset.
+//! - [`JsonOptions`] and [`ArchiveOptions`] configure writing; [`LoadContext`] chooses the
+//!   destination runtime, codec registry, limits and `requires_grad` restoring for loading.
+//! - [`Limits`] bounds every read and write, so untrusted files cannot exhaust memory.
+//! - [`Codec`] and [`CodecRegistry`] add custom dtypes. Files never load code.
+//!
+//! Files hold logical values, shapes and whether each tensor required gradients, never storage
+//! layout, `.grad`, graph history or device placement. Loaded tensors are fresh CPU leaves; one
+//! saved while it required gradients loads requiring them, as with `torch.save` / `torch.load`,
+//! unless [`LoadContext::with_restore_requires_grad`] opts out. Both formats are specified in
+//! docs/file-formats.md in the repository.
+//!
+//! See [`TensorIo`] and [`Archive`] for examples.
 mod atomic;
 mod binary;
 mod builtin;

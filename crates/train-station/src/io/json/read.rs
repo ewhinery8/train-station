@@ -14,7 +14,8 @@ use super::metadata::JsonMetadata;
 use super::parse::{State, first};
 use super::schema::{
     CODEC_FIELD, DATA_FIELD, DTYPE_FIELD, ENCODING_FIELD, ENCODING_HEX, ENCODING_VALUES, FORMAT,
-    FORMAT_FIELD, REQUIRED_ROOT, ROOT_FIELDS, SHAPE_FIELD, Token, VERSION, VERSION_FIELD,
+    FORMAT_FIELD, METADATA_FIELD, REQUIRED_ROOT, REQUIRES_GRAD_FIELD, ROOT_FIELDS, SHAPE_FIELD,
+    Token, VERSION, VERSION_FIELD,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,6 +24,7 @@ struct Header {
     shape: Vec<usize>,
     encoding: Encoding,
     codec: Option<CodecField>,
+    requires_grad: bool,
     metadata: JsonMetadata,
 }
 struct Parsed {
@@ -50,7 +52,7 @@ fn root<R: Read>(
     lexer.begin(b'{')?;
     let (mut started, mut seen, mut unknown) = (true, 0, false);
     let (mut dtype, mut shape, mut encoding, mut codec) = (None, None, None, None);
-    let (mut metadata, mut data) = (JsonMetadata::new(), (0, None));
+    let (mut metadata, mut data, mut requires_grad) = (JsonMetadata::new(), (0, None), false);
     let mut unknown_names = std::collections::BTreeSet::new();
 
     while lexer.next(&mut started, b'}')? {
@@ -94,7 +96,9 @@ fn root<R: Read>(
             }
             CODEC_FIELD => codec = Some(super::header::codec(lexer, state)?),
             DATA_FIELD => data = data_array(lexer, decode.take())?,
-            _ => metadata = super::parse::metadata(lexer, state)?,
+            METADATA_FIELD => metadata = super::parse::metadata(lexer, state)?,
+            REQUIRES_GRAD_FIELD => requires_grad = lexer.boolean()?,
+            _ => unreachable!("ROOT_FIELDS has no other member"),
         }
     }
 
@@ -112,6 +116,7 @@ fn root<R: Read>(
             shape,
             encoding,
             codec,
+            requires_grad,
             metadata,
         },
         count: data.0,
@@ -280,6 +285,12 @@ fn resolve<'c>(
         }
     };
 
+    if header.requires_grad && !registration.dtype().caps().is_differentiable() {
+        return Err(IoError::malformed(
+            "requires_grad is true for a dtype that cannot require gradients",
+        ));
+    }
+
     limits.check_depth(token.depth())?;
     let extent = limits.tensor_extent(
         &header.shape,
@@ -342,5 +353,6 @@ pub(in crate::io) fn read<R: Read + Seek>(
     let tensor = decoded
         .tensor
         .expect("a successful decode pass publishes its tensor");
+    let tensor = context.restore(tensor, decoded.header.requires_grad)?;
     Ok((tensor, decoded.header.metadata))
 }

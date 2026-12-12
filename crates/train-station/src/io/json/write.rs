@@ -8,8 +8,8 @@ use crate::io::json::metadata::Selection;
 use crate::io::json::options::JsonOptions;
 use crate::io::json::schema::{
     CODEC_FIELD, CODEC_OBJECT_FIELDS, DATA_FIELD, DTYPE_FIELD, DTYPE_OBJECT_FIELDS, ENCODING_FIELD,
-    ENCODING_HEX, ENCODING_VALUES, FORMAT, FORMAT_FIELD, Kind, METADATA_FIELD, ROOT_FIELDS,
-    SHAPE_FIELD, Token, VERSION, VERSION_FIELD,
+    ENCODING_HEX, ENCODING_VALUES, FORMAT, FORMAT_FIELD, Kind, METADATA_FIELD, REQUIRES_GRAD_FIELD,
+    ROOT_FIELDS, SHAPE_FIELD, Token, VERSION, VERSION_FIELD,
 };
 use crate::io::{CodecRegistration, IoError, IoErrorKind, Limits};
 
@@ -109,6 +109,13 @@ impl Document<'_> {
             self.codec(formatter)?;
         }
 
+        // Only a tensor that requires gradients carries the member, so plain data keeps the
+        // minimal document.
+        if requires_grad(self.tensor) {
+            formatter.member(&mut populated, ROOT_FIELDS[REQUIRES_GRAD_FIELD])?;
+            formatter.raw(b"true")?;
+        }
+
         if let Some(selection) = &self.selection {
             formatter.member(&mut populated, ROOT_FIELDS[METADATA_FIELD])?;
             selection.write(formatter)?;
@@ -169,6 +176,12 @@ impl Document<'_> {
 
         sink.formatter.end_array(sink.populated)
     }
+}
+
+/// Whether the saved tensor records `requires_grad`: a requires-grad leaf or a recorded output
+/// (saved as a leaf, as `torch.save` does) of a dtype that can require gradients.
+pub(in crate::io) fn requires_grad(tensor: &Tensor) -> bool {
+    tensor.tracks_grad() && tensor.dtype().caps().is_differentiable()
 }
 
 /// Codec chunk boundaries may split an element, so only that partial element is retained.

@@ -51,7 +51,8 @@ primitive!(U128Codec, u128, "u128");
 primitive!(F32Codec, f32, "f32");
 primitive!(F64Codec, f64, "f64");
 
-/// Canonical one-byte Boolean codec, rejecting bytes other than zero and one.
+/// One-byte codec for [`Bool`]. Bytes other than 0 and 1 are rejected as
+/// [`IoErrorKind::MalformedData`](crate::io::IoErrorKind::MalformedData).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 pub struct BoolCodec;
 impl Codec for BoolCodec {

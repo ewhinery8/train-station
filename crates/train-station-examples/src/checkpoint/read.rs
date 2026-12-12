@@ -11,20 +11,22 @@ use crate::checkpoint::schema::{
     training_entries,
 };
 use crate::checkpoint::{
-    check_entries, expect_field, field, load_entries, open_archive, parsed, rejected,
+    check_entries, check_trainable, expect_field, field, load_entries, open_archive, parsed,
+    rejected,
 };
 use crate::error::{ExampleError, Mismatch};
 use crate::model::{LinearModel, Normalization, PARAMETER_NAMES};
 use crate::optimizers::{AdamW, AdamWSettings};
 use crate::training::TrainingState;
 
-/// Reads an inference artifact into untracked tensors; predictions need no gradients.
+/// Reads an inference artifact into untracked tensors: predictions need no gradients, so the
+/// saved `requires_grad` of the parameters is not restored.
 pub fn load_inference(path: &Path) -> Result<(LinearModel, Normalization), ExampleError> {
     let mut archive = open_archive(path)?;
     check_common(&archive, KIND_INFERENCE)?;
     let expected = inference_entries();
     check_entries(&archive, &expected)?;
-    let mut tensors = load_entries(&mut archive, &expected)?.into_iter();
+    let mut tensors = load_entries(&mut archive, &expected, false)?.into_iter();
 
     let (weight, bias, mean, std) = (
         next_tensor(&mut tensors),
@@ -106,8 +108,9 @@ fn read_checkpoint(path: &Path, batch: usize) -> Result<Loaded, ExampleError> {
 
     let expected = training_entries(settings.amsgrad);
     check_entries(&archive, &expected)?;
+    check_trainable(&archive, ["model.weight", "model.bias"])?;
 
-    let mut tensors = load_entries(&mut archive, &expected)?.into_iter();
+    let mut tensors = load_entries(&mut archive, &expected, true)?.into_iter();
     let weight = next_tensor(&mut tensors);
     let bias = next_tensor(&mut tensors);
     let mean = next_tensor(&mut tensors);
@@ -127,8 +130,9 @@ fn read_checkpoint(path: &Path, batch: usize) -> Result<Loaded, ExampleError> {
     Ok(Loaded {
         step,
         generator,
-        // New tensors become new training leaves; no old leaf is revived.
-        model: LinearModel::from_tensors(weight, bias)?.with_gradients()?,
+        // The parameters were saved requiring gradients, so they load as new trainable leaves;
+        // no old leaf is revived.
+        model: LinearModel::from_tensors(weight, bias)?,
         optimizer: AdamW::from_parts(settings, steps, [first, second, maximum])?,
         normalization: Normalization { mean, std },
     })
