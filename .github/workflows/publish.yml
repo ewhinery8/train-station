@@ -1,0 +1,72 @@
+name: Publish
+
+# Publish train-station to crates.io from a release tag. Manual only: after release.yml has
+# created the tag's GitHub release, run this workflow from the Actions tab on the master branch
+# with the tag as input. The job runs in the `crates-io` environment (required reviewers,
+# deployments from master only), which holds the CARGO_REGISTRY_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publish:
+    name: Publish train-station ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment:
+      name: crates-io
+      url: https://crates.io/crates/train-station
+    steps:
+      - name: Checkout the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag version, that it is on master and that its release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          version=$(sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [[ $TAG != "v$version" ]]; then
+            echo "::error::Tag $TAG does not match the workspace version '$version' in Cargo.toml"
+            exit 1
+          fi
+          git fetch --no-tags origin master
+          if ! git merge-base --is-ancestor HEAD origin/master; then
+            echo "::error::Tag $TAG is not on master"
+            exit 1
+          fi
+          # A crates.io version cannot be replaced, so publish only what was released.
+          if ! gh release view "$TAG" > /dev/null; then
+            echo "::error::Tag $TAG has no GitHub release; release.yml creates it"
+            exit 1
+          fi
+
+      - name: Install Rust toolchain
+        run: scripts/ci-install-rust.sh
+
+      - name: Packaged crate builds for a consumer
+        run: scripts/verify-package.sh "$RUNNER_TEMP/package"
+
+      - name: Publish to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked -p train-station

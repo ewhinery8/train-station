@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:train-station:validation:results:1.0.0",
+  "title": "Train Station validation JSONL record",
+  "description": "Apply to each JSONL record. Cross-record references, coverage reconciliation, fixture safety and statistical eligibility require the semantic validator defined in the companion design.",
+  "type": "object",
+  "required": ["schema_version", "run_id", "record_id", "sequence", "kind", "payload"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "run_id": {"$ref": "#/$defs/identifier"},
+    "record_id": {"$ref": "#/$defs/identifier"},
+    "sequence": {"$ref": "#/$defs/count"},
+    "kind": {"enum": ["run_manifest", "case_definition", "validation_result", "benchmark_sample", "run_summary"]},
+    "payload": {"type": "object"}
+  },
+  "oneOf": [
+    {"properties": {"kind": {"const": "run_manifest"}, "payload": {"$ref": "#/$defs/manifest"}}},
+    {"properties": {"kind": {"const": "case_definition"}, "payload": {"$ref": "#/$defs/case"}}},
+    {"properties": {"kind": {"const": "validation_result"}, "payload": {"$ref": "#/$defs/validation"}}},
+    {"properties": {"kind": {"const": "benchmark_sample"}, "payload": {"$ref": "#/$defs/sample"}}},
+    {"properties": {"kind": {"const": "run_summary"}, "payload": {"$ref": "#/$defs/summary"}}}
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "identifier": {"type": "string", "minLength": 1, "maxLength": 256},
+    "text": {"type": "string", "minLength": 1, "maxLength": 4096},
+    "reason": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+    "count": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
+    "positiveCount": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "extent": {"oneOf": [{"$ref": "#/$defs/count"}, {"type": "string", "pattern": "^(0|[1-9][0-9]{0,19})$"}], "description": "Canonical decimal string above the exact JSON integer range; semantic validation checks the unsigned 64-bit range."},
+    "stride": {"oneOf": [{"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991}, {"type": "string", "pattern": "^(0|-?[1-9][0-9]{0,18})$"}], "description": "Canonical decimal string outside the exact JSON integer range; semantic validation checks the signed 64-bit range."},
+    "nonnegative": {"type": "number", "minimum": 0},
+    "strings": {"type": "array", "items": {"$ref": "#/$defs/text"}, "maxItems": 4096},
+    "identifiers": {"type": "array", "items": {"$ref": "#/$defs/identifier"}, "uniqueItems": true, "maxItems": 65536},
+    "recordReference": {"type": "object", "required": ["run_id", "record_id"], "properties": {"run_id": {"$ref": "#/$defs/identifier"}, "record_id": {"$ref": "#/$defs/identifier"}}, "additionalProperties": false},
+    "status": {"enum": ["pass", "fail", "unsupported", "skipped", "inconclusive", "harness_error"]},
+    "statusRules": {
+      "if": {"properties": {"status": {"const": "pass"}}, "required": ["status"]},
+      "then": {"properties": {"reason": {"type": "null"}}},
+      "else": {"properties": {"reason": {"$ref": "#/$defs/text"}}}
+    },
+    "artifact": {
+      "type": "object", "required": ["artifact_id", "path", "format", "byte_length"],
+      "properties": {
+        "artifact_id": {"$ref": "#/$defs/identifier"},
+        "path": {"type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^/\\\\].*"},
+        "format": {"$ref": "#/$defs/identifier"}, "byte_length": {"$ref": "#/$defs/count"},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}, "store_id": {"$ref": "#/$defs/identifier"}
+      }, "additionalProperties": false,
+      "allOf": [{"if": {"required": ["store_id"]}, "then": {"required": ["sha256"]}}]
+    },
+    "artifacts": {"type": "array", "items": {"$ref": "#/$defs/artifact"}, "maxItems": 4096},
+    "settings": {
+      "type": "object", "maxProperties": 256,
+      "additionalProperties": {"type": ["string", "number", "boolean"], "maxLength": 4096}
+    },
+    "engine": {
+      "type": "object", "required": ["engine_id", "role", "name", "version", "mode", "release_build", "source_revision", "executable", "build_manifest", "capabilities", "linkage_evidence", "settings"],
+      "properties": {
+        "engine_id": {"$ref": "#/$defs/identifier"}, "role": {"enum": ["candidate", "reference"]},
+        "name": {"$ref": "#/$defs/identifier"}, "version": {"$ref": "#/$defs/identifier"},
+        "mode": {"$ref": "#/$defs/identifier"}, "release_build": {"type": "boolean"},
+        "source_revision": {"$ref": "#/$defs/text"}, "executable": {"$ref": "#/$defs/artifact"},
+        "build_manifest": {"$ref": "#/$defs/artifact"}, "capabilities": {"$ref": "#/$defs/artifact"},
+        "linkage_evidence": {"$ref": "#/$defs/artifact"}, "settings": {"$ref": "#/$defs/settings"},
+        "reference_distribution": {"allOf": [{"$ref": "#/$defs/artifact"}, {"required": ["sha256"]}]}
+      }, "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"role": {"const": "reference"}}}, "then": {"required": ["reference_distribution"]}}]
+    },
+    "profile": {
+      "type": "object", "required": ["profile_id", "math_mode", "precision", "gradient_mode", "threads", "configuration", "comparison_policy", "sampling_policy", "performance_policy"],
+      "properties": {
+        "profile_id": {"$ref": "#/$defs/identifier"}, "math_mode": {"$ref": "#/$defs/identifier"},
+        "precision": {"$ref": "#/$defs/text"}, "gradient_mode": {"enum": ["no_grad", "recorded", "inference_mode", "scenario_defined"]},
+        "threads": {"$ref": "#/$defs/settings"}, "configuration": {"$ref": "#/$defs/artifact"},
+        "comparison_policy": {"$ref": "#/$defs/artifact"}, "sampling_policy": {"$ref": "#/$defs/artifact"},
+        "performance_policy": {"enum": ["report_only", "hardware_gate"]}, "d7": {"$ref": "#/$defs/d7"}
+      }, "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object", "required": ["created_at", "design_revision", "protocol_version", "fixture_format_version", "controller", "hardware_id", "environment", "engines", "profiles", "correctness_ledger", "benchmark_schedule", "doctor_evidence", "artifact_stores", "validation_sources"],
+      "properties": {
+        "created_at": {"type": "string", "format": "date-time"}, "design_revision": {"$ref": "#/$defs/identifier"},
+        "protocol_version": {"$ref": "#/$defs/identifier"}, "fixture_format_version": {"$ref": "#/$defs/identifier"},
+        "controller": {"$ref": "#/$defs/artifact"}, "hardware_id": {"$ref": "#/$defs/identifier"},
+        "environment": {"type": "object", "required": ["operating_system", "architecture", "cpu", "devices", "controls", "details"],
+          "properties": {"operating_system": {"$ref": "#/$defs/text"}, "architecture": {"$ref": "#/$defs/identifier"},
+            "cpu": {"$ref": "#/$defs/text"}, "devices": {"$ref": "#/$defs/strings"}, "controls": {"$ref": "#/$defs/settings"}, "details": {"$ref": "#/$defs/artifact"}}, "additionalProperties": false},
+        "engines": {"type": "array", "minItems": 2, "maxItems": 64, "items": {"$ref": "#/$defs/engine"},
+          "allOf": [{"contains": {"properties": {"role": {"const": "candidate"}}}}, {"contains": {"properties": {"role": {"const": "reference"}}}}]},
+        "profiles": {"type": "array", "minItems": 1, "maxItems": 256, "items": {"$ref": "#/$defs/profile"}},
+        "correctness_ledger": {"$ref": "#/$defs/artifact"}, "benchmark_schedule": {"$ref": "#/$defs/artifact"},
+        "doctor_evidence": {"$ref": "#/$defs/artifact"},
+        "artifact_stores": {"type": "array", "maxItems": 64, "items": {"type": "object", "required": ["store_id", "location", "read_only"],
+          "properties": {"store_id": {"$ref": "#/$defs/identifier"}, "location": {"$ref": "#/$defs/text"}, "read_only": {"const": true}}, "additionalProperties": false}},
+        "validation_sources": {"type": "array", "maxItems": 256, "items": {"type": "object", "required": ["run_id", "manifest", "report"],
+          "properties": {"run_id": {"$ref": "#/$defs/identifier"}, "manifest": {"allOf": [{"$ref": "#/$defs/artifact"}, {"required": ["sha256"]}]}, "report": {"allOf": [{"$ref": "#/$defs/artifact"}, {"required": ["sha256"]}]}}, "additionalProperties": false}}
+      }, "additionalProperties": false
+    },
+    "tensor": {
+      "type": "object", "required": ["name", "shape", "dtype", "device", "base_id", "byte_offset", "byte_strides", "leaf_id", "view_recipe"],
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"}, "shape": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/extent"}},
+        "dtype": {"$ref": "#/$defs/identifier"}, "device": {"$ref": "#/$defs/identifier"}, "base_id": {"$ref": "#/$defs/identifier"},
+        "byte_offset": {"$ref": "#/$defs/extent"}, "byte_strides": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/stride"}},
+        "leaf_id": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/identifier"}]}, "view_recipe": {"$ref": "#/$defs/identifier"}
+      }, "additionalProperties": false
+    },
+    "mapping": {
+      "type": "object", "required": ["engine_id", "operation", "overload", "equivalence", "recipe"],
+      "properties": {"engine_id": {"$ref": "#/$defs/identifier"}, "operation": {"$ref": "#/$defs/text"},
+        "overload": {"$ref": "#/$defs/text"}, "equivalence": {"enum": ["direct", "functional", "normalized", "native_contract_only", "workspace_divergence"]}, "recipe": {"$ref": "#/$defs/artifact"}},
+      "additionalProperties": false
+    },
+    "case": {
+      "type": "object", "required": ["case_id", "operation", "semantic_version", "profile_id", "contract", "fixture", "attributes", "inputs", "output_count", "gradient_inputs", "seed_fixture", "derivative_order", "scenario", "obligation_ids", "required_checks", "mappings", "replay"],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/identifier"}, "operation": {"$ref": "#/$defs/identifier"}, "semantic_version": {"$ref": "#/$defs/identifier"},
+        "profile_id": {"$ref": "#/$defs/identifier"}, "contract": {"$ref": "#/$defs/artifact"}, "fixture": {"$ref": "#/$defs/artifact"},
+        "attributes": {"$ref": "#/$defs/artifact"}, "inputs": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/tensor"}},
+        "output_count": {"$ref": "#/$defs/count"}, "gradient_inputs": {"$ref": "#/$defs/identifiers"},
+        "seed_fixture": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/artifact"}]}, "derivative_order": {"$ref": "#/$defs/count"},
+        "scenario": {"$ref": "#/$defs/identifier"}, "obligation_ids": {"allOf": [{"$ref": "#/$defs/identifiers"}, {"minItems": 1}]},
+        "required_checks": {"allOf": [{"$ref": "#/$defs/identifiers"}, {"minItems": 1}]},
+        "mappings": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/mapping"}}, "replay": {"$ref": "#/$defs/text"}
+      }, "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"derivative_order": {"minimum": 1}}}, "then": {"properties": {"seed_fixture": {"$ref": "#/$defs/artifact"}, "gradient_inputs": {"minItems": 1}}}}]
+    },
+    "measurement": {
+      "type": "object", "required": ["name", "value", "quantity", "unit", "source", "scope", "phase", "quality", "unavailable_reason"],
+      "properties": {
+        "name": {"$ref": "#/$defs/identifier"}, "value": {"type": ["number", "null"]}, "quantity": {"enum": ["absolute", "delta"]},
+        "unit": {"enum": ["nanoseconds", "bytes", "count", "ratio", "elements_per_second", "dimensionless"]},
+        "source": {"$ref": "#/$defs/text"}, "scope": {"$ref": "#/$defs/text"}, "phase": {"$ref": "#/$defs/identifier"},
+        "quality": {"enum": ["exact", "resolution_limited", "sampled_lower_bound", "estimate", "unavailable"]},
+        "unavailable_reason": {"$ref": "#/$defs/reason"}, "sampling_interval_nanoseconds": {"$ref": "#/$defs/positiveCount"}
+      }, "additionalProperties": false,
+      "allOf": [
+        {"if": {"properties": {"value": {"type": "null"}}}, "then": {"properties": {"quality": {"const": "unavailable"}, "unavailable_reason": {"$ref": "#/$defs/text"}}},
+          "else": {"properties": {"quality": {"not": {"const": "unavailable"}}, "unavailable_reason": {"type": "null"}}}},
+        {"if": {"properties": {"unit": {"enum": ["bytes", "count"]}, "value": {"type": "number"}}}, "then": {"properties": {"value": {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991}}}},
+        {"if": {"properties": {"quantity": {"const": "absolute"}}}, "then": {"properties": {"value": {"minimum": 0}}}},
+        {"if": {"properties": {"quality": {"const": "sampled_lower_bound"}}}, "then": {"required": ["sampling_interval_nanoseconds"]}}
+      ]
+    },
+    "comparison": {
+      "type": "object", "required": ["policy_id", "rtol", "atol", "relative_floor", "nan_policy", "infinity_policy", "signed_zero_policy", "unused_gradient_policy", "metrics", "worst_index"],
+      "properties": {
+        "policy_id": {"$ref": "#/$defs/identifier"}, "rtol": {"$ref": "#/$defs/nonnegative"}, "atol": {"$ref": "#/$defs/nonnegative"},
+        "relative_floor": {"type": "number", "exclusiveMinimum": 0}, "nan_policy": {"enum": ["reject", "matching_locations"]},
+        "infinity_policy": {"enum": ["reject", "matching_signs"]}, "signed_zero_policy": {"enum": ["exact", "ignore"]},
+        "unused_gradient_policy": {"enum": ["distinguish", "declared_zero_normalization"]},
+        "metrics": {"type": "array", "items": {"$ref": "#/$defs/measurement"}, "maxItems": 4096},
+        "worst_index": {"type": ["array", "null"], "items": {"$ref": "#/$defs/count"}, "maxItems": 4096}
+      }, "additionalProperties": false
+    },
+    "validation": {
+      "type": "object", "required": ["case_id", "check_id", "check_kind", "targets", "engine_ids", "status", "reason", "comparison", "selected_paths", "evidence", "replay", "max_ulp", "ulp_histogram", "bound_ratio_max", "invariance", "oracle_disagrees_with_libtorch"],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/identifier"}, "check_id": {"$ref": "#/$defs/identifier"},
+        "check_kind": {"enum": ["forward_structure", "forward_values", "vjp", "finite_difference", "analytic_identity", "higher_order", "expected_error", "alias", "gradient_state", "dispatch", "cache", "lifetime", "harness", "accuracy_oracle", "canonical_invariance", "gradient_oracle"]},
+        "targets": {"$ref": "#/$defs/identifiers"}, "engine_ids": {"allOf": [{"$ref": "#/$defs/identifiers"}, {"minItems": 1}]}, "status": {"$ref": "#/$defs/status"},
+        "reason": {"$ref": "#/$defs/reason"}, "comparison": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/comparison"}]},
+        "selected_paths": {"type": "array", "maxItems": 64, "items": {"type": "object", "required": ["engine_id", "path_ids"],
+          "properties": {"engine_id": {"$ref": "#/$defs/identifier"}, "path_ids": {"$ref": "#/$defs/identifiers"}}, "additionalProperties": false}},
+        "evidence": {"$ref": "#/$defs/artifacts"}, "replay": {"$ref": "#/$defs/text"},
+        "max_ulp": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/count"}]},
+        "ulp_histogram": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/ulpHistogram"}]},
+        "bound_ratio_max": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonnegative"}]},
+        "invariance": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/invarianceVerdict"}]},
+        "oracle_disagrees_with_libtorch": {"type": ["boolean", "null"]}
+      }, "additionalProperties": false, "allOf": [{"$ref": "#/$defs/statusRules"}, {"if": {"properties": {"status": {"const": "pass"}}}, "then": {"properties": {"evidence": {"minItems": 1}}}}]
+    },
+    "ulpHistogram": {
+      "type": "object", "required": ["exact", "one", "two", "up_to_four", "above_four"],
+      "properties": {"exact": {"$ref": "#/$defs/count"}, "one": {"$ref": "#/$defs/count"}, "two": {"$ref": "#/$defs/count"}, "up_to_four": {"$ref": "#/$defs/count"}, "above_four": {"$ref": "#/$defs/count"}},
+      "additionalProperties": false
+    },
+    "invarianceVerdict": {
+      "type": "object", "required": ["status", "canonical_kind", "configs_compared", "bitwise_mismatches", "hardware_deferred", "ineligible", "fusion_note", "reason"],
+      "properties": {
+        "status": {"$ref": "#/$defs/status"}, "canonical_kind": {"$ref": "#/$defs/identifier"},
+        "configs_compared": {"$ref": "#/$defs/count"}, "bitwise_mismatches": {"$ref": "#/$defs/count"},
+        "hardware_deferred": {"$ref": "#/$defs/count"}, "ineligible": {"$ref": "#/$defs/count"},
+        "fusion_note": {"$ref": "#/$defs/text"}, "reason": {"$ref": "#/$defs/reason"}
+      }, "additionalProperties": false, "allOf": [{"$ref": "#/$defs/statusRules"}]
+    },
+    "scope": {
+      "type": "object", "required": ["scope_id", "kind", "included_work", "excluded_work"],
+      "properties": {"scope_id": {"$ref": "#/$defs/identifier"},
+        "kind": {"enum": ["graph_build", "process_cold", "forward_cold", "forward_warm", "forward_backward", "backward_only", "retained_backward", "kernel_replay", "transfer", "memory_lifecycle"]},
+        "included_work": {"allOf": [{"$ref": "#/$defs/strings"}, {"minItems": 1}]}, "excluded_work": {"$ref": "#/$defs/strings"}}, "additionalProperties": false
+    },
+    "sample": {
+      "type": "object", "required": ["case_id", "engine_id", "profile_id", "validation_references", "experiment", "scope", "sample_kind", "process_repeat", "sample_index", "iterations", "isolation", "status", "reason", "measurements", "execution_evidence", "roofline"],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/identifier"}, "engine_id": {"$ref": "#/$defs/identifier"}, "profile_id": {"$ref": "#/$defs/identifier"},
+        "validation_references": {"type": "array", "minItems": 1, "maxItems": 65536, "uniqueItems": true, "items": {"$ref": "#/$defs/recordReference"}}, "experiment": {"enum": ["timing", "memory", "transfer"]},
+        "scope": {"$ref": "#/$defs/scope"}, "sample_kind": {"enum": ["throughput_block", "single_invocation", "memory_snapshot"]},
+        "process_repeat": {"$ref": "#/$defs/count"}, "sample_index": {"$ref": "#/$defs/count"}, "ab_order": {"enum": ["candidate_only", "candidate_reference", "reference_candidate"]}, "iterations": {"$ref": "#/$defs/positiveCount"},
+        "isolation": {"const": "fresh_process_per_repeat"}, "status": {"$ref": "#/$defs/status"}, "reason": {"$ref": "#/$defs/reason"},
+        "measurements": {"type": "array", "maxItems": 4096, "items": {"$ref": "#/$defs/measurement"}}, "execution_evidence": {"$ref": "#/$defs/artifact"}, "roofline": {"oneOf": [{"$ref": "#/$defs/roofline"}, {"type": "null"}]}
+      }, "additionalProperties": false,
+      "allOf": [
+        {"if": {"properties": {"experiment": {"enum": ["timing", "transfer"]}}}, "then": {"properties": {"roofline": {"$ref": "#/$defs/roofline"}}}},
+        {"$ref": "#/$defs/statusRules"},
+        {"if": {"properties": {"status": {"const": "pass"}}}, "then": {"properties": {"measurements": {"minItems": 1, "contains": {"properties": {"value": {"type": "number"}}}}}}},
+        {"if": {"properties": {"sample_kind": {"enum": ["single_invocation", "memory_snapshot"]}}}, "then": {"properties": {"iterations": {"const": 1}}}},
+        {"if": {"properties": {"experiment": {"const": "memory"}}}, "then": {"properties": {"sample_kind": {"const": "memory_snapshot"}, "scope": {"properties": {"kind": {"const": "memory_lifecycle"}}}}},
+          "else": {"properties": {"sample_kind": {"not": {"const": "memory_snapshot"}}}}}
+      ]
+    },
+    "interval": {
+      "type": "object", "required": ["level", "lower", "upper", "method"],
+      "properties": {"level": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "lower": {"$ref": "#/$defs/nonnegative"}, "upper": {"$ref": "#/$defs/nonnegative"}, "method": {"$ref": "#/$defs/text"}, "clock_source": {"const": "std::time::Instant"}, "aggregation": {"const": "process_repeats"}, "bootstrap_seed": {"$ref": "#/$defs/count"}, "resample_count": {"$ref": "#/$defs/positiveCount"}}, "additionalProperties": false
+    },
+    "statistic": {
+      "description": "Aggregates absolute nonnegative measurements only. Signed deltas remain raw observations or derived displays; semantic validation enforces this restriction.",
+      "type": "object", "required": ["case_id", "engine_id", "profile_id", "scope_id", "metric", "unit", "sample_record_ids", "process_repeats", "block_count", "median", "first_quartile", "third_quartile", "confidence_interval", "interval_reason", "method", "clock_source", "aggregation", "bootstrap_seed", "resample_count"],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/identifier"}, "engine_id": {"$ref": "#/$defs/identifier"}, "profile_id": {"$ref": "#/$defs/identifier"}, "scope_id": {"$ref": "#/$defs/identifier"},
+        "metric": {"$ref": "#/$defs/identifier"}, "unit": {"enum": ["nanoseconds_per_invocation", "nanoseconds_per_cycle", "nanoseconds", "bytes", "count", "elements_per_second"]},
+        "sample_record_ids": {"allOf": [{"$ref": "#/$defs/identifiers"}, {"minItems": 1}]}, "process_repeats": {"$ref": "#/$defs/positiveCount"}, "block_count": {"$ref": "#/$defs/positiveCount"},
+        "median": {"$ref": "#/$defs/nonnegative"}, "first_quartile": {"$ref": "#/$defs/nonnegative"}, "third_quartile": {"$ref": "#/$defs/nonnegative"},
+        "confidence_interval": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/interval"}]}, "interval_reason": {"$ref": "#/$defs/reason"}, "method": {"$ref": "#/$defs/text"},
+        "clock_source": {"const": "std::time::Instant"}, "aggregation": {"const": "process_repeats"}, "bootstrap_seed": {"$ref": "#/$defs/count"}, "resample_count": {"$ref": "#/$defs/positiveCount"}
+      }, "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"confidence_interval": {"type": "null"}}}, "then": {"properties": {"interval_reason": {"$ref": "#/$defs/text"}}}, "else": {"properties": {"interval_reason": {"type": "null"}}}}]
+    },
+    "performanceComparison": {
+      "type": "object", "required": ["case_id", "profile_id", "scope_id", "metric", "candidate_engine", "reference_engine", "eligibility", "reason", "speedup", "confidence_interval", "claim", "evidence"],
+      "properties": {
+        "case_id": {"$ref": "#/$defs/identifier"}, "profile_id": {"$ref": "#/$defs/identifier"}, "scope_id": {"$ref": "#/$defs/identifier"}, "metric": {"enum": ["wall_time", "device_time"]},
+        "candidate_engine": {"$ref": "#/$defs/identifier"}, "reference_engine": {"$ref": "#/$defs/identifier"}, "eligibility": {"enum": ["eligible", "ineligible"]}, "reason": {"$ref": "#/$defs/reason"},
+        "speedup": {"type": ["number", "null"], "exclusiveMinimum": 0}, "confidence_interval": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/interval"}]},
+        "claim": {"enum": ["faster", "slower", "no_clear_change", "report_only", "none"]}, "evidence": {"$ref": "#/$defs/artifact"}
+      }, "additionalProperties": false,
+      "allOf": [
+        {"if": {"properties": {"eligibility": {"const": "eligible"}}}, "then": {"properties": {"speedup": {"type": "number"}, "reason": {"type": "null"}, "claim": {"not": {"const": "none"}}}},
+          "else": {"properties": {"speedup": {"type": "null"}, "reason": {"$ref": "#/$defs/text"}, "claim": {"const": "none"}}}},
+        {"if": {"properties": {"claim": {"enum": ["faster", "slower"]}}}, "then": {"properties": {"confidence_interval": {"$ref": "#/$defs/interval"}}}}
+      ]
+    },
+
+    "d7": {
+      "type": "object", "required": ["core_class", "frequency_state", "clock_source", "dispatch_floor_ns", "repeat_variability", "noise_rule", "bandwidth", "peak_fma"],
+      "properties": {
+        "core_class": {"enum": ["unknown", "performance", "efficiency"]},
+        "frequency_state": {"enum": ["pinned", "unpinned"]},
+        "clock_source": {"$ref": "#/$defs/text"},
+        "dispatch_floor_ns": {"$ref": "#/$defs/nonnegative"},
+        "repeat_variability": {"$ref": "#/$defs/nonnegative"},
+        "noise_rule": {"$ref": "#/$defs/text"},
+        "bandwidth": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/bandwidthProbe"}},
+        "peak_fma": {"type": "array", "maxItems": 16, "items": {"$ref": "#/$defs/fmaProbe"}}
+      }, "additionalProperties": false
+    },
+    "bandwidthProbe": {
+      "type": "object", "required": ["level", "op", "bytes_per_second", "working_set_bytes", "quality", "command"],
+      "properties": {
+        "level": {"enum": ["L1", "L2", "L3", "DRAM"]},
+        "op": {"enum": ["read", "write", "copy", "map", "triad"]},
+        "bytes_per_second": {"$ref": "#/$defs/nonnegative"},
+        "working_set_bytes": {"$ref": "#/$defs/count"},
+        "quality": {"const": "measured"},
+        "command": {"$ref": "#/$defs/text"}
+      }, "additionalProperties": false
+    },
+    "fmaProbe": {
+      "type": "object", "required": ["isa", "core_class", "flops_per_second", "quality"],
+      "properties": {
+        "isa": {"enum": ["scalar", "sse", "avx2", "avx512"]},
+        "core_class": {"enum": ["unknown", "performance", "efficiency"]},
+        "flops_per_second": {"$ref": "#/$defs/nonnegative"},
+        "quality": {"const": "measured"}
+      }, "additionalProperties": false
+    },
+    "roofline": {
+      "type": "object", "required": ["flops", "logical_bytes", "issued_bytes", "modeled_cache_bytes", "modeled_dram_bytes", "traffic_label", "traffic_assumption", "arithmetic_intensity", "attainable", "attainable_unit", "achieved_fraction", "framework_overhead_ns", "scaling_efficiency", "oracle_eligibility", "oracle_reason", "memory_level", "bandwidth_known", "peak_known", "roofline_efficient"],
+      "properties": {
+        "flops": {"$ref": "#/$defs/count"}, "logical_bytes": {"$ref": "#/$defs/count"}, "issued_bytes": {"$ref": "#/$defs/count"},
+        "modeled_cache_bytes": {"$ref": "#/$defs/count"}, "modeled_dram_bytes": {"$ref": "#/$defs/count"},
+        "traffic_label": {"enum": ["estimate", "measured"]}, "traffic_assumption": {"$ref": "#/$defs/text"},
+        "arithmetic_intensity": {"$ref": "#/$defs/nonnegative"}, "attainable": {"$ref": "#/$defs/nonnegative"},
+        "attainable_unit": {"enum": ["flops_per_second", "invocations_per_second"]},
+        "achieved_fraction": {"$ref": "#/$defs/nonnegative"}, "framework_overhead_ns": {"$ref": "#/$defs/nonnegative"},
+        "scaling_efficiency": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/nonnegative"}]},
+        "oracle_eligibility": {"enum": ["eligible", "ineligible"]}, "oracle_reason": {"$ref": "#/$defs/reason"},
+        "memory_level": {"enum": ["dispatch_floor", "L1", "L2", "L3", "L3/DRAM transition", "DRAM"]},
+        "bandwidth_known": {"type": "boolean"}, "peak_known": {"type": "boolean"}, "roofline_efficient": {"type": "boolean"}
+      }, "additionalProperties": false,
+      "allOf": [{"if": {"properties": {"oracle_eligibility": {"const": "eligible"}}}, "then": {"properties": {"oracle_reason": {"type": "null"}}}, "else": {"properties": {"oracle_reason": {"$ref": "#/$defs/text"}}}}]
+    },
+    "coverage": {
+      "type": "object", "required": ["required", "passed", "failed", "unsupported", "skipped", "inconclusive", "harness_errors", "pending", "ledger"],
+      "properties": {
+        "required": {"$ref": "#/$defs/count"}, "passed": {"$ref": "#/$defs/count"}, "failed": {"$ref": "#/$defs/count"}, "unsupported": {"$ref": "#/$defs/count"},
+        "skipped": {"$ref": "#/$defs/count"}, "inconclusive": {"$ref": "#/$defs/count"}, "harness_errors": {"$ref": "#/$defs/count"}, "pending": {"$ref": "#/$defs/count"}, "ledger": {"$ref": "#/$defs/artifact"},
+        "workspace_divergence": {"$ref": "#/$defs/count"}, "allowed_midpoint": {"$ref": "#/$defs/count"}, "allowed_nonsmooth": {"$ref": "#/$defs/count"}
+      }, "additionalProperties": false
+    },
+    "passingCoverage": {"properties": {"required": {"minimum": 1}, "failed": {"const": 0}, "unsupported": {"const": 0}, "skipped": {"const": 0}, "inconclusive": {"const": 0}, "harness_errors": {"const": 0}, "pending": {"const": 0}}},
+    "summary": {
+      "type": "object", "required": ["finished_at", "completion", "status", "reason", "parity", "coverage", "statistics", "performance_comparisons", "artifacts"],
+      "properties": {
+        "finished_at": {"type": "string", "format": "date-time"}, "completion": {"enum": ["complete", "incomplete"]}, "status": {"$ref": "#/$defs/status"}, "reason": {"$ref": "#/$defs/reason"},
+        "parity": {"enum": ["full", "partial", "not_claimed"]}, "coverage": {"$ref": "#/$defs/coverage"},
+        "statistics": {"type": "array", "maxItems": 65536, "items": {"$ref": "#/$defs/statistic"}},
+        "performance_comparisons": {"type": "array", "maxItems": 65536, "items": {"$ref": "#/$defs/performanceComparison"}}, "artifacts": {"$ref": "#/$defs/artifacts"}
+      }, "additionalProperties": false,
+      "allOf": [
+        {"$ref": "#/$defs/statusRules"},
+        {"if": {"properties": {"status": {"const": "pass"}}}, "then": {"properties": {"completion": {"const": "complete"}, "coverage": {"$ref": "#/$defs/passingCoverage"}}}},
+        {"if": {"properties": {"parity": {"const": "full"}}}, "then": {"properties": {"status": {"const": "pass"}, "coverage": {"$ref": "#/$defs/passingCoverage"}}}},
+        {"if": {"properties": {"completion": {"const": "complete"}}}, "then": {"properties": {"coverage": {"properties": {"pending": {"const": 0}}}}}}
+      ]
+    }
+  }
+}

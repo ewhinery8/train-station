@@ -1,387 +1,371 @@
 #!/bin/bash
-set -e
+# Prepare CHANGELOG.md for a release.
+#
+# Usage: scripts/prepare-release.sh
+#
+# Run on the release branch after bumping `version` in [workspace.package] of the root Cargo.toml.
+# Adds a `## [X.Y.Z] - DATE` section below `## [Unreleased]` with the hand-written [Unreleased]
+# notes and one entry per Conventional Commit on the branch (origin/master..HEAD), then resets
+# [Unreleased] to its empty template. Only CHANGELOG.md changes and nothing is committed.
+#
+# Additive and recoverable: released sections are never rewritten. The script refuses to start
+# when CHANGELOG.md has uncommitted changes, has no `## [Unreleased]` heading or already has a
+# section for the version. It builds the new file beside CHANGELOG.md and replaces the original
+# only after checking that everything outside [Unreleased] is byte-identical and that every
+# hand-written [Unreleased] line is in the new section. Undo a run with
+# `git checkout -- CHANGELOG.md`.
+set -euo pipefail
 
-# Release preparation script for train-station
-# Usage: ./scripts/prepare-release.sh
-# 
-# This script should be run from a feature branch before merging to master.
-# It will prepare the changelog and provide commit/tag templates for release.
+repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$repository"
 
-if [ $# -ne 0 ]; then
-    echo "Usage: $0"
-    echo ""
-    echo "This script should be run from a feature branch before merging to master."
-    echo "It will:"
-    echo "1. Check that version has been updated compared to master"
-    echo "2. Generate changelog entries from branch changes"
-    echo "3. Update CHANGELOG.md with new version section"
-    echo "4. Provide commit and tag templates for release"
-    echo ""
-    echo "Note: This script only modifies CHANGELOG.md and provides templates."
-    echo "No git commands are executed automatically."
-    exit 1
+changelog=CHANGELOG.md
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/prepare-release.sh
+
+Run on the release branch after bumping the version in [workspace.package] of Cargo.toml.
+Adds the version's section to CHANGELOG.md from the notes under [Unreleased] and the
+Conventional Commits on the branch, then resets [Unreleased]. Released sections are left
+byte-identical and nothing is committed; undo with `git checkout -- CHANGELOG.md`.
+USAGE
+}
+
+fail() {
+  printf 'prepare-release: %s\n' "$*" >&2
+  exit 1
+}
+
+case ${1:-} in
+  "") ;;
+  -h | --help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+# --- Version ------------------------------------------------------------------------------------
+
+if [[ $(git branch --show-current) == master ]]; then
+  fail "run this on the release branch, not on master"
+fi
+git fetch --quiet origin master || fail "cannot fetch origin/master"
+
+workspace_version() {
+  sed -n '/^\[workspace\.package\]/,/^\[/s/^version = "\(.*\)"$/\1/p'
+}
+version=$(workspace_version < Cargo.toml)
+released=$(git show origin/master:Cargo.toml | workspace_version)
+
+semantic_version='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+if [[ ! $version =~ $semantic_version ]]; then
+  fail "the [workspace.package] version '$version' in Cargo.toml is not X.Y.Z or X.Y.Z-PRERELEASE"
+fi
+if [[ $version == "$released" ]]; then
+  fail "the version is still $released, as on master; bump it in [workspace.package] of Cargo.toml"
+fi
+lowest=$(printf '%s\n%s\n' "${version%%-*}" "${released%%-*}" |
+  sort -t. -k1,1n -k2,2n -k3,3n | head -n 1)
+if [[ ${version%%-*} != "${released%%-*}" && $lowest == "${version%%-*}" ]]; then
+  fail "version $version is older than $released on master"
+fi
+# CI builds with --locked, so the lock file must already carry the new version.
+locked=$(awk '$0 == "name = \"train-station\"" { getline; print; exit }' Cargo.lock)
+if [[ $locked != "version = \"$version\"" ]]; then
+  fail "Cargo.lock does not list train-station $version; refresh it with" \
+    "\`cargo update --workspace\`"
 fi
 
-echo "=== Train Station Release Preparation ==="
-echo ""
+# --- Safe start ---------------------------------------------------------------------------------
 
-# Get current branch
-CURRENT_BRANCH=$(git branch --show-current)
-if [ "$CURRENT_BRANCH" = "master" ]; then
-    echo "Error: This script should be run from a feature branch, not master"
-    echo "Current branch: $CURRENT_BRANCH"
-    echo ""
-    echo "Please run this from your feature branch before merging to master."
-    exit 1
+[[ -f $changelog ]] || fail "$changelog not found"
+if [[ -n $(git status --porcelain -- "$changelog") ]]; then
+  fail "$changelog has uncommitted changes; commit or restore them first, so that" \
+    "\`git checkout -- $changelog\` undoes exactly this run"
+fi
+if grep -q $'\r' "$changelog"; then
+  fail "$changelog has CRLF line endings; convert it to LF first"
+fi
+unreleased_line=$(awk '$0 == "## [Unreleased]" { print NR }' "$changelog")
+if [[ ! $unreleased_line =~ ^[0-9]+$ ]]; then
+  fail "$changelog needs exactly one \`## [Unreleased]\` heading"
+fi
+if awk -v heading="## [$version]" 'index($0, heading) == 1 { found = 1 } END { exit !found }' \
+  "$changelog"; then
+  fail "$changelog already has a section for $version; edit it by hand, or delete it to" \
+    "generate it again"
+fi
+# Everything from the first released section to the end of the file is copied byte for byte.
+total_lines=$(awk 'END { print NR }' "$changelog")
+first_release=$(awk -v after="$unreleased_line" 'NR > after && /^## / { print NR; exit }' \
+  "$changelog")
+first_release=${first_release:-$((total_lines + 1))}
+
+work=""
+candidate=""
+trap 'rm -rf "$work" "$candidate"' EXIT
+work=$(mktemp -d "${TMPDIR:-/tmp}/prepare-release.XXXXXX")
+
+# --- Entries from the commits on the branch -----------------------------------------------------
+
+section_for() {
+  case $1 in
+    feat) echo "Added" ;;
+    fix) echo "Fixed" ;;
+    perf) echo "Performance" ;;
+    docs) echo "Documentation" ;;
+    chore) echo "Maintenance" ;;
+    *) echo "Other changes" ;;
+  esac
+}
+
+capitalize() {
+  printf '%s%s\n' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"
+}
+
+# One indented bullet per list item or paragraph of a commit body: wrapped lines are joined, and
+# `Name-by:` trailers (Co-Authored-By, Signed-off-by) and the BREAKING CHANGE footer are left out.
+# So are pull request template leftovers in a squash message: headings, HTML comments and
+# checklist items (`- [ ]`, `- [x]`).
+body_bullets() {
+  awk '
+    function emit() { if (item != "") print "    - " item; item = "" }
+    { sub(/\r$/, "") }
+    comment { if (index($0, "-->")) comment = 0; next }
+    /^[ \t]*<!--/ { emit(); if (!index($0, "-->")) comment = 1; next }
+    /^#+[ \t]/ { emit(); next }
+    /^[ \t]*[-*][ \t]+\[[ xX]\]/ { emit(); next }
+    /^BREAKING[ -]CHANGE:/ { emit(); breaking = 1; next }
+    breaking && /^[A-Za-z][A-Za-z-]*: / { breaking = 0 }
+    breaking { next }
+    tolower($0) ~ /^[a-z-]+-by: / { next }
+    !NF { emit(); next }
+    /^[ \t]*[-*][ \t]+/ { emit(); sub(/^[ \t]*[-*][ \t]+/, ""); item = $0; next }
+    { sub(/^[ \t]+/, ""); item = (item == "") ? $0 : item " " $0 }
+    END { emit() }
+  '
+}
+
+# The text of the BREAKING CHANGE footer on one line. It runs to the next footer or the end of
+# the message, as Conventional Commits defines it.
+breaking_text() {
+  awk '
+    { sub(/\r$/, "") }
+    /^BREAKING[ -]CHANGE:/ {
+      found = 1; sub(/^BREAKING[ -]CHANGE:[ \t]*/, "")
+      text = (text == "") ? $0 : text " " $0; next
+    }
+    found && /^[A-Za-z][A-Za-z-]*: / { found = 0 }
+    found && NF { sub(/^[ \t]+/, ""); text = (text == "") ? $0 : text " " $0 }
+    END { print text }
+  '
+}
+
+subject_pattern='^([a-z]+)(\([^)]*\))?(!)?:[[:space:]]*(.+)$'
+release_pattern='^chore(\([^)]*\))?:[[:space:]]*release version '
+commits=$(git rev-list --reverse --no-merges origin/master..HEAD)
+for commit in $commits; do
+  subject=$(git log -n 1 --format=%s "$commit")
+  body=$(git log -n 1 --format=%b "$commit")
+  # The release commit itself is not a change.
+  if [[ $subject =~ $release_pattern ]]; then
+    continue
+  fi
+  # The section heading names the type, so the entry drops the `type(scope)!:` prefix.
+  if [[ $subject =~ $subject_pattern ]]; then
+    type=${BASH_REMATCH[1]}
+    breaking_mark=${BASH_REMATCH[3]}
+    summary=${BASH_REMATCH[4]}
+    section=$(section_for "$type")
+  else
+    breaking_mark=""
+    summary=$subject
+    section="Other changes"
+  fi
+  summary=$(capitalize "$summary")
+  {
+    printf -- '- %s\n' "$summary"
+    printf '%s\n' "$body" | body_bullets
+  } >> "$work/$section"
+  # Breaking: `!` before the colon or a BREAKING CHANGE footer; the footer text is the entry.
+  breaking=$(printf '%s\n' "$body" | breaking_text)
+  if [[ -n $breaking_mark || -n $breaking ]]; then
+    printf -- '- %s\n' "$(capitalize "${breaking:-$summary}")" >> "$work/Breaking changes"
+  fi
+done
+
+for section in "Breaking changes" Added Fixed Performance Documentation Maintenance \
+  "Other changes"; do
+  if [[ -f $work/$section ]]; then
+    printf '### %s\n' "$section"
+    cat "$work/$section"
+  fi
+done > "$work/generated.md"
+
+# --- The new section ----------------------------------------------------------------------------
+
+awk -v first="$((unreleased_line + 1))" -v last="$((first_release - 1))" \
+  'NR >= first && NR <= last' "$changelog" > "$work/unreleased.md"
+
+# Hand-written lines are copied as written; empty `- ` placeholders and the sections left empty
+# are dropped. Commit entries follow the hand-written ones under the same heading. Sections with
+# the standard names are put in the standard order, breaking changes first; other hand-written
+# sections stay above or below them, as written. Prose left under an otherwise empty template
+# section closes the release section.
+awk '
+  function trim(text) {
+    sub(/^([ \t]*\n)+/, "", text)
+    sub(/\n([ \t]*\n)+$/, "\n", text)
+    return text
+  }
+  function has_list(text,    lines, count, i) {
+    count = split(text, lines, "\n")
+    for (i = 1; i <= count; i++) if (lines[i] ~ /^[ \t]*([-*+]|[0-9]+[.)])[ \t]/) return 1
+    return 0
+  }
+  function ends_in_list(text,    lines, count) {
+    count = split(text, lines, "\n")
+    return lines[count - 1] ~ /^([ \t]+|([-*+]|[0-9]+[.)])[ \t])/
+  }
+  function emit(heading,    notes, entries) {
+    notes = trim(written[heading]); entries = generated[heading]
+    done[heading] = 1
+    if (placeholder[heading] && notes != "" && !has_list(notes)) {
+      closing = closing notes "\n"
+      notes = ""
+    }
+    if (notes == "" && entries == "") return
+    printf "%s\n\n%s", heading, notes
+    if (notes != "" && entries != "" && !ends_in_list(notes)) printf "\n"
+    printf "%s\n", entries
+  }
+  BEGIN {
+    list = "Breaking changes,Added,Changed,Deprecated,Removed,Fixed,Performance,Security"
+    count = split(list ",Documentation,Maintenance,Other changes", names, ",")
+    for (i = 1; i <= count; i++) { standard[i] = "### " names[i]; is_standard[standard[i]] = 1 }
+  }
+  FILENAME == ARGV[1] && /^### / {
+    current = $0
+    if (!(current in written)) {
+      order[++sections] = current; written[current] = ""
+      above[current] = !standard_seen
+    }
+    if (current in is_standard) standard_seen = 1
+    next
+  }
+  FILENAME == ARGV[1] && /^[ \t]*-[ \t]*$/ { placeholder[current] = 1; next }
+  FILENAME == ARGV[1] && current == "" { preamble = preamble $0 "\n"; next }
+  FILENAME == ARGV[1] { written[current] = written[current] $0 "\n"; next }
+  /^### / { current = $0; next }
+  { generated[current] = generated[current] $0 "\n" }
+  END {
+    preamble = trim(preamble)
+    if (preamble != "") printf "%s\n", preamble
+    for (i = 1; i <= sections; i++)
+      if (!(order[i] in is_standard) && above[order[i]]) emit(order[i])
+    for (i = 1; i <= count; i++)
+      if ((standard[i] in written) || (standard[i] in generated)) emit(standard[i])
+    for (i = 1; i <= sections; i++) if (!(order[i] in done)) emit(order[i])
+    printf "%s", closing
+  }
+' "$work/unreleased.md" "$work/generated.md" | awk '
+  # One blank line between blocks and none at the end.
+  NF { if (blank && printed) print ""; blank = 0; printed = 1; print; next }
+  { blank = 1 }
+' > "$work/release.md"
+
+if [[ ! -s $work/release.md ]]; then
+  fail "nothing to release: no notes under [Unreleased] and no commits on the branch besides the" \
+    "release commit"
 fi
 
-echo "Current branch: $CURRENT_BRANCH"
+# --- The new file -------------------------------------------------------------------------------
 
-# Fetch latest master to ensure we have up-to-date comparison
-echo "Fetching latest master for comparison..."
-git fetch origin master
+# A copy keeps the file mode; the candidate is beside the original so the final rename is atomic.
+candidate=$(mktemp "$changelog.XXXXXX")
+cp -p "$changelog" "$candidate"
+{
+  head -n "$unreleased_line" "$changelog"
+  echo
+  for section in Added Changed Fixed Performance "Breaking changes" Documentation Maintenance \
+    Security; do
+    printf '### %s\n- \n\n' "$section"
+  done
+  printf '## [%s] - %s\n\n' "$version" "$(date +%Y-%m-%d)"
+  cat "$work/release.md"
+  if ((first_release <= total_lines)); then
+    echo
+    tail -n +"$first_release" "$changelog"
+  fi
+} > "$candidate"
 
-# Get version from current branch and master
-CURRENT_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
-MASTER_VERSION=$(git show origin/master:Cargo.toml | grep '^version = ' | head -1 | sed 's/version = "\(.*\)"/\1/')
+# --- Checks before the original is replaced -----------------------------------------------------
 
-echo "Master version: $MASTER_VERSION"
-echo "Current version: $CURRENT_VERSION"
-
-# Check if version has been updated
-if [ "$CURRENT_VERSION" = "$MASTER_VERSION" ]; then
-    echo ""
-    echo "Error: Version has not been updated compared to master"
-    echo "Please update the version in Cargo.toml before running this script."
-    echo ""
-    echo "Current version in both branches: $CURRENT_VERSION"
-    echo "Expected: A newer version than $MASTER_VERSION"
-    exit 1
-fi
-
-echo ""
-echo "Version has been updated: $MASTER_VERSION → $CURRENT_VERSION"
-
-# Generate changelog entries from branch changes
-echo ""
-echo "=== Generating Changelog Entries ==="
-
-# Get all commits from master to current branch (including staged changes)
-COMMIT_RANGE="origin/master..HEAD"
-echo "Analyzing changes from master to current branch..."
-
-# Check if there are any commits to analyze
-COMMIT_COUNT=$(git rev-list --count $COMMIT_RANGE 2>/dev/null || echo "0")
-if [ "$COMMIT_COUNT" -eq 0 ]; then
-    echo "Warning: No commits found between master and current branch"
-    echo "This might indicate the branch is not ahead of master"
-fi
-
-# Create temporary changelog content
-TEMP_CHANGELOG=$(mktemp)
-echo "## [$CURRENT_VERSION] - $(date +%Y-%m-%d)" > "$TEMP_CHANGELOG"
-echo "" >> "$TEMP_CHANGELOG"
-
-# Parse conventional commits and categorize by full commit messages
-# Get all commit hashes in reverse order (oldest first for proper changelog order)
-COMMIT_HASHES=$(git rev-list --reverse $COMMIT_RANGE 2>/dev/null || true)
-
-# Initialize sections
-FEAT_COMMITS=""
-FIX_COMMITS=""
-PERF_COMMITS=""
-DOCS_COMMITS=""
-CHORE_COMMITS=""
-BREAKING_COMMITS=""
-OTHER_COMMITS=""
-
-# Process each commit individually to get full messages
-if [ -n "$COMMIT_HASHES" ]; then
-    for commit in $COMMIT_HASHES; do
-        # Get the commit subject and body separately
-        SUBJECT=$(git log --format="%s" -n 1 "$commit")
-        RAW_BODY=$(git log --format="%b" -n 1 "$commit")
-
-        # Strip conventional prefix from subject since section headers indicate the type
-        STRIPPED_SUBJECT=$(echo "$SUBJECT" | sed -E 's/^[a-z]+(!)?(\([^)]*\))?:[[:space:]]*//')
-        COMMIT_ENTRY="- $STRIPPED_SUBJECT"
-        
-        # Format body as indented bullet list (    - ...), stripping any existing list markers
-        if [ -n "$RAW_BODY" ]; then
-            BODY_BULLETS=$(echo "$RAW_BODY" \
-              | sed 's/\r$//' \
-              | awk 'NF' \
-              | sed -E 's/^[[:space:]]*[-*][[:space:]]+//' \
-              | sed -E 's/^[[:space:]]+//' \
-              | sed 's/^/    - /')
-            if [ -n "$BODY_BULLETS" ]; then
-                COMMIT_ENTRY="$COMMIT_ENTRY"$'\n'"$BODY_BULLETS"
-            fi
-        fi
-        
-        # Check for breaking changes first (any commit with !)
-        if [[ "$SUBJECT" =~ ! ]]; then
-            if [ -n "$BREAKING_COMMITS" ]; then
-                BREAKING_COMMITS="$BREAKING_COMMITS"$'\n\n'
-            fi
-            
-            # For breaking changes, extract BREAKING CHANGE: content or use already-stripped subject
-            BREAKING_ENTRY=""
-            if [[ "$RAW_BODY" =~ BREAKING\ CHANGE:[[:space:]]*(.*) ]]; then
-                # Extract text after "BREAKING CHANGE:"
-                BREAKING_TEXT="${BASH_REMATCH[1]}"
-                BREAKING_ENTRY="- $BREAKING_TEXT"
-            else
-                # Fallback to stripped subject (prefix already removed above)
-                BREAKING_ENTRY="- $STRIPPED_SUBJECT"
-            fi
-            
-            BREAKING_COMMITS="$BREAKING_COMMITS$BREAKING_ENTRY"
-        fi
-        
-        # Categorize based on conventional commit type
-        if [[ "$SUBJECT" =~ ^feat[^:]*: ]]; then
-            if [ -n "$FEAT_COMMITS" ]; then
-                FEAT_COMMITS="$FEAT_COMMITS"$'\n\n'
-            fi
-            FEAT_COMMITS="$FEAT_COMMITS$COMMIT_ENTRY"
-        elif [[ "$SUBJECT" =~ ^fix[^:]*: ]]; then
-            if [ -n "$FIX_COMMITS" ]; then
-                FIX_COMMITS="$FIX_COMMITS"$'\n\n'
-            fi
-            FIX_COMMITS="$FIX_COMMITS$COMMIT_ENTRY"
-        elif [[ "$SUBJECT" =~ ^perf[^:]*: ]]; then
-            if [ -n "$PERF_COMMITS" ]; then
-                PERF_COMMITS="$PERF_COMMITS"$'\n\n'
-            fi
-            PERF_COMMITS="$PERF_COMMITS$COMMIT_ENTRY"
-        elif [[ "$SUBJECT" =~ ^docs[^:]*: ]]; then
-            if [ -n "$DOCS_COMMITS" ]; then
-                DOCS_COMMITS="$DOCS_COMMITS"$'\n\n'
-            fi
-            DOCS_COMMITS="$DOCS_COMMITS$COMMIT_ENTRY"
-        elif [[ "$SUBJECT" =~ ^chore[^:]*: ]] && [[ ! "$SUBJECT" =~ release ]]; then
-            if [ -n "$CHORE_COMMITS" ]; then
-                CHORE_COMMITS="$CHORE_COMMITS"$'\n\n'
-            fi
-            CHORE_COMMITS="$CHORE_COMMITS$COMMIT_ENTRY"
-        else
-            # Handle other commit types (refactor, test, style, etc.)
-            if [ -n "$OTHER_COMMITS" ]; then
-                OTHER_COMMITS="$OTHER_COMMITS"$'\n\n'
-            fi
-            OTHER_COMMITS="$OTHER_COMMITS$COMMIT_ENTRY"
-        fi
-    done
-fi
-
-# Add sections to changelog
-echo "### Added" >> "$TEMP_CHANGELOG"
-if [ -n "$FEAT_COMMITS" ]; then
-    echo "$FEAT_COMMITS" >> "$TEMP_CHANGELOG"
+head -n "$unreleased_line" "$changelog" > "$work/header.old"
+head -n "$unreleased_line" "$candidate" > "$work/header.new"
+tail -n +"$first_release" "$changelog" > "$work/history.old"
+history_bytes=$(($(wc -c < "$work/history.old")))
+if ((history_bytes > 0)); then
+  tail -c "$history_bytes" "$candidate" > "$work/history.new"
 else
-    echo "- No new features" >> "$TEMP_CHANGELOG"
+  : > "$work/history.new"
 fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Fixed" >> "$TEMP_CHANGELOG"
-if [ -n "$FIX_COMMITS" ]; then
-    echo "$FIX_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No bug fixes" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Performance" >> "$TEMP_CHANGELOG"
-if [ -n "$PERF_COMMITS" ]; then
-    echo "$PERF_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No performance improvements" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Breaking Changes" >> "$TEMP_CHANGELOG"
-if [ -n "$BREAKING_COMMITS" ]; then
-    echo "$BREAKING_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No breaking changes" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Documentation" >> "$TEMP_CHANGELOG"
-if [ -n "$DOCS_COMMITS" ]; then
-    echo "$DOCS_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No documentation changes" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Maintenance" >> "$TEMP_CHANGELOG"
-if [ -n "$CHORE_COMMITS" ]; then
-    echo "$CHORE_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No maintenance changes" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-echo "### Other Changes" >> "$TEMP_CHANGELOG"
-if [ -n "$OTHER_COMMITS" ]; then
-    echo "$OTHER_COMMITS" >> "$TEMP_CHANGELOG"
-else
-    echo "- No other changes" >> "$TEMP_CHANGELOG"
-fi
-echo "" >> "$TEMP_CHANGELOG"
-
-# Update CHANGELOG.md by inserting new version after [Unreleased]
-echo ""
-echo "=== Updating CHANGELOG.md ==="
-
-if [ -f "CHANGELOG.md" ]; then
-    echo "Updating CHANGELOG.md..."
-    
-    # Create temporary file for updated changelog
-    UPDATED_CHANGELOG=$(mktemp)
-    
-    # Find where the Unreleased section ends
-    UNRELEASED_END=$(grep -n "^## \[Unreleased\]" CHANGELOG.md | cut -d: -f1)
-    FIRST_RELEASE=$(grep -n "^## \[[0-9]" CHANGELOG.md | head -1 | cut -d: -f1)
-    
-    # Copy header and Unreleased section title
-    sed -n "1,${UNRELEASED_END}p" CHANGELOG.md > "$UPDATED_CHANGELOG"
-    
-    # Add reset Unreleased section
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Added" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Changed" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Fixed" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Performance" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Breaking Changes" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Documentation" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Maintenance" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    echo "### Security" >> "$UPDATED_CHANGELOG"
-    echo "- " >> "$UPDATED_CHANGELOG"
-    echo "" >> "$UPDATED_CHANGELOG"
-    
-    # Add the new version section
-    cat "$TEMP_CHANGELOG" >> "$UPDATED_CHANGELOG"
-    
-    # Add all existing releases (preserve everything from first release onward)
-    if [ -n "$FIRST_RELEASE" ]; then
-        sed -n "${FIRST_RELEASE},\$p" CHANGELOG.md >> "$UPDATED_CHANGELOG"
-    fi
-    
-    # Replace the original changelog
-    mv "$UPDATED_CHANGELOG" "CHANGELOG.md"
-    echo "CHANGELOG.md updated successfully"
-else
-    echo "Warning: CHANGELOG.md not found, creating new one..."
-    cat > "CHANGELOG.md" << EOF
-# Changelog
-
-All notable changes to this project will be documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
-## [Unreleased]
-
-### Added
-- 
-
-### Changed
-- 
-
-### Fixed
-- 
-
-### Performance
-- 
-
-### Breaking Changes
-- 
-
-### Documentation
-- 
-
-### Maintenance
-- 
-
-### Security
-- 
-
-EOF
-    cat "$TEMP_CHANGELOG" >> "CHANGELOG.md"
-    echo "✓ CHANGELOG.md created with new version section"
+if ! cmp -s "$work/header.old" "$work/header.new" ||
+  ! cmp -s "$work/history.old" "$work/history.new"; then
+  fail "the lines outside [Unreleased] would not stay byte-identical; $changelog is unchanged"
 fi
 
-# Clean up temporary file
-rm "$TEMP_CHANGELOG"
+awk -v heading="## [$version]" '
+  index($0, heading) == 1 { section = 1; next }
+  section && /^## / { exit }
+  section
+' "$candidate" > "$work/section.new"
+lost=$(awk '
+  FILENAME == ARGV[1] {
+    if (NF && $0 !~ /^### / && $0 !~ /^[ \t]*-[ \t]*$/) need[$0]++
+    next
+  }
+  ($0 in need) && need[$0] > 0 { need[$0]-- }
+  END { for (line in need) if (need[line] > 0) print "  " line }
+' "$work/unreleased.md" "$work/section.new")
+if [[ -n $lost ]]; then
+  fail "these [Unreleased] lines would be missing from the $version section; $changelog is" \
+    "unchanged:"$'\n'"$lost"
+fi
 
-# Normalize CHANGELOG formatting (bullets/blank lines) recursively
-echo "Normalizing CHANGELOG formatting..."
-TMP_NORM=$(mktemp)
-awk 'NF{blank=0} !NF{if(blank) next; blank=1} {print}' CHANGELOG.md > "$TMP_NORM"
-mv "$TMP_NORM" CHANGELOG.md
-sed -i -E \
-  -e 's/^([[:space:]]*-)[[:space:]]+$/\1 /' \
-  -e 's/^  - /    - /' \
-  -e 's/^[[:space:]]+$/\n/' \
-  CHANGELOG.md
+mv -f "$candidate" "$changelog"
 
-# Show the generated changelog section
-echo ""
-echo "=== Generated Changelog Section ==="
-sed -n "/^## \[$CURRENT_VERSION\]/,/^## \[/{ /^## \[/{ /$CURRENT_VERSION/p; /$CURRENT_VERSION/!q }; /^## \[/!p }" CHANGELOG.md
+# --- Report -------------------------------------------------------------------------------------
 
-echo ""
-echo "=== Release Preparation Complete! ==="
-echo ""
-echo "Changes made:"
-echo "- Updated CHANGELOG.md with version $CURRENT_VERSION section"
-echo ""
-echo "=== COMMIT TEMPLATE ==="
-echo "Use this commit message for the final commit before merging to master:"
-echo ""
-echo "chore: release version $CURRENT_VERSION"
-echo ""
-echo "=== TAG TEMPLATE ==="
-echo "Use this tag after merging to master:"
-echo ""
-echo "v$CURRENT_VERSION"
-echo ""
-echo "=== NEXT STEPS ==="
-echo "1. Review the CHANGELOG.md changes:"
-echo "   git diff CHANGELOG.md"
-echo ""
-echo "2. Commit the changelog (copy and paste):"
-echo "   git add CHANGELOG.md"
-echo "   git commit -m \"chore: release version $CURRENT_VERSION\""
-echo ""
-echo "3. Merge this branch to master (via PR or direct merge)"
-echo ""
-echo "4. After merging to master, create and push the tag:"
-echo "   git checkout master"
-echo "   git pull origin master"
-echo "   git tag v$CURRENT_VERSION"
-echo "   git push origin master --tags"
-echo ""
-echo "5. GitHub Actions will automatically create the release"
-echo ""
-echo "IMPORTANT: This script only modified CHANGELOG.md."
-echo "No other files were changed, and no git commands were executed."
-echo ""
-echo "Release preparation completed successfully!"
+cat <<REPORT
+$changelog: added the $version section (master has $released) and reset [Unreleased].
+
+## [$version] - $(date +%Y-%m-%d)
+
+$(cat "$work/release.md")
+
+$(git diff --stat -- "$changelog")
+
+Undo with: git checkout -- $changelog
+
+Next steps:
+1. Review and edit the new section:
+     git diff $changelog
+2. Commit the release:
+     git add Cargo.toml Cargo.lock $changelog
+     git commit -m "chore: release version $version"
+3. Push the branch, open a pull request with a Conventional Commit title, wait for CI and
+   squash-merge it into master.
+4. Tag the merge commit and push the tag; release.yml creates the GitHub release from the
+   $version section:
+     git checkout master
+     git pull --ff-only origin master
+     git tag -a v$version -m "Train Station $version"
+     git push origin v$version
+5. Publish to crates.io: run the Publish workflow (publish.yml) from master with tag v$version.
+REPORT

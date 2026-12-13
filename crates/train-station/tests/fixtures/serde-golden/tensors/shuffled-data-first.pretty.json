@@ -1,0 +1,18 @@
+{
+  "format": "train-station.tensor",
+  "version": 1,
+  "dtype": "u8",
+  "shape": [
+    2,
+    3
+  ],
+  "encoding": "values",
+  "data": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ]
+}

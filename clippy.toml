@@ -1,0 +1,26 @@
+# Clippy 0.1.98 (Rust 1.98.1). This file sets lint *configuration*, not levels.
+# Levels live in Cargo.toml `[workspace.lints]`.
+# https://doc.rust-lang.org/clippy/configuration.html
+# https://doc.rust-lang.org/clippy/lint_configuration.html
+
+msrv = "1.98.1"
+
+# Pre-1.0 rewrite: suggest public-API changes instead of suppressing them.
+avoid-breaking-exported-api = false
+
+# Project style: functions take 3 arguments or less unless more is required.
+# Clippy does not count `self`.
+too-many-arguments-threshold = 3
+
+# Project style: functions 100 lines or less unless a longer body is required.
+too-many-lines-threshold = 100
+
+# Do not abbreviate names. Threshold 1 lints 1-char idents; keep numeric index letters.
+min-ident-chars-threshold = 1
+allowed-idents-below-min-chars = ["i", "j", "k", "n", "x", "y", "z", "w", ".."]
+
+# Restriction lint `disallowed_types` is denied in Cargo.toml.
+disallowed-types = [
+    { path = "std::sync::Mutex", reason = "Lock-free by default; do not add Mutex unless there is no lock-free design." },
+    { path = "std::sync::RwLock", reason = "Lock-free by default; do not add RwLock unless there is no lock-free design." },
+]

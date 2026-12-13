@@ -1,252 +1,210 @@
-# Train Station
+<!-- This file is also the crates.io page, where relative links do not resolve: keep links and images absolute. -->
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/banner.jpg" alt="Train Station: the fundamental ML toolkit. Ultimate performance, zero dependencies, maximum control." width="100%">
+</p>
 
-[![CI](https://github.com/ewhinery8/train-station/actions/workflows/ci.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci.yml)
-[![Linux](https://github.com/ewhinery8/train-station/actions/workflows/ci-linux.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-linux.yml)
-[![Windows](https://github.com/ewhinery8/train-station/actions/workflows/ci-windows.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-windows.yml)
-[![macOS](https://github.com/ewhinery8/train-station/actions/workflows/ci-macos.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/ci-macos.yml)
-[![Release](https://github.com/ewhinery8/train-station/actions/workflows/release.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/release.yml)
-[![Architecture](https://img.shields.io/badge/arch-x86__64%20%7C%20ARM64-green)](https://github.com/ewhinery8/train-station#platform-support)
-[![Cross-Compile](https://github.com/ewhinery8/train-station/actions/workflows/cross-compile.yml/badge.svg)](https://github.com/ewhinery8/train-station/actions/workflows/cross-compile.yml)
-[![Crates.io](https://img.shields.io/crates/v/train-station.svg)](https://crates.io/crates/train-station)
-[![Documentation](https://docs.rs/train-station/badge.svg)](https://docs.rs/train-station)
-[![License](https://img.shields.io/crates/l/train-station.svg)](https://github.com/ewhinery8/train-station#license)
-[![Rust Version](https://img.shields.io/badge/rustc-1.89+-blue.svg)](https://blog.rust-lang.org/2023/06/01/Rust-1.89.0.html)
+<p align="center">
+  <a href="https://github.com/ewhinery8/train-station/actions/workflows/ci.yml"><img src="https://github.com/ewhinery8/train-station/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://crates.io/crates/train-station"><img src="https://img.shields.io/crates/v/train-station.svg" alt="Crates.io"></a>
+  <a href="https://docs.rs/train-station"><img src="https://docs.rs/train-station/badge.svg" alt="Documentation"></a>
+  <a href="#license"><img src="https://img.shields.io/crates/l/train-station.svg" alt="License"></a>
+  <img src="https://img.shields.io/badge/dependencies-0-brightgreen.svg" alt="Zero dependencies">
+</p>
 
-> A zero-dependency, PyTorch-inspired, maximum-performance Rust machine learning library.
+**Train Station is the fundamental machine learning toolkit for Rust**: PyTorch-style tensors,
+automatic differentiation and a fast CPU runtime in pure Rust, with zero dependencies. It gives
+researchers and engineers small, verified primitives to build new layers, architectures and
+training methods on, then ships them as one self-contained binary.
 
-> Pre-1.0 notice: The public API is still evolving. Until 1.0, breaking changes may occur in
-> minor releases (e.g., 0.x → 0.(x+1)). Pin versions accordingly if you need stability.
+## Performance
 
-### Table of Contents
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/charts/headline.png" width="820" alt="Speedup over PyTorch on the same 4 CPU cores, log scale. Forward and backward: causal attention (GPT-2 style) 2.0 times, attention (BERT-base) 1.6 times, softmax 1.3 times, ResNet 3 by 3 convolution 1.2 times, BERT-base linear projection 1.2 times, SAC and TD3 linear layer 1.2 times, cross-entropy over 1000 classes 1.1 times. MLP training step 1.9 times. Full reinforcement-learning runs at default settings: TD3 2.5 times, DQN 1.3 times, SAC 1.3 times.">
+</p>
 
-- [Why Train Station](#why-train-station)
-- [Quick Start](#quick-start)
-- [Examples](#examples)
-- [Recent Releases](#recent-releases)
-- [Standout Architecture](#standout-architecture)
-  - [SIMD-aligned TensorMemoryPool](#simd-aligned-tensormemorypool)
-  - [Safe, zero-copy View system](#safe-zero-copy-view-system)
-  - [Iterator-first API](#iterator-first-api)
-  - [Thread-safe GradTrack](#thread-safe-gradtrack)
-  - [Broadcasting](#broadcasting)
-- [Operations & Capabilities](#operations--capabilities)
-- [Performance](#performance)
-- [Install & Platform Support](#install--platform-support)
-- [Links](#links)
-  - [CUDA Status](#cuda-status)
-  - [Roadmap](#roadmap)
+**Core for core, as fast as PyTorch on average, and faster on 10 of 15 typical workloads.** Across
+BERT-base, GPT-2, ResNet, ImageNet and SAC/TD3 shapes on the same 4 cores, Train Station averages
+**1.1×** PyTorch's speed (geometric mean), from 0.4× (layer norm) to **2.0×** (causal attention).
+With every core of a 24-core machine at each library's defaults it averages 0.8×, from 0.13× to
+1.9×: faster on attention and small-model training, slower today on large matrix multiplies,
+convolutions, GELU and layer norm.
 
-### Why Train Station
+- **Fast to iterate.** An MLP training step runs 1.7–1.9× faster than PyTorch's at default
+  settings, and full TD3, DQN and SAC runs finish 1.3–2.5× sooner.
+- **Starts instantly.** A Train Station program is running in under a millisecond; `import torch`
+  alone takes 0.85 s.
+- **Memory that stays put.** The pool serves 99.9% of a training step's buffers from reuse: 9 new
+  system allocations in 50 steps instead of 7,000, and a 1.1–1.3× faster step.
 
-- **Zero dependencies**: pure Rust, no BLAS/MKL or FFI required.
-- **Performance**: AVX512/AVX2/SSE2 dispatch, cache-aware kernels, SIMD-aligned memory.
-- **Research-ready**: clean, explicit primitives for novel layers/architectures.
-- **Safety with control**: zero-copy views, copy-on-write on mutation, bounds-checked access.
-- **PyTorch-inspired API**: intentionally mirrors PyTorch semantics so users can transfer skills/code patterns easily; iterators integrate with autograd.
+**Only getting faster.** Every release targets the slowest operations first and keeps refining the
+kernels, so these numbers improve from release to release. Found a slow operation or shape?
+[Report it](https://github.com/ewhinery8/train-station/issues/new?template=feature_request.yml)
+through the feature request form (kind: Performance) and include the shape, dtype and your timing.
 
-Train Station’s purpose is to advance research. It provides low-level control and simple, composable building blocks so you can construct larger objects and full networks with confidence. We aim to be a solid foundation for the next generation of AI architectures, training procedures, and systems.
+Setup, method and the operations still slower than PyTorch:
+[Performance](https://github.com/ewhinery8/train-station/blob/master/docs/performance.md#results).
 
-Note on data types: the core currently targets `f32` tensors. We will expand to additional data types over time.
+## Secure by construction
 
-### Quick Start
+Every dependency is code you ship without reading. A typical ML framework brings a Python
+interpreter, C++ libraries and dozens of packages with it; Train Station brings none.
 
-```rust
-use train_station::{Tensor, Device, Adam};
+- **No dependencies to attack.** Nothing but the Rust standard library, so every attack vector a
+  dependency would add is gone: no transitive crates to audit, pin or patch. `cargo tree` prints
+  one line.
+- **Nothing to load at run time.** No Python interpreter and no shared libraries; with musl, one
+  fully static binary. The optional CUDA driver loads only when you ask for a GPU.
 
-let x = Tensor::randn(vec![32, 784], None);
-let w = Tensor::randn(vec![784, 128], None).with_requires_grad();
-let b = Tensor::zeros(vec![128]).with_requires_grad();
+Report vulnerabilities privately: [SECURITY.md](https://github.com/ewhinery8/train-station/blob/master/SECURITY.md).
 
-let y = x.matmul(&w).add_tensor(&b).relu();
-let loss = y.sum();
-loss.backward(None);
+## Train Station and PyTorch
 
-let mut opt = Adam::new();
-opt.add_parameters(&[&w, &b]);
-opt.step(&mut [&mut w, &mut b]);
-```
+| | Train Station | PyTorch |
+|---|:---:|:---:|
+| **Familiar from day one** | | |
+| PyTorch-style API: `Tensor`, `a + b`, `backward()`, `no_grad()`, `requires_grad` | ✅ | ✅ |
+| 17 dtypes: `f16`, `bf16`, `f32`, `f64`, complex, signed and unsigned integers, `bool` | ✅ | ✅ |
+| Linear, convolution, attention, layer and RMS norm, softmax, cross-entropy | ✅ | ✅ |
+| Save and load, `requires_grad` included, safetensors-compatible | ✅ | ✅ |
+| **Built for research** | | |
+| Bit-identical CPU results on every SIMD level and at every thread count | ✅ | |
+| Every operation and gradient verified against LibTorch on every dtype | ✅ | |
+| Automatic fusion with no compile step; switch to immediate execution to debug | ✅ | |
+| Thread control per runtime: worker ceilings, core pinning, allowed CPUs, caller-only mode | ✅ | one global thread count |
+| Memory control: hard CPU budgets, cache size and retention, `trim_memory()`, pools shared across runtimes | ✅ | |
+| Extend in plain Rust: your own operations, kernels, dtypes and devices | ✅ | C++ extensions |
+| **Built for deployment** | | |
+| Zero dependencies: pure Rust, no Python, no C++ runtime, no build scripts | ✅ | |
+| One static binary that starts in under a millisecond (`import torch`: 0.85 s) | ✅ | |
+| Compile-time thread safety, with zero-copy transfers between threads | ✅ | |
 
-### Examples
+Switching from PyTorch? [Coming from PyTorch](https://github.com/ewhinery8/train-station/blob/master/docs/getting-started.md#coming-from-pytorch) maps each
+habit to its Train Station form, and every example program has a PyTorch twin.
 
-- Browse numerous runnable examples in the repository `examples/` folder:
-  - https://github.com/ewhinery8/train-station/tree/master/train-station/examples
-
-Featured runnable examples (quick start)
-
-- Neural networks (building blocks)
-  - Basic Linear Layer: `cargo run --release --example basic_linear_layer`
-  - Feed-Forward Network: `cargo run --release --example feedforward_network`
-  - Encoder / Decoder / Transformer (attention): see `examples/neural_networks/*`
-
-- Supervised learning
-  - Binary classification (BCE-with-logits, normalized inputs):
-    `cargo run --release --example supervised_bce`
-  - Regression (MSE, inputs/targets scaled to [-1, 1]):
-    `cargo run --release --example supervised_regression`
-  - Multi-class classification (cross-entropy over logits):
-    `cargo run --release --example supervised_classification`
-
-- Reinforcement learning (small YardEnv control tasks)
-  - DQN (discrete): `cargo run --release --example dqn`
-  - TD3 (continuous): `cargo run --release --example td3`
-  - PPO continuous: `cargo run --release --example ppo_continuous`
-  - PPO discrete: `cargo run --release --example ppo_discrete`
-
-What these examples demonstrate
-
-- Pure public-API usage: Tensor ops, autograd (GradTrack), optimizers (Adam), views, transforms
-- Stable training loops: zero_grad → forward → loss.backward() → clipped step → clear graphs
-- Parameter linking: add parameters once; update in place (avoid cloning/replacing tensors)
-- Numerics: BCE-with-logits and CE over logits; input/target normalization for stability
-- Logging: concise loss/accuracy (supervised) and rewards/losses/grad norms (RL)
-
-Tip: run with `--release` for speed. Some RL examples support env vars (e.g., `DQN_STEPS`, `PPO_STEPS`) to adjust runtime.
-
-### Recent Releases
-
-For the most up-to-date notes:
-
-- Latest: https://github.com/ewhinery8/train-station/releases/latest
-- All releases (browse recent three): https://github.com/ewhinery8/train-station/releases
-
-
-### Standout Architecture
-
-#### SIMD-aligned TensorMemoryPool
-
-- Why it stands out
-  - **Predictable speedups** for small/medium tensors where alloc/free dominates.
-  - **SIMD-ready** memory guarantees mean kernels can use aligned loads/stores.
-  - **No foot-guns**: cross-thread drops are safe; pool returns gracefully to owner thread when possible.
-  - **No artificial limits**: pools grow with demand and trim idle capacity in the background.
-  
-- How it works
-  - **Thread-local pools** of ML-sized buffers (small/medium/large/xlarge) avoid contention.
-  - **Alignment by CPU**: runtime SIMD detection chooses 64/32/16-byte alignment.
-  - **Planned capacity**: requests round to lane multiples; xlarge grows exponentially for fewer system calls.
-  - **Cleanup gates**: trims only after enough ops and time have elapsed, preserving headroom to prevent thrash.
-- **Controls**: `with_no_mem_pool` forces system allocation; 
-  - **Threading note**: pools are thread-local; when returning tensors to another thread, prefer `with_no_mem_pool` for those allocations.
-
-#### Safe, zero-copy View system
-
-- Why it stands out
-  - **Zero-copy ergonomics** for common transforms without trading off safety.
-  - **Works with padding**: bounds are validated against true capacity, not just logical size.
-  - **Stable gradients**: view operations integrate with autograd for correct backprop.
-
-- How it works
-  - **Allocation owner** is shared across views; shapes/strides remap without copying.
-  - **Capacity checks** ensure `as_strided`/slices stay in-bounds; offsets validated before construction.
-  - **Copy-on-write**: mutating a tensor with active views clones storage to protect view semantics.
-  - **Grad functions**: view APIs register mapping info so gradients are routed back to sources.
-
-#### Iterator-first API
-
-- Why it stands out
-  - **Idiomatic Rust**: compose tensor programs with the standard Iterator toolbox.
-  - **Zero-copy iteration**: yields views, not copies—great for slicing, windows, and batching.
-  - **Gradient-preserving** pipelines: transformations remain differentiable end-to-end.
-
-- How it works
-  - **Rich iterator suite**: elements, dims, chunks (exact/remainder), windows, and value iterators.
-  - **Contiguity on demand**: stepped views auto-materialize contiguous buffers when needed.
-  - **SIMD copy paths**: collection routines use vectorized copy when alignment allows.
-
-#### Thread-safe GradTrack
-
-- Why it stands out
-  - **Production-ready**: safe in multi-thread pipelines and batched workers.
-  - **Efficient**: TLS fast-path for single-threaded training; shared sharded maps for parallelism.
-  - **Pragmatic controls**: retain, materialize, and precise clearing APIs.
-
-- How it works
-  - **Graph groups**: operations bind to a local group; when needed, groups are unified into a shared, sharded graph.
-  - **Sharded maps**: operations/gradients stored across shards to reduce contention.
-  - **Accumulate gradients** with optimized tensor ops; reduction matches broadcasting semantics.
-  - **APIs**: `retain_grad`, `grad_or_fetch`, and `clear_*` helpers manage lifecycle deterministically.
-
-#### Broadcasting
-
-- Why it stands out
-  - **Frictionless** shape handling across nearly all element-wise ops.
-  - **Batched matmul** that scales from vectors to high-rank tensors.
-
-- How it works
-  - **Zero-copy broadcast**: create aligned, same-shape views, then invoke optimized same-shape kernels.
-  - **Gradient reduction**: backward pass sums along broadcasted axes to recover source gradients.
-  - **Matmul classification**: validates dimensions and applies broadcasting across batch dims.
-
-### Operations & Capabilities
-
-| Category | Ops | Broadcasting | SIMD | Autograd |
-|---|---|---|---|---|
-| Element-wise | `add`, `sub`, `mul`, `div` | Yes (NumPy rules) | AVX2 (runtime dispatch) | Yes |
-| Activations | `relu`, `leaky_relu`, `sigmoid`, `tanh`, `softmax` | N/A (shape-preserving) | ReLU/SQRT paths SIMD where applicable | Yes |
-| Math | `exp`, `log`, `sqrt`, `pow` | N/A | `sqrt` SIMD; others optimized scalar | Yes |
-| Matrix | `matmul` | Yes (batched ND) | AVX512/AVX2/SSE2 kernels | Yes |
-| Transforms | `reshape`, `transpose`, `slice`, `as_strided`, `element_view` | Zero-copy views | N/A | Yes (view mappings) |
-
-Notes:
-- Runtime SIMD detection selects fastest available path; scalar fallbacks are optimized.
-- Broadcasting creates zero-copy same-shape views, then executes SIMD same-shape kernels.
-
-### Performance
-
-Real-world, apples-to-apples comparisons vs LibTorch (CPU):
-
-#### Addition
-![Addition Speedup](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_speedup_add.png)
-![Addition Timing](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_timing_add.png)
-
-#### Subtraction
-![Subtraction Speedup](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_speedup_sub.png)
-![Subtraction Timing](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_timing_sub.png)
-
-#### Multiplication
-![Multiplication Speedup](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_speedup_mul.png)
-![Multiplication Timing](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_timing_mul.png)
-
-#### Division
-![Division Speedup](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_speedup_div.png)
-![Division Timing](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_timing_div.png)
-
-#### Matrix Multiplication
-![Matmul Speedup](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_speedup_matmul.png)
-![Matmul Timing](https://raw.githubusercontent.com/ewhinery8/train-station/master/benches/ts_vs_libtorch_timing_matmul.png)
-
-### Install & Platform Support
-
-- Works on Linux, Windows, and macOS; x86_64 and ARM64 validated in CI.
-- Add via Cargo:
+## Quick start
 
 ```toml
 [dependencies]
-train-station = "0.2"
+train-station = "0.4"
 ```
 
-For detailed platform matrices, cross-compilation, and feature flags, see the original `README.md`.
+Fit `y = 2x` by gradient descent. No setup is needed on the CPU:
 
-### Links
+```rust
+use train_station::{Tensor, TensorError, no_grad};
 
-- Crate: https://crates.io/crates/train-station
-- Docs: https://docs.rs/train-station
-- CI: see badges above
-- Source: https://github.com/ewhinery8/train-station
+fn main() -> Result<(), TensorError> {
+    let x = Tensor::from_slice(&[1.0_f32, 2.0, 3.0])?;
+    let y = Tensor::from_slice(&[2.0_f32, 4.0, 6.0])?;
+    let mut w = Tensor::scalar(0.5_f32)?.requires_grad(true)?;
 
-#### CUDA Status
+    for _ in 0..50 {
+        let loss = (&x * &w - &y).square()?.mean()?;
+        loss.backward()?;
+        let _guard = no_grad();
+        let step = w.grad().expect("backward sets the gradient") * 0.1;
+        w -= step;
+        w.zero_grad()?;
+    }
+    println!("w = {:.4}", w.item::<f32>()?); // w = 2.0000
+    Ok(())
+}
+```
 
-- The `cuda` feature is experimental and not ready for general use. It currently exposes scaffolding only; CPU is the supported path. Expect breaking changes while this area evolves.
+### Operators or methods: your choice
 
-### Roadmap
+Every operator calls the method of the same name, so both forms run the same kernels and both are
+deferred and fused by the planner.
 
-- Broaden core capabilities while staying zero-dependency and performance-first.
-- Expand autograd coverage and iterator/view integrations across more operations.
-- Evolve dtype support beyond `f32` while preserving ergonomics and speed.
-- Grow the operation set and numerics needed for modern and next‑gen architectures.
-- Mature training infrastructure (optimizers, serialization, reproducibility).
-- Advance multi-threading and device support while keeping APIs simple and safe.
+| Operator | Method | On error |
+|---|---|---|
+| `&a + &b`, `&a * 0.5`, `-&a` | `a.add(&b)?`, `a.mul_scalar(0.5)?`, `a.neg()?` | the operator panics with the error; the method returns it |
+| `a += &b`, `a *= 0.5` | `a.add_(&b)?`, `a.mul_scalar_(0.5)?` | the same |
 
-— Built for speed. Validated for correctness. Iterate faster.
+Use operators for readable math, and methods where you want to handle errors with `?` or need an
+operation that has no operator, such as `matmul`, `square` or `sum`.
 
+## Under the hood
 
+What makes it fast, and what it lets you control. Methods, hardware and every result are in
+[Performance](https://github.com/ewhinery8/train-station/blob/master/docs/performance.md).
+
+| | |
+|---|---|
+| **Fused by default** | Operations are queued and planned in batches, so elementwise chains run as one kernel with no setup. Compile a `Fusion` to reuse a plan on a hot path. |
+| **Pooled memory** | Tensors come from a size-class pool with an adaptive ready cache: a training step reuses 99.9% of its buffers instead of asking the system allocator. `MemoryPolicy` sets hard budgets. |
+| **One CPU budget** | Every runtime in the process shares one worker pool, so training, inference and data threads never oversubscribe the cores. A kernel's team grows with its work and leaves a quarter of the cores free, so small calls stay cheap and large ones scale. |
+| **Copy-on-write views** | Slices, transposes and reshapes are zero-copy and differentiable; data is copied only when written. |
+| **Iterator-first** | `for step in x.iter_axis(1)?` walks samples or time steps as zero-copy views that still differentiate; `collect_tensor(axis)` stacks results back into a Tensor. |
+| **Same bits everywhere** | CPU results depend only on the inputs, never on the SIMD level or thread count. |
+| **Zero-copy threads** | `Transfer` moves tensors and gradients between your own threads without serializing. |
+
+## Documentation
+
+| | Guide | Read it to |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/pipeline.png" width="48" alt=""> | [Examples and learning path](https://github.com/ewhinery8/train-station/blob/master/docs/examples.md) | run the 20 example programs, in a recommended order for learning the library |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/tensor.png" width="48" alt=""> | [Getting started](https://github.com/ewhinery8/train-station/blob/master/docs/getting-started.md) | install, pick features, use tensors and gradients, map PyTorch code |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/model.png" width="48" alt=""> | [Training](https://github.com/ewhinery8/train-station/blob/master/docs/training.md) | build models, losses, optimizers and training loops; save and load |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/yard.png" width="48" alt=""> | [Reinforcement learning](https://github.com/ewhinery8/train-station/blob/master/docs/reinforcement-learning.md) | run and adapt the DQN, PPO, SAC and TD3 programs |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/benchmark.png" width="48" alt=""> | [Performance](https://github.com/ewhinery8/train-station/blob/master/docs/performance.md) | measured speed against PyTorch, threads, runtime tuning and fused hot steps |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/op.png" width="48" alt=""> | [Numerics](https://github.com/ewhinery8/train-station/blob/master/docs/numerics.md) | understand NaN, precision, masks and mixed precision |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/kernels.png" width="48" alt=""> | [CUDA](https://github.com/ewhinery8/train-station/blob/master/docs/cuda.md) | set up the optional GPU provider |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/memory.png" width="48" alt=""> | [File formats](https://github.com/ewhinery8/train-station/blob/master/docs/file-formats.md) | read or write the JSON and binary formats |
+| <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/icons/scheduler.png" width="48" alt=""> | [Validation](https://github.com/ewhinery8/train-station/blob/master/docs/validation.md) | check correctness and speed against LibTorch and PyTorch |
+
+The [API reference](https://docs.rs/train-station) covers every type and function. New to the
+library? Start with [Examples and learning path](https://github.com/ewhinery8/train-station/blob/master/docs/examples.md): 20 runnable programs, each with
+a PyTorch twin, in the order to learn them.
+
+## Features and platforms
+
+| Cargo feature | Default | Adds |
+|---|---|---|
+| `parallel` | yes | library-owned CPU helper threads |
+| `io` | yes | save and load: tensor JSON and the safetensors-compatible binary format |
+| `cuda` | no | GPU providers; the driver loads at run time, so no CUDA toolkit is needed to build |
+
+The defaults cover CPU training and inference with save and load. Add the GPU, or pick features one
+by one ([Cargo features](https://github.com/ewhinery8/train-station/blob/master/docs/getting-started.md#cargo-features) has more combinations):
+
+```toml
+train-station = { version = "0.4", features = ["cuda"] }  # the defaults plus the GPU
+train-station = { version = "0.4", default-features = false, features = ["io"] }  # serial CPU, save and load
+```
+
+Features never change a result. Tested natively in CI on Linux x86-64 and ARM64, macOS ARM64 and
+Windows x86-64; compiled for macOS x86-64. With no C dependencies, the Linux musl targets
+(`--target x86_64-unknown-linux-musl`) build a fully static executable that needs no shared
+libraries, not even glibc: copy it to any Linux machine or an empty container and run it.
+
+## Project
+
+**Roadmap.** Train Station is pre-1.0 and growing: upcoming releases add operations and dtype
+coverage, new and faster CPU and GPU kernels, and broader functionality. The API may change between
+minor releases; the [changelog](https://github.com/ewhinery8/train-station/blob/master/CHANGELOG.md) covers each migration.
+
+**Issues and requests.** Found a bug, a missing operation or a slow path?
+[Open an issue](https://github.com/ewhinery8/train-station/issues/new/choose) with the bug report
+or feature request form. Report security issues privately ([SECURITY.md](https://github.com/ewhinery8/train-station/blob/master/SECURITY.md)).
+Contributions are welcome: see [CONTRIBUTING.md](https://github.com/ewhinery8/train-station/blob/master/CONTRIBUTING.md).
+
+## License
+
+Dual-licensed under [Apache 2.0](https://github.com/ewhinery8/train-station/blob/master/LICENSE-APACHE)
+or [MIT](https://github.com/ewhinery8/train-station/blob/master/LICENSE-MIT), at your option.
+
+- Some math routines are Rust ports of permissively licensed C/C++ code (fdlibm, FreeBSD msun,
+  musl, PyTorch, LLVM compiler-rt). No third-party code is linked; the notices ship in
+  [THIRD-PARTY-NOTICES.md](https://github.com/ewhinery8/train-station/blob/master/crates/train-station/THIRD-PARTY-NOTICES.md).
+- The unpublished validation and example crates compare against LibTorch and PyTorch, which each
+  developer downloads under their own licenses. This repository does not redistribute them.
+- PyTorch is a trademark of The Linux Foundation. Train Station is an independent project, not
+  affiliated with or endorsed by the PyTorch project, Meta or The Linux Foundation.
+
+---
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ewhinery8/train-station/master/docs/assets/logo.png" width="40" alt=""><br>
+  <sub>All downhill from here. Ideally.</sub>
+</p>
