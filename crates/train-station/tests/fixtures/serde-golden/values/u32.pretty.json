@@ -1,0 +1,13 @@
+{
+  "data": [
+    0,
+    4294967295
+  ],
+  "dtype": "u32",
+  "encoding": "values",
+  "format": "train-station.tensor",
+  "shape": [
+    2
+  ],
+  "version": 1
+}

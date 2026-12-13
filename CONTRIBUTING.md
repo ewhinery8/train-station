@@ -1,115 +1,134 @@
 # Contributing to Train Station
 
-Clear, fast, and simple. This guide keeps contributions consistent and easy for both developers and AI agents.
+Small, focused pull requests against `master`, checked locally the way CI checks them.
 
-## Basics
-- Be respectful. We follow the Rust Code of Conduct.
-- Target performance and safety. Keep the core crate zero-dependency.
-- Prefer simple solutions over complex abstractions.
+## Issues
 
-## Workflow
-1. Fork and clone the repo.
-2. Create a branch: `feat/...`, `fix/...`, `perf/...`, `docs/...`, `refactor/...`, `test/...`, or `chore/...`.
-3. Commit using Conventional Commits, for example: `feat: add broadcasting for add`.
-4. Push and open a pull request to `master`.
+Use the [issue forms](https://github.com/ewhinery8/train-station/issues/new/choose): a bug report
+needs a minimal reproduction, the version, features and environment; a feature request names the
+PyTorch equivalent when there is one. Report security issues privately ([SECURITY.md](SECURITY.md)).
+For a large change, open an issue first so the design can be agreed before the PR.
+
+## Setup
+
+Using Train Station needs only Cargo. Developing it needs more only for the tasks below; pick the
+row you need, each includes the ones above it.
+
+| To work on | You need | Guide |
+|---|---|---|
+| The library, its tests and the examples | Rust (pinned in `rust-toolchain.toml`: 1.98.1 with rustfmt and clippy; rustup installs it on first use) | this page |
+| The PyTorch twins and timing comparison | Python 3.12 with `venv` and the PyTorch wheel | [Validation: Python environment](docs/validation.md#python-environment), [PyTorch twins](docs/performance.md#pytorch-twins) |
+| Checking operations against LibTorch, benchmarks | LibTorch 2.14.0 (CUDA 13.2 build), CMake 3.18+, a C++20 compiler, the CUDA 13.2 toolkit (build only) | [Validation: reference setup](docs/validation.md#reference-setup) |
+| The CUDA provider | A CUDA 13 driver and NVRTC 13.x at run time; no toolkit to build | [CUDA](docs/cuda.md) |
+
+- Run every command from the repository root. Builds use the default `target/` directory.
+- Formatting is `rustfmt.toml`; lints are `clippy.toml` and `[workspace.lints]`.
+- The workspace has no third-party crate dependencies; `tests/zero_dependencies.rs` in the
+  validation crate enforces it.
+- Run an example: `cargo run --release -p train-station-examples --bin <name>` (the programs are in
+  `crates/train-station-examples/src/bin/`; `scripts/test-examples.sh` runs them all).
+- Optional: `git config commit.template .gitmessage`.
 
 ## Before opening a PR
-- Tests pass: `cargo test -p train-station`.
-- Format and lint: `cargo fmt --all` and `cargo clippy --all-targets`.
-- Add tests for new features and fixes.
-- Document public APIs with examples where appropriate.
-- For performance work, include a short benchmark or timing note.
 
-## Development setup (quick)
+CI (`.github/workflows/ci.yml`) runs on every pull request. These are its main checks; run the
+ones your change touches.
+
 ```bash
-rustup update
-rustup component add rustfmt clippy
-cargo test -p train-station --lib
+cargo fmt --all --check
+cargo clippy --locked -p train-station --all-targets --all-features -- -D warnings
+cargo clippy --locked -p train-station-examples -p train-station-validation --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps -p train-station --all-features
+cargo test --locked --profile examples -p train-station --features io --lib --tests -- --test-threads=1
+cargo test --locked --profile examples -p train-station --all-features --doc
+cargo test --locked --profile examples -p train-station-examples --lib --tests
+cargo test --locked --profile examples -p train-station-examples --doc   # README code
+cargo run --locked --profile examples -p train-station-validation --bin train-station-validate -- ledger --check
 ```
 
-## Performance
-- Optimize hot paths. Minimize allocations.
-- Use SIMD where it clearly helps; always provide a scalar path.
-- Detect features at runtime for x86 (for example, avx2).
+- **Profiles.** Tests use `--profile examples` (release optimization without LTO). Programs,
+  benchmarks and published timings use `--release` on an idle host.
+- **Core tests** need `-- --test-threads=1`: the CPU worker budget is process-wide.
+- **Validation crate** changes: also run `cargo test --locked --profile examples -p
+  train-station-validation -- --test-threads=1`. CI runs only its `zero_dependencies` test.
+- **Changed an operation:** check it against LibTorch ([validation](docs/validation.md)). Changed
+  the operation catalog: regenerate the ledger (the last command without `--check`).
+- **Performance work:** include `--release` timings against the previous build.
+- **Also in CI:** the PR title, `cargo check` of each feature set (`--no-default-features`, alone
+  and with `io` or `cuda`, and `--all-features`), clippy for ARM64, the core tests without the
+  `parallel` feature, the packaged crate (`scripts/verify-package.sh` and `cargo publish
+  --dry-run`), the core tests on Linux ARM64, macOS and Windows, and compile checks for x86-64
+  macOS and musl Linux.
 
-## Testing
-- Co-locate tests with code in `mod tests { ... }`.
-- Cover normal cases, edge cases, and error paths.
-- Validate broadcasting and gradients where relevant.
+## Branches
 
-## Documentation
-- Keep rustdoc concise and example-driven.
-- Document safety for any unsafe code.
-- Prefer small, runnable examples.
+`<type>/<short-description>` from an up-to-date `master`: type is `feat`, `fix`, `perf`, `docs`,
+`refactor`, `test` or `chore`; the description is lowercase words and hyphens
+(`feat/tensor-broadcasting`). `scripts/create-branch.sh <type> <description>` checks and creates it.
 
 ## Commit messages
-Use Conventional Commits. Examples:
+
+[Conventional Commits](https://www.conventionalcommits.org/). A PR title uses the same format (CI
+checks it) and becomes the squash commit on `master`.
+
 ```text
-feat: add matmul with batched broadcasting
-fix: correct gradient for slice_view
-perf: speed up add by avoiding extra allocs
-docs: document iterator API with examples
+<type>[(scope)][!]: <description>
+
+[- body as a bullet list or short paragraphs]
+
+[BREAKING CHANGE: <what changed and how to migrate>]
 ```
 
-### Expected format (for CHANGELOG rendering)
+- Present tense, lowercase first letter, no trailing period; the type matches the branch prefix.
+- `scripts/prepare-release.sh` turns the commits on a release branch into changelog entries, so
+  the format matters: `feat` Added, `fix` Fixed, `perf` Performance, `docs` Documentation, `chore`
+  Maintenance, other types Other changes. `!` before the colon or a `BREAKING CHANGE:` footer
+  also lists the commit under Breaking changes, with the footer text when there is one.
+- The prefix is stripped from the subject and its first letter capitalized. Each body bullet or
+  paragraph becomes one indented bullet; `Co-Authored-By` and `Signed-off-by` trailers are
+  dropped. Merge commits and the `chore: release version X.Y.Z` commit are not listed.
 
-Our release scripts automatically generate changelog entries from commit messages. The format is:
+## Changelog
 
-**Subject line:** Conventional prefixes are stripped since section headers indicate the type
-- `feat: add new feature` → `- add new feature` (in Added section)
-- `feat!: breaking change` → `- breaking change` (in Added section)
-- `fix(scope): fix bug` → `- fix bug` (in Fixed section)
-- `perf: improve performance` → `- improve performance` (in Performance section)
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/). The GitHub
+release notes are the version's section, copied when the tag is pushed: wrapped lines are joined
+and repository-relative links point at the tag, so write links inline (`[text](docs/x.md)`).
 
-**Breaking Changes section:** Shows content after `BREAKING CHANGE:` or stripped subject
-- `feat!: breaking change` with `BREAKING CHANGE: API changed` → `- API changed`
-- `feat!: breaking change` without `BREAKING CHANGE:` block → `- breaking change`
+- A PR merged before the release branch is cut is not among that branch's commits: add its entry
+  under `## [Unreleased]` in the same PR with `scripts/add-changelog-entry.sh <type>
+  "<description>"` (types: `added`, `changed`, `fixed`, `performance`, `security`, `breaking`,
+  `docs`, `maintenance`), or write it by hand.
+- At release, `scripts/prepare-release.sh` moves the `[Unreleased]` notes into the new version
+  section, adds the commit entries below them and resets `[Unreleased]`. Empty sections are left
+  out.
+- Both scripts change only `CHANGELOG.md`, commit nothing and never rewrite a released section:
+  each builds the new file beside the original and replaces it only after checking that everything
+  it must not touch is byte-identical. `prepare-release.sh` also checks that no `[Unreleased]`
+  line is lost, and refuses to start when `CHANGELOG.md` has uncommitted changes, has no
+  `## [Unreleased]` heading or already has the version's section. Undo a run with
+  `git checkout -- CHANGELOG.md`.
 
-**Body (optional):** Bullet list of details, each line prefixed with four spaces and a dash
-```text
-feat: improved Tensor Iterator system semantics and collection performance
+## Documentation
 
-    - removed iter_values() in favor of tensor.data().iter()
-    - updated semantics for iterators to better reflect std Rust
-    - updated code docs to better reflect functionality
-    - added training examples and basic network example
-```
+Docs live in [`docs/`](docs/README.md). Update the relevant doc in the same PR as any behaviour
+change. API details belong in rustdoc: short, with runnable examples; document the safety of every
+`unsafe` block.
 
-**Breaking changes:** Include `!` after type and `BREAKING CHANGE:` in body for automatic categorization
-```text
-feat!: iterator API updates
+## Releases (maintainers)
 
-    - renamed iter_values() to data().iter()
-    - updated public API signatures
-
-BREAKING CHANGE: Iterator signatures changed; see examples and docs
-```
-
-The Breaking Changes section will show:
-- `- Iterator signatures changed; see examples and docs` (text after `BREAKING CHANGE:`)
-- If no `BREAKING CHANGE:` block exists, falls back to: `- iterator API updates` (subject without prefix)
-
-**Changelog sections generated:**
-- `feat` commits → **Added** section
-- `fix` commits → **Fixed** section  
-- `perf` commits → **Performance** section
-- `docs` commits → **Documentation** section
-- `chore` commits → **Maintenance** section
-- Any commit with `!` → **Breaking Changes** section (in addition to type section)
-- Other types → **Other Changes** section
-
-## Issue reports and feature requests
-- Describe the problem, steps to reproduce, and expected behavior.
-- Include OS, Rust version, and feature flags if relevant.
-- For features, explain the use case and proposed API.
-
-## Maintainers: releases (summary)
-1. Prepare version with scripts or manual edits.
-2. Ensure CI is green on all platforms.
-3. Tag and push. GitHub Actions publishes.
+1. On the release branch, bump `version` in `[workspace.package]` of the root `Cargo.toml` and
+   refresh `Cargo.lock` (`cargo update --workspace`).
+2. Run `scripts/prepare-release.sh` and review the new `CHANGELOG.md` section (`git diff
+   CHANGELOG.md`; undo with `git checkout -- CHANGELOG.md`). A section already written by hand
+   needs no script, and the script refuses to add a second one. Commit `Cargo.toml`, `Cargo.lock`
+   and `CHANGELOG.md` as `chore: release version X.Y.Z`.
+3. Open a PR with a Conventional Commit title, wait for every CI job and squash-merge it.
+4. Tag the merge commit and push the tag: `git tag -a vX.Y.Z -m "Train Station X.Y.Z"`, then
+   `git push origin vX.Y.Z`. `release.yml` checks that the tag matches the workspace version and
+   is on `master`, then creates the GitHub release from the version's `CHANGELOG.md` section.
+5. Publish to crates.io: run the **Publish** workflow (`publish.yml`) from `master` with the tag
+   as input. It runs in the `crates-io` environment and waits for its reviewer.
 
 ## License
-By contributing, you agree your code is licensed under MIT or Apache-2.0, at your option.
 
-Thank you for contributing to Train Station.
-
+By contributing, you agree that your work is licensed under MIT or Apache-2.0, at your option.

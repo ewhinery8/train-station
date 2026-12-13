@@ -1,144 +1,178 @@
 #!/bin/bash
-set -e
+# Add a hand-written entry under `## [Unreleased]` in CHANGELOG.md.
+#
+# Usage: scripts/add-changelog-entry.sh <type> <description>
+# Example: scripts/add-changelog-entry.sh fixed "Gradient of slice views with a negative step"
+#
+# Types: added, changed, fixed, performance, security, breaking, docs, maintenance.
+#
+# The entry becomes the first item of its `### <Section>` list, replacing the empty `- `
+# placeholder when it is still there. scripts/prepare-release.sh moves the entries into the
+# release section.
+#
+# Only that list changes: the script builds the new file beside CHANGELOG.md, checks that every
+# other line is byte-identical and only then replaces the original. Nothing is committed; review
+# with `git diff CHANGELOG.md`.
+set -euo pipefail
 
-# Changelog entry helper script for train-station
-# Usage: ./scripts/add-changelog-entry.sh <type> <description>
-# Example: ./scripts/add-changelog-entry.sh added "matrix multiplication with SIMD optimization"
+repository=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$repository"
 
-if [ $# -ne 2 ]; then
-    echo "Usage: $0 <type> <description>"
-    echo ""
-    echo "Entry Types:"
-    echo "  added       - New features or enhancements"
-    echo "  changed     - Changes in existing functionality"
-    echo "  fixed       - Bug fixes"
-    echo "  performance - Performance improvements"
-    echo "  security    - Security-related changes"
-    echo ""
-    echo "Examples:"
-    echo "  $0 added \"tensor broadcasting support for arbitrary shapes\""
-    echo "  $0 fixed \"memory leak in gradient computation\""
-    echo "  $0 performance \"SIMD optimization for element-wise operations\""
-    echo "  $0 changed \"API signature for matrix multiplication\""
-    echo "  $0 security \"input validation for tensor operations\""
-    exit 1
+changelog=CHANGELOG.md
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/add-changelog-entry.sh <type> <description>
+
+Adds "- <description>" to a section under [Unreleased] in CHANGELOG.md. Nothing else in the
+file changes and nothing is committed.
+
+Types:
+  added        New features
+  changed      Changes to existing behaviour
+  fixed        Bug fixes
+  performance  Performance improvements
+  security     Security fixes
+  breaking     Breaking changes and how to migrate
+  docs         Documentation changes
+  maintenance  Build, CI and tooling changes
+
+Examples:
+  scripts/add-changelog-entry.sh added "Tensor broadcasting for arbitrary shapes"
+  scripts/add-changelog-entry.sh fixed "Memory leak in gradient accumulation"
+  scripts/add-changelog-entry.sh breaking "narrow takes a length; pass end - start"
+USAGE
+}
+
+fail() {
+  printf 'add-changelog-entry: %s\n' "$*" >&2
+  exit 1
+}
+
+if [[ ${1:-} == -h || ${1:-} == --help ]]; then
+  usage
+  exit 0
+fi
+if [[ $# -ne 2 ]]; then
+  usage >&2
+  exit 2
 fi
 
-TYPE=$1
-DESCRIPTION=$2
-
-# Validate entry type
-case $TYPE in
-    added|changed|fixed|performance|security)
-        ;;
-    *)
-        echo "Error: Invalid entry type '$TYPE'"
-        echo "Valid types: added, changed, fixed, performance, security"
-        exit 1
-        ;;
+case $1 in
+  added) section="Added" ;;
+  changed) section="Changed" ;;
+  fixed) section="Fixed" ;;
+  performance) section="Performance" ;;
+  security) section="Security" ;;
+  breaking) section="Breaking changes" ;;
+  docs) section="Documentation" ;;
+  maintenance) section="Maintenance" ;;
+  *)
+    fail "unknown type '$1'; use added, changed, fixed, performance, security, breaking, docs" \
+      "or maintenance"
+    ;;
 esac
+description=$2
+if [[ -z ${description//[[:space:]]/} ]]; then
+  fail "the description is empty"
+fi
+if [[ $description == *$'\n'* ]]; then
+  fail "the description must be one line"
+fi
+export ENTRY="- $description"
 
-# Validate description
-if [ -z "$DESCRIPTION" ]; then
-    echo "Error: Description cannot be empty"
-    exit 1
+# --- Locate the section -------------------------------------------------------------------------
+
+[[ -f $changelog ]] || fail "$changelog not found"
+if grep -q $'\r' "$changelog"; then
+  fail "$changelog has CRLF line endings; convert it to LF first"
+fi
+unreleased_line=$(awk '$0 == "## [Unreleased]" { print NR }' "$changelog")
+if [[ ! $unreleased_line =~ ^[0-9]+$ ]]; then
+  fail "$changelog needs exactly one \`## [Unreleased]\` heading"
+fi
+section_line=$(awk -v after="$unreleased_line" -v heading="### $section" '
+  NR <= after { next }
+  /^## / { exit }
+  $0 == heading { print NR; exit }
+' "$changelog")
+if [[ -z $section_line ]]; then
+  fail "no \`### $section\` section under \`## [Unreleased]\` in $changelog"
+fi
+section_end=$(awk -v after="$section_line" '
+  NR > after && /^###? / { print NR - 1; found = 1; exit }
+  END { if (!found) print NR }
+' "$changelog")
+
+work=""
+candidate=""
+trap 'rm -rf "$work" "$candidate"' EXIT
+work=$(mktemp -d "${TMPDIR:-/tmp}/add-changelog-entry.XXXXXX")
+
+# --- The new file -------------------------------------------------------------------------------
+
+awk -v first="$section_line" -v last="$section_end" 'NR >= first && NR <= last' "$changelog" \
+  > "$work/section.old"
+# The entry replaces the first empty placeholder, or goes above the first entry, or directly
+# below the heading of a section with no list.
+awk '
+  { line[NR] = $0 }
+  END {
+    for (i = 2; i <= NR && !target; i++) {
+      if (line[i] ~ /^[ \t]*-[ \t]*$/) { target = i; replace = 1 }
+      else if (line[i] ~ /^[-*] /) target = i
+    }
+    if (!target) target = 2
+    for (i = 1; i <= NR; i++) {
+      if (i == target) { print ENVIRON["ENTRY"]; if (replace) continue }
+      print line[i]
+    }
+    if (target > NR) print ENVIRON["ENTRY"]
+  }
+' "$work/section.old" > "$work/section.new"
+
+# A copy keeps the file mode; the candidate is beside the original so the final rename is atomic.
+candidate=$(mktemp "$changelog.XXXXXX")
+cp -p "$changelog" "$candidate"
+{
+  head -n "$((section_line - 1))" "$changelog"
+  cat "$work/section.new"
+  tail -n +"$((section_end + 1))" "$changelog"
+} > "$candidate"
+
+# --- Checks before the original is replaced -----------------------------------------------------
+
+head -n "$((section_line - 1))" "$candidate" > "$work/above.new"
+head -n "$((section_line - 1))" "$changelog" > "$work/above.old"
+tail -n +"$((section_end + 1))" "$changelog" > "$work/below.old"
+below_bytes=$(($(wc -c < "$work/below.old")))
+if ((below_bytes > 0)); then
+  tail -c "$below_bytes" "$candidate" > "$work/below.new"
+else
+  : > "$work/below.new"
+fi
+# Inside the section, the old lines must all remain, in order, around the one new entry.
+awk '!/^[ \t]*-[ \t]*$/' "$work/section.old" > "$work/kept.old"
+candidate_lines=$(awk 'END { print NR }' "$candidate")
+below_lines=$(awk 'END { print NR }' "$work/below.old")
+awk -v first="$section_line" -v last="$((candidate_lines - below_lines))" '
+  NR < first || NR > last || /^[ \t]*-[ \t]*$/ { next }
+  !seen && $0 == ENVIRON["ENTRY"] { seen = 1; next }
+  { print }
+' "$candidate" > "$work/kept.new"
+if ! cmp -s "$work/above.old" "$work/above.new" ||
+  ! cmp -s "$work/below.old" "$work/below.new" ||
+  ! cmp -s "$work/kept.old" "$work/kept.new"; then
+  fail "lines outside the new entry would change; $changelog is unchanged"
 fi
 
-# Check if CHANGELOG.md exists
-if [ ! -f "CHANGELOG.md" ]; then
-    echo "Error: CHANGELOG.md not found in current directory"
-    echo "Make sure you're in the project root directory"
-    exit 1
-fi
+mv -f "$candidate" "$changelog"
 
-# Capitalize first letter of type for section matching
-SECTION_NAME=$(echo "$TYPE" | sed 's/^./\U&/')
+cat <<REPORT
+$changelog: added under [Unreleased]
 
-echo "Adding entry to CHANGELOG.md..."
-echo "Type: $SECTION_NAME"
-echo "Description: $DESCRIPTION"
+### $section
+$ENTRY
 
-# Create a temporary file for the updated changelog
-TEMP_FILE=$(mktemp)
-
-# Process the changelog line by line
-IN_UNRELEASED=false
-IN_TARGET_SECTION=false
-SECTION_FOUND=false
-ENTRY_ADDED=false
-
-while IFS= read -r line; do
-    # Check if we're entering the Unreleased section
-    if [[ "$line" == "## [Unreleased]" ]]; then
-        IN_UNRELEASED=true
-        echo "$line" >> "$TEMP_FILE"
-        continue
-    fi
-    
-    # Check if we're leaving the Unreleased section (next version section)
-    if [[ "$line" =~ ^##[[:space:]]\[.*\][[:space:]]-[[:space:]] ]] && [ "$IN_UNRELEASED" = true ]; then
-        IN_UNRELEASED=false
-        IN_TARGET_SECTION=false
-    fi
-    
-    # If we're in the Unreleased section, look for our target section
-    if [ "$IN_UNRELEASED" = true ] && [[ "$line" == "### $SECTION_NAME" ]]; then
-        IN_TARGET_SECTION=true
-        SECTION_FOUND=true
-        echo "$line" >> "$TEMP_FILE"
-        continue
-    fi
-    
-    # If we're leaving our target section (next ### section)
-    if [ "$IN_TARGET_SECTION" = true ] && [[ "$line" =~ ^###[[:space:]] ]] && [[ "$line" != "### $SECTION_NAME" ]]; then
-        IN_TARGET_SECTION=false
-    fi
-    
-    # If we're in our target section and find an empty entry line, replace it
-    if [ "$IN_TARGET_SECTION" = true ] && [[ "$line" == "- " ]] && [ "$ENTRY_ADDED" = false ]; then
-        echo "- $DESCRIPTION" >> "$TEMP_FILE"
-        ENTRY_ADDED=true
-        continue
-    fi
-    
-    # If we're in our target section and this is a non-empty entry, add our entry before it
-    if [ "$IN_TARGET_SECTION" = true ] && [[ "$line" =~ ^-[[:space:]].+ ]] && [ "$ENTRY_ADDED" = false ]; then
-        echo "- $DESCRIPTION" >> "$TEMP_FILE"
-        ENTRY_ADDED=true
-    fi
-    
-    # Copy the current line
-    echo "$line" >> "$TEMP_FILE"
-    
-done < "CHANGELOG.md"
-
-# Check if we found the section and added the entry
-if [ "$SECTION_FOUND" = false ]; then
-    echo "Error: Could not find '### $SECTION_NAME' section in Unreleased"
-    echo "Make sure CHANGELOG.md follows the expected format"
-    rm "$TEMP_FILE"
-    exit 1
-fi
-
-if [ "$ENTRY_ADDED" = false ]; then
-    echo "Error: Could not add entry to the $SECTION_NAME section"
-    echo "The section might not have the expected format"
-    rm "$TEMP_FILE"
-    exit 1
-fi
-
-# Replace the original file with the updated version
-mv "$TEMP_FILE" "CHANGELOG.md"
-
-echo ""
-echo "Successfully added changelog entry!"
-echo ""
-echo "Entry added:"
-echo "### $SECTION_NAME"
-echo "- $DESCRIPTION"
-echo ""
-echo "You can now commit this change:"
-echo "  git add CHANGELOG.md"
-echo "  git commit -m \"docs: update changelog with $TYPE entry\""
-echo ""
-echo "Or continue adding more entries before committing."
+Commit $changelog together with the change it describes. Review with: git diff $changelog
+REPORT

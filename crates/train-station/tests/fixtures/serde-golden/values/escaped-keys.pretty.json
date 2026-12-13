@@ -1,0 +1,12 @@
+{
+  "data": [
+    -5
+  ],
+  "dtype": "i8",
+  "encoding": "values",
+  "format": "train-station.tensor",
+  "shape": [
+    1
+  ],
+  "version": 1
+}

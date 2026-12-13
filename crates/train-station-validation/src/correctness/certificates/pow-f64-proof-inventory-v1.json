@@ -1,0 +1,41 @@
+{
+  "kind": "exact-pow-f64-compatibility-proof-inventory-v1",
+  "semantic_versions": ["pow@1.0.0", "pow_scalar@1.0.0"],
+  "dtype": "f64",
+  "authority": "Standing numerical compatibility policy, 19 November 2026",
+  "rules": [
+    {
+      "name": "scalar-reciprocal-square-overflow",
+      "operation": "pow_scalar",
+      "slot": "forward output, unaggregated element",
+      "exponent_bits": "c000000000000000",
+      "base_domain": "finite F64 with magnitude >= 2^512",
+      "expected_bits": "0000000000000000",
+      "proof": "The exact square is at least 2^1024, above the F64 overflow midpoint 2^1024 - 2^970. RN(base*base) is +Inf; RN(1/+Inf) is exactly +0. ATen PowKernel.cpp uses these two primitive operations for scalar -2. This certifies the staged overload result, not mathematical power within 2 ULP.",
+      "counterexample_base_bits": "5ff0000000000000",
+      "counterexample_exact_mathematical_bits": "0004000000000000"
+    },
+    {
+      "name": "tensor-signaling-nan-identities",
+      "operation": "pow",
+      "slot": "forward output, every vector position and scalar tail",
+      "input_bit_pairs": [
+        ["7ff0000000000001", "0000000000000000"],
+        ["3ff0000000000000", "7ff0000000000001"]
+      ],
+      "expected_bits": "3ff0000000000000",
+      "adjoint_policy": "For finite nonzero seed g: (sNaN,0) gives base slot +0 and exponent slot canonical NaN; (1,sNaN) gives base slot canonical NaN and exponent slot signed zero with g's sign. The selected primal is one; the zero-exponent derivative is mandated zero, log(sNaN) has the invalid class, and log(1) is exact +0. FunctionsManual.cpp's result*log(base) formula makes the unit-base exponent slot depend on the observed native primal scalar/vector class conflict. These are declared extended classes, not a differentiability claim at NaN.",
+      "proof": "The declared zero-exponent and unit-base identities select the exact representable value one before NaN propagation. LibTorch 2.14 AVX2 gives one at vector position 0 of length 17 and quiet NaN at tail position 16 for both pairs; its scalar path gives quiet NaN. The invariant identity is selected under the approved path-conflict policy. No finite-error or other class exception is implied."
+    },
+    {
+      "name": "scalar-signaling-nan-invalid-class",
+      "operation": "pow_scalar",
+      "slot": "forward output, every vector position and scalar tail",
+      "base_bits": "3ff0000000000000",
+      "exponent_bits": "7ff0000000000001",
+      "expected_bits": "7ff8000000000000",
+      "proof": "The scalar overload selects libm's signaling-NaN invalid-operation class and canonicalizes its NaN payload. The quiet exponent 7ff8000000000001 instead gives the exact identity one. LibTorch 2.14 default gives quiet NaN for the signaling exponent at lengths 1 and 17; forced AVX2 gives one at vector position 0 of length 17 but quiet NaN at tail position 16. Selecting the scalar invalid class uniformly is the approved path-conflict divergence; it does not change the tensor-overload identity policy or any finite bound. Distinct signaling/quiet snapshots require distinct executable-cache keys."
+    }
+  ],
+  "checks": "correctness::oracle::f64_sweep::pow_tests"
+}

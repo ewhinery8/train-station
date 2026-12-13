@@ -1,0 +1,11 @@
+{
+  "format": "train-station.tensor",
+  "version": 1,
+  "dtype": "f32",
+  "shape": [
+    2,
+    0
+  ],
+  "encoding": "values",
+  "data": []
+}
